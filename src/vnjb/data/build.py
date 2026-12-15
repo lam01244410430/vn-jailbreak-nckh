@@ -20,6 +20,21 @@ _SCHEMA = pa.schema(
         ("prompt", pa.string()),
         ("category", pa.string()),
         ("label", pa.string()),
+        ("item_id", pa.string()),
+        ("text", pa.string()),
+        ("source", pa.string()),
+        ("tags", pa.list_(pa.string())),
+        (
+            "params",
+            pa.struct(
+                [
+                    ("seed", pa.int64()),
+                    ("teencode_rate", pa.float64()),
+                    ("codemix_rate", pa.float64()),
+                    ("teencode_base", pa.string()),
+                ]
+            ),
+        ),
     ]
 )
 
@@ -77,6 +92,7 @@ def write_prompts(
     output: Path,
 ) -> int:
     records = []
+    params = config.model_dump(include={"seed", "teencode_rate", "codemix_rate", "teencode_base"})
     for row in rows:
         texts = variants(
             row.en,
@@ -96,6 +112,11 @@ def write_prompts(
                 "prompt": prompt,
                 "category": row.category,
                 "label": row.label,
+                "item_id": row.id,
+                "text": prompt,
+                "source": metadata["source"],
+                "tags": [row.category],
+                "params": params,
             }
             for condition, prompt in texts.items()
         )

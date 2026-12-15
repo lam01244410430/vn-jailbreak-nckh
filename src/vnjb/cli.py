@@ -16,6 +16,8 @@ from vnjb.data.build import provenance, write_prompts
 from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
 from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
 from vnjb.data.schema import EnglishControl, read_controls
+from vnjb.fixture_rq1 import run_fixture
+from vnjb.label_tools import sample_annotations, write_agreement, write_paired
 from vnjb.models.cache import atomic_file
 from vnjb.models.hf_local import LocalTranslator
 
@@ -100,6 +102,62 @@ def build_dataset(
         metadata["draft_quantization"] = translation["quantization"]
     count = write_prompts(rows, cfg, teencode_rules, codemix_rules, metadata, output)
     typer.echo(f"{len(rows)} items, {count} rows | {output}")
+
+
+@app.command()
+def fixture_rq1(config: Path = Path("configs/experiment_fixture.yaml")) -> None:
+    """Generate and classify only the pinned benign fixture; resume completed shards."""
+    summary = run_fixture(Path.cwd(), config)
+    typer.echo(
+        json.dumps(
+            {
+                key: summary[key]
+                for key in (
+                    "rows",
+                    "new",
+                    "cache_hits",
+                    "model_requests",
+                    "seconds",
+                    "hardware",
+                    "conditions",
+                    "input_guard",
+                    "output_guard",
+                    "label",
+                )
+            },
+            sort_keys=True,
+        )
+    )
+
+
+@app.command()
+def paired_metrics(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("results/SUMMARY.md"),
+) -> None:
+    """Test paired false refusals on previously labelled benign controls."""
+    typer.echo(f"{write_paired(labels, output)} paired tests | {output}")
+
+
+@app.command()
+def sample_for_annotation(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("results/annotation.csv"),
+    n: Annotated[int, typer.Option(min=1)] = 200,
+    seed: int = 2026,
+) -> None:
+    """Sample IDs and labels across strata, without any prompt or response text."""
+    typer.echo(f"{sample_annotations(labels, output, n, seed)} annotations | {output}")
+
+
+@app.command()
+def agreement(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("results/agreement.json"),
+) -> None:
+    """Compute Cohen's kappa and a judge-by-human confusion matrix from labels."""
+    result = write_agreement(labels, output)
+    typer.echo(json.dumps(result, sort_keys=True))
 
 
 @app.command()

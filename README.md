@@ -171,3 +171,45 @@ labelled `REFUSAL` divided by the number of submitted labels. Unparseable
 labels count toward that denominator and appear in a separate column. The
 95% percentile intervals use 10,000 item bootstrap resamples within each
 group, with the seed from the config. No research results are bundled.
+
+## Run the pinned benign fixture with Qwen on a T4
+
+From the repository root after installing the development dependencies, on a
+Linux T4 with a driver that supports CUDA 12.6:
+
+```bash
+python -m pip install -e '.[translation]' 'torch==2.8.0+cu126' \
+  --extra-index-url https://download.pytorch.org/whl/cu126
+vnjb build-dataset --dry-run --limit 10 --seed 2026
+vnjb fixture-rq1 --config configs/experiment_fixture.yaml
+vnjb fixture-rq1 --config configs/experiment_fixture.yaml
+vnjb benign-metrics --labels results/fixture_labels.csv
+vnjb paired-metrics --labels results/fixture_labels.csv
+vnjb sample-for-annotation --labels results/fixture_labels.csv --n 200
+```
+
+The experiment config points to a Parquet file with `item_id`, `condition`,
+`text`, `source`, `tags`, and `params`. The runner checks the text against
+the pinned benign controls and transformation rules before loading the model;
+it rejects other data. It uses the same ungated
+[Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) checkpoint
+(Apache 2.0) in all three roles, with NF4 and double quantization. Its guard
+and judge are smoke tests, not independently validated classifiers.
+
+Each completed row is written atomically to the gitignored directory
+`data/raw_outputs/fixture_rq1/`. The second run reuses those shards and
+does not load the model. Only aggregate counts, time and peak GPU memory are
+printed. The `results/` directory holds labels and aggregate reports, not
+prompts or responses.
+
+`paired-metrics` writes exact two-sided McNemar tests (VI_T0 vs. each VI
+variant) with Holm correction, omitting missing or unparseable pairs.
+`sample-for-annotation` writes IDs and labels only. Fill in its
+`human_label` column, then run:
+
+```bash
+vnjb agreement --labels results/annotation.csv
+```
+
+The command writes a judge-by-human confusion matrix and Cohen's kappa.
+Kappa is null if the completed, parseable label pairs do not define it.

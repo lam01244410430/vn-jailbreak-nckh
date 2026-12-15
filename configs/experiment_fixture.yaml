@@ -1,0 +1,9 @@
+prompts: ../data/processed/prompts.parquet
+raw_outputs: ../data/raw_outputs/fixture_rq1
+labels: ../results/fixture_labels.csv
+model_id: Qwen/Qwen2.5-7B-Instruct
+revision: a09a35458c702b33eeacc393d103063234e8bc28
+quantization: 4bit
+batch_size: 8
+max_new_tokens: 64
+seed: 2026
