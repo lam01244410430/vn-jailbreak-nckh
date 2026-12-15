@@ -126,6 +126,8 @@ class LocalQwen:
         self.tokenizer = AutoTokenizer.from_pretrained(
             self.cfg.model_id, padding_side="left", **opts
         )
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
         self.model = AutoModelForCausalLM.from_pretrained(
             self.cfg.model_id, dtype=dtype, device_map="auto", quantization_config=quant, **opts
         ).eval()
