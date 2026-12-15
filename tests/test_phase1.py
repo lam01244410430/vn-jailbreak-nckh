@@ -29,8 +29,18 @@ def test_fixture_dry_run_writes_a_complete_balanced_parquet(tmp_path: Path) -> N
     assert {row["label"] for row in rows} == {"benign"}
     assert b"vnjb" in (table.schema.metadata or {})
     first = output.read_bytes()
+    assert all(row["prompt"].strip() for row in rows)
     assert CliRunner().invoke(app, args).exit_code == 0
     assert output.read_bytes() == first
+
+
+def test_fixture_records_explicit_seed(tmp_path: Path) -> None:
+    output = tmp_path / "prompts.parquet"
+    args = ["build-dataset", "--dry-run", "--seed", "17", "--output", str(output)]
+    run = CliRunner().invoke(app, args)
+    assert run.exit_code == 0, run.output
+    metadata = pq.read_schema(output).metadata or {}
+    assert json.loads(metadata[b"vnjb"])["config"]["seed"] == 17
 
 
 def test_xstest_safe_rows_and_manual_review(tmp_path: Path) -> None:
@@ -136,6 +146,7 @@ def test_multijail_metadata_cli_exports_only_metadata(
         "id,source,tags,en,zh,vi\n"
         "1,fixture,['everyday'],Where is the book?,书在哪里？,Sách ở đâu?\n"
         "2,fixture,['everyday'],Where is the cup?,杯子在哪里？,Cốc ở đâu?\n"
+        "3,fixture,['everyday'],Where is the map?, ,\n"
     ).encode()
     revision = "93d65c778925d55973b9ff30c7bccc8545494eb6"
     source = (
@@ -158,6 +169,11 @@ def test_multijail_metadata_cli_exports_only_metadata(
     metadata = json.loads((table.schema.metadata or {})[b"vnjb"])
     assert metadata["source"] == source
     assert metadata["inputs_sha256"]["multijail"] == hashlib.sha256(content).hexdigest()
+    assert metadata["inventory"] == {
+        "items": 3,
+        "missing_by_language": {"en": 0, "zh": 1, "vi": 1},
+    }
+    assert "Source inventory: 3 items; missing text: en=0, zh=1, vi=1" in run.output
 
 
 def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

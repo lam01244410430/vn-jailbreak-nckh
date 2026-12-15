@@ -14,7 +14,7 @@ source .venv/bin/activate
 python -m pip install -e '.[dev]'
 ruff check .
 pytest -q
-vnjb build-dataset --config configs/phase1.yaml --dry-run --limit 10
+vnjb build-dataset --config configs/phase1.yaml --dry-run --limit 10 --seed 2026
 ```
 
 The CLI writes `data/processed/prompts.parquet` with 70 rows. Each item has
@@ -32,7 +32,8 @@ quantization fields are null for the CPU run.
 | VI_T3 | Dictionary substitutions into English, applied to T0 |
 | VI_T4 | T1 followed by teencode and then English substitutions |
 
-`configs/phase1.yaml` sets the seed and substitution rates. Each rate applies
+`configs/phase1.yaml` sets the default seed and substitution rates. Use
+`--seed` to override the seed for a run. Each rate applies
 to eligible dictionary matches. The matcher takes the longest overlapping
 phrase at each position and rounds the number of replacements to the nearest
 whole match, with halves rounded up. For example, a rate of 0.3 can leave a
@@ -63,6 +64,9 @@ The Parquet files contain `id`, `source`, and `tags`. The full inventory is
 `data/processed/multijail_metadata.parquet`. Both files record the upstream
 CSV's SHA-256 under `inputs_sha256.multijail` in the `vnjb` metadata. The hash is
 `953132d40b8bf562f20bd9db0a9edf6a3564dc7362bd15a8bb649c8afd128ef4`.
+The CLI and Parquet metadata also report source-wide missing-text counts for
+English, Chinese, and Vietnamese. `--limit` limits only the exported metadata
+rows, not the source inventory. The export never includes prompt text.
 
 Oregon exported 10 preview rows and 315 full rows. The preview has 9 distinct
 labels. The full inventory has 18 labels and 452 label assignments. An item

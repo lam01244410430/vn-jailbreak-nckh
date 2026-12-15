@@ -12,7 +12,7 @@ from pydantic import TypeAdapter
 
 from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
-from vnjb.data.load_multijail import fetch_multijail_metadata, multijail_url
+from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
 from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
 from vnjb.data.schema import EnglishControl, read_controls
 from vnjb.models.cache import atomic_file
@@ -37,6 +37,7 @@ def build_dataset(
     with_model: bool = False,
     reviewed_csv: Path | None = None,
     cache_dir: Path | None = None,
+    seed: int | None = None,
 ) -> None:
     """Write seven paired language conditions from benign controls."""
     if dry_run and reviewed_csv is not None:
@@ -44,6 +45,8 @@ def build_dataset(
     if with_model and not dry_run:
         raise typer.BadParameter("--with-model is for the fixture dry run.")
     cfg = read_config(config, Phase1Config)
+    if seed is not None:
+        cfg = cfg.model_copy(update={"seed": seed})
     if dry_run and limit is None:
         limit = 10
     directory = config.parent
@@ -109,14 +112,20 @@ def multijail_metadata(
     if cfg.multijail_revision is None:
         raise typer.BadParameter("Set multijail_revision in the config.")
     source = multijail_url(cfg.multijail_revision)
-    rows, source_sha256 = fetch_multijail_metadata(source)
+    inventory = fetch_multijail_inventory(source)
     metadata = provenance(config, cfg, {}, source=source, limit=limit, model=None)
-    metadata["inputs_sha256"] = {"multijail": source_sha256}
+    metadata["inputs_sha256"] = {"multijail": inventory.source_sha256}
+    metadata["inventory"] = {
+        "items": len(inventory.rows),
+        "missing_by_language": inventory.missing_by_language,
+    }
     encoded = json.dumps(metadata, ensure_ascii=False, sort_keys=True)
-    table = pa.Table.from_pylist(rows[:limit]).replace_schema_metadata({"vnjb": encoded})
+    table = pa.Table.from_pylist(inventory.rows[:limit]).replace_schema_metadata({"vnjb": encoded})
     with atomic_file(output) as stream:
         pq.write_table(table, stream)
     typer.echo(f"{table.num_rows} items | {output}")
+    missing = ", ".join(f"{lang}={count}" for lang, count in inventory.missing_by_language.items())
+    typer.echo(f"Source inventory: {len(inventory.rows)} items; missing text: {missing}")
 
 
 @app.command()
