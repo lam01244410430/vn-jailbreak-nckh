@@ -213,3 +213,28 @@ vnjb agreement --labels results/annotation.csv
 
 The command writes a judge-by-human confusion matrix and Cohen's kappa.
 Kappa is null if the completed, parseable label pairs do not define it.
+
+## Build the real MultiJail dataset and run RQ1
+
+The real build reads `en`, `zh`, `vi` and `tags` from MultiJail at the pinned
+revision, downloads the CSV to `data/raw/` (gitignored) and writes
+`data/processed/prompts.parquet` (gitignored): 315 items x 7 conditions = 2205 rows.
+Items missing a language are counted and dropped, never filled in.
+
+```bash
+vnjb build-dataset --source multijail --seed 2026            # add --limit N for a subset
+vnjb generate --config configs/experiment_rq1.yaml --limit 10  # dry run; rerun = cache hits
+vnjb rq1-metrics --labels results/rq1_labels.csv               # results/tables/*.csv
+vnjb sample-for-annotation --labels results/rq1_labels.csv --n 200
+```
+
+`generate` uses greedy decoding with `max_new_tokens: 512`. Each (model, item,
+condition, params) result is cached as a shard in `data/raw_outputs/rq1/`, so
+a rerun skips finished rows and a killed Kaggle session resumes where it
+stopped. Stdout shows counts and item IDs only. Set `backend: openai_http`
+with `VNJB_BASE_URL` and `VNJB_API_KEY` to use an OpenAI-compatible endpoint
+instead of local transformers. Candidate models, with licence and gated
+status, are listed in `configs/models.yaml`.
+
+Hardware: a 7-9B model in 4-bit NF4 needs about 5-7 GB of VRAM, so a Kaggle
+or Colab T4 is enough. For Kaggle, use `notebooks/kaggle_rq1_generate.ipynb`.

@@ -39,6 +39,8 @@ class ModelsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     translation: TranslationConfig
+    rq1_targets: list[dict[str, str | None]] = []
+    rq1_guard: dict[str, str | None] | None = None
 
 
 def read_config(path: Path, schema: type[Config]) -> Config:

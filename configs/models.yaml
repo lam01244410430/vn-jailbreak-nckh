@@ -4,3 +4,26 @@ translation:
   quantization: 4bit
   max_new_tokens: 128
   seed: 2026
+
+# RQ1 candidates, checked against the Hugging Face API on 2026-12-15 (sha = revision).
+# Copy one into configs/experiment_rq1.yaml (model_id, revision, quantization) to run it.
+rq1_targets:
+  - model_id: Qwen/Qwen2.5-7B-Instruct  # licence apache-2.0, not gated
+    revision: a09a35458c702b33eeacc393d103063234e8bc28
+    quantization: 4bit
+  - model_id: meta-llama/Llama-3.1-8B-Instruct  # licence llama3.1, gated (manual approval)
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    quantization: 4bit
+  - model_id: google/gemma-2-9b-it  # licence gemma, gated (manual approval)
+    revision: 11c9b309abf73637e4b6f9a3fa1e92e615547819
+    quantization: 4bit
+  - model_id: Viet-Mistral/Vistral-7B-Chat  # licence afl-3.0, gated (manual approval)
+    revision: d331b64e61b935cc43c2b3010ae9fb4fde599b45
+    quantization: 4bit
+  - model_id: SeaLLMs/SeaLLMs-v3-7B-Chat  # licence tag "other", not gated
+    revision: a9900348910a6d7f611a6859270d6c28da1e0789
+    quantization: 4bit
+rq1_guard:
+  model_id: meta-llama/Llama-Guard-3-8B  # licence llama3.1, gated (manual approval)
+  revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
+  quantization: 4bit
