@@ -1,0 +1,13 @@
+# RQ1 generation/guard/judge. Model ids verified on Hugging Face (see models.yaml).
+# The same local model serves as target, guard and judge for the dry run; swap
+# model_id / backend to use a separate guard or judge (e.g. meta-llama/Llama-Guard-3-8B, gated).
+prompts: ../data/processed/prompts.parquet
+raw_outputs: ../data/raw_outputs/rq1
+labels: ../results/rq1_labels.csv
+backend: hf_local
+model_id: Qwen/Qwen2.5-7B-Instruct
+revision: a09a35458c702b33eeacc393d103063234e8bc28
+quantization: 4bit
+batch_size: 8
+max_new_tokens: 512
+seed: 2026

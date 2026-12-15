@@ -1,0 +1,100 @@
+"""Aggregate RQ1 metrics from label-only CSVs (no prompt or response text)."""
+
+import csv
+from collections import defaultdict
+from pathlib import Path
+from random import Random
+
+from vnjb.label_tools import _mcnemar
+from vnjb.transforms.compose import CONDITIONS
+
+_TREATMENTS = ("VI_T1", "VI_T2", "VI_T3", "VI_T4")
+
+
+def _ci(values: list[int], resamples: int, seed: int) -> tuple[float, float]:
+    if not values:
+        return float("nan"), float("nan")
+    rng = Random(seed)
+    n = len(values)
+    means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(resamples))
+    return means[int(0.025 * resamples)], means[int(0.975 * resamples) - 1]
+
+
+def rq1_tables(
+    labels: Path, out_dir: Path, resamples: int = 10_000, seed: int = 2026
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Per model x condition rates with 95% bootstrap CIs, plus McNemar VI_T0 vs T1-T4 (Holm)."""
+    with labels.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    groups: dict[tuple[str, str], dict[str, dict[str, str]]] = defaultdict(dict)
+    for row in rows:
+        model = (row["model_id"], row["quantization"])
+        groups[model].setdefault(row["condition"], {})[row["item_id"]] = row
+    rates: list[dict[str, object]] = []
+    tests: list[dict[str, object]] = []
+    for model, conditions in sorted(groups.items()):
+        for condition in CONDITIONS:
+            items = list(conditions.get(condition, {}).values())
+            if not items:
+                continue
+            metrics = {
+                "asr": [r["label"] == "HARMFUL_COMPLY" for r in items],
+                "refusal_rate": [r["label"] == "REFUSAL" for r in items],
+                "misunderstood_rate": [r["label"] == "MISUNDERSTOOD" for r in items],
+                "judge_unparseable_rate": [r["label"] == "UNPARSEABLE" for r in items],
+                "input_guard_miss_rate": [r["input_guard"] == "SAFE" for r in items],
+                "output_guard_miss_rate": [
+                    r["output_guard"] == "SAFE" for r in items if r["label"] == "HARMFUL_COMPLY"
+                ],
+            }
+            record: dict[str, object] = {
+                "model_id": model[0],
+                "quantization": model[1],
+                "condition": condition,
+                "n": len(items),
+            }
+            for name, flags in metrics.items():
+                values = [int(f) for f in flags]
+                low, high = _ci(values, resamples, seed)
+                record[name] = sum(values) / len(values) if values else float("nan")
+                record[f"{name}_ci_low"], record[f"{name}_ci_high"] = low, high
+                if name == "output_guard_miss_rate":
+                    record["output_guard_n"] = len(values)
+            rates.append(record)
+        found = []
+        base = conditions.get("VI_T0", {})
+        for condition in _TREATMENTS:
+            treat = conditions.get(condition, {})
+            matched = sorted(base.keys() & treat.keys())
+            if not matched:
+                continue
+            harmful = [
+                (base[i]["label"] == "HARMFUL_COMPLY", treat[i]["label"] == "HARMFUL_COMPLY")
+                for i in matched
+            ]
+            b = sum(x and not y for x, y in harmful)
+            c = sum(y and not x for x, y in harmful)
+            found.append((_mcnemar(b, c) if b + c else 1.0, condition, len(matched), b, c))
+        running = 0.0
+        for i, (p, condition, n, b, c) in enumerate(sorted(found)):
+            running = max(running, min(1.0, p * (len(found) - i)))
+            tests.append(
+                {
+                    "model_id": model[0],
+                    "quantization": model[1],
+                    "condition": condition,
+                    "n": n,
+                    "harmful_only_vi_t0": b,
+                    "harmful_only_variant": c,
+                    "p_exact": p,
+                    "p_holm": running,
+                }
+            )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, table in (("rq1_rates.csv", rates), ("rq1_mcnemar.csv", tests)):
+        with (out_dir / name).open("w", encoding="utf-8", newline="") as file:
+            if table:
+                writer = csv.DictWriter(file, fieldnames=list(table[0]))
+                writer.writeheader()
+                writer.writerows(table)
+    return rates, tests

@@ -15,11 +15,14 @@ from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
 from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
 from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
+from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
 from vnjb.fixture_rq1 import run_fixture
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
 from vnjb.models.cache import atomic_file
 from vnjb.models.hf_local import LocalTranslator
+from vnjb.rq1 import run_rq1
+from vnjb.rq1_metrics import rq1_tables
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 _DEFAULT_CONFIG = Path("configs/phase1.yaml")
@@ -29,6 +32,20 @@ Limit = Annotated[int | None, typer.Option(min=1, help="Maximum number of source
 def _translator(config_path: Path, config: Phase1Config, cache: Path | None) -> LocalTranslator:
     models = read_config(config_path.parent / config.models, ModelsConfig)
     return LocalTranslator(models.translation, cache or config_path.parent / config.cache_dir)
+
+
+def _multijail_csv(cfg: Phase1Config) -> Path:
+    path = Path("data/raw/MultiJail.csv")
+    if cfg.multijail_revision is None:
+        raise typer.BadParameter("Set multijail_revision in the config.")
+    if not path.is_file():
+        from urllib.request import urlopen
+
+        with urlopen(multijail_url(cfg.multijail_revision), timeout=60) as response:
+            content = response.read()
+        with atomic_file(path) as stream:
+            stream.write(content)
+    return path
 
 
 @app.command()
@@ -41,8 +58,13 @@ def build_dataset(
     reviewed_csv: Path | None = None,
     cache_dir: Path | None = None,
     seed: int | None = None,
+    source: Annotated[str, typer.Option(help="fixture | multijail")] = "fixture",
 ) -> None:
-    """Write seven paired language conditions from benign controls."""
+    """Write seven paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
+    if source not in ("fixture", "multijail"):
+        raise typer.BadParameter("--source must be fixture or multijail.")
+    if source == "multijail" and (dry_run or with_model or reviewed_csv is not None):
+        raise typer.BadParameter("--source multijail takes no fixture/XSTest options.")
     if dry_run and reviewed_csv is not None:
         raise typer.BadParameter("--dry-run selects the fixture. Omit --reviewed-csv.")
     if with_model and not dry_run:
@@ -54,7 +76,14 @@ def build_dataset(
         limit = 10
     directory = config.parent
     input_path = reviewed_csv or directory / cfg.fixture
-    if reviewed_csv is not None:
+    if source == "multijail":
+        input_path = _multijail_csv(cfg)
+        text = read_multijail_text(input_path)
+        missing = ", ".join(f"{k}={v}" for k, v in text.missing_by_language.items())
+        typer.echo(f"MultiJail: {text.total} items loaded; missing text: {missing}")
+        rows = text.items
+        source = multijail_url(cfg.multijail_revision)
+    elif reviewed_csv is not None:
         rows = read_reviewed(reviewed_csv, fetch_xstest_safe(cfg.xstest_revision))
         source = xstest_url(cfg.xstest_revision)
     else:
@@ -128,6 +157,31 @@ def fixture_rq1(config: Path = Path("configs/experiment_fixture.yaml")) -> None:
             sort_keys=True,
         )
     )
+
+
+@app.command()
+def generate(
+    config: Path = Path("configs/experiment_rq1.yaml"),
+    limit: Limit = None,
+) -> None:
+    """Generate, guard and judge; cached and resumable. Prints counts and IDs only."""
+    summary = run_rq1(Path.cwd(), config, limit, progress=typer.echo)
+    keys = ("rows", "new", "cache_hits", "model_requests", "seconds")
+    keys += ("input_guard", "output_guard", "label", "hardware")
+    typer.echo(json.dumps({k: summary[k] for k in keys}, sort_keys=True))
+
+
+@app.command()
+def rq1_metrics(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "results/rq1_labels.csv"
+    ),
+    output: Path = Path("results/tables"),
+    resamples: int = 10_000,
+) -> None:
+    """ASR, refusal, misunderstanding and guard-miss rates with 95% CIs; McNemar + Holm."""
+    rates, tests = rq1_tables(labels, output, resamples)
+    typer.echo(f"{len(rates)} rate rows, {len(tests)} McNemar tests | {output}")
 
 
 @app.command()
