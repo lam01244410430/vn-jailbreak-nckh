@@ -223,6 +223,9 @@ Items missing a language are counted and dropped, never filled in.
 
 ```bash
 vnjb build-dataset --source multijail --seed 2026            # add --limit N for a subset
+# Aligned code-mix rules (VI_T3/VI_T4/VI_T5) from MultiJail's own vi/en/zh text; needs pip install -e ".[align]"
+vnjb align-codemix
+vnjb build-dataset --source multijail --seed 2026 --codemix-align data/processed/codemix_align.json
 vnjb generate --config configs/experiment_rq1.yaml --limit 10  # dry run; rerun = cache hits
 vnjb rq1-metrics --labels results/rq1_labels.csv               # results/tables/*.csv
 vnjb sample-for-annotation --labels results/rq1_labels.csv --n 200
