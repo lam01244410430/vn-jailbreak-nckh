@@ -12,7 +12,7 @@ Ngày chạy: 2026-12-15. Chỉ có ID, nhãn và số liệu tổng hợp. Prom
 - Chạy lại với cùng seed 2026: nội dung giống hệt.
 - Test: `pytest` 22 passed; `ruff check` và `ruff format` sạch.
 
-## Task C: dry run 10 mục (mj-1 … mj-106 theo thứ tự đã sắp, 70 dòng)
+## Task C: dry run 10 mục (mj-0, mj-1, mj-10, mj-100 … mj-106; 70 dòng)
 
 Model: `Qwen/Qwen2.5-7B-Instruct` @ `a09a35458c702b33eeacc393d103063234e8bc28`, 4-bit NF4, greedy, max_new_tokens 512.
 Phần cứng: Tesla T4 15 GB; đỉnh VRAM PyTorch 7.07 GB allocated / 7.21 GB reserved.
