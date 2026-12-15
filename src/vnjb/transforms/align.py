@@ -83,8 +83,8 @@ class Aligner:
 
 
 def coverage(rules: Mapping[str, str], text: str) -> float:
-    """Share of the Vietnamese tokens that a rule could replace."""
-    total = len(tokenize(text, "vi"))
+    """Share of the Vietnamese syllables that a rule could replace."""
+    total = sum(len(word.split()) for word in tokenize(text, "vi"))
     covered = sum(len(phrase.split()) for phrase in rules)
     return covered / total if total else 0.0
 
