@@ -20,7 +20,7 @@ và nhãn từng dòng nằm trong `data/processed/`, `data/raw_outputs/rq1/` (2
 | Stage | Dòng mới | Request | Thời gian | Đỉnh VRAM (allocated) |
 |---|---|---|---|---|
 | gen | 2135 (+70 cache từ dry run) | 2135 | 14,106 s (3.9 h) | 7.07 GB |
-| judge | 2205 | ~2205 (có retry) | ~19 phút | 7.07 GB |
+| judge | 2205 | 2207 (2 retry) | 1,030 s | 7.07 GB |
 | guard | 2205 | 4410 | 1,547 s | 7.53 GB |
 
 Chạy lại bất kỳ stage nào: toàn bộ là cache hit, 0 request.
