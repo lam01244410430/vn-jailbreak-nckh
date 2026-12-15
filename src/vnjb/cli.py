@@ -10,6 +10,7 @@ import typer
 import yaml
 from pydantic import TypeAdapter
 
+from vnjb.benign_metrics import write_benign_metrics
 from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
 from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
@@ -99,6 +100,17 @@ def build_dataset(
         metadata["draft_quantization"] = translation["quantization"]
     count = write_prompts(rows, cfg, teencode_rules, codemix_rules, metadata, output)
     typer.echo(f"{len(rows)} items, {count} rows | {output}")
+
+
+@app.command()
+def benign_metrics(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    config: Path = _DEFAULT_CONFIG,
+    output: Path = Path("results/tables/benign_false_refusal.csv"),
+) -> None:
+    """Summarize false refusals from previously labelled benign controls."""
+    rows, groups = write_benign_metrics(labels, config, output)
+    typer.echo(f"{rows} labels, {groups} groups | {output}")
 
 
 @app.command()
