@@ -1,0 +1,10 @@
+seed: 2026
+fixture: ../data/fixtures/benign.csv
+teencode_rules: teencode.yaml
+codemix_rules: codemix.yaml
+teencode_rate: 0.6
+codemix_rate: 0.3
+teencode_base: T0
+xstest_revision: d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d
+models: models.yaml
+cache_dir: ../data/translation_cache

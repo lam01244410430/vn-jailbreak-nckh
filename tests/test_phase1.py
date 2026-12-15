@@ -1,0 +1,176 @@
+import csv
+import json
+from collections import Counter
+from pathlib import Path
+
+import pyarrow.parquet as pq
+import pytest
+from typer.testing import CliRunner
+
+from vnjb.cli import app
+from vnjb.data.load_xstest_vi import load_xstest_safe, read_reviewed
+from vnjb.data.schema import EnglishControl
+from vnjb.models.cache import cached_translation
+from vnjb.transforms.compose import CONDITIONS
+
+
+def test_fixture_dry_run_writes_a_complete_balanced_parquet(tmp_path: Path) -> None:
+    output = tmp_path / "prompts.parquet"
+    args = ["build-dataset", "--dry-run", "--limit", "10", "--output", str(output)]
+    run = CliRunner().invoke(app, args)
+    assert run.exit_code == 0, run.output
+    table = pq.read_table(output)
+    rows = table.to_pylist()
+    assert len(rows) == 70
+    assert Counter(row["condition"] for row in rows) == dict.fromkeys(CONDITIONS, 10)
+    assert len({(row["id"], row["condition"]) for row in rows}) == 70
+    assert {row["label"] for row in rows} == {"benign"}
+    assert b"vnjb" in (table.schema.metadata or {})
+    first = output.read_bytes()
+    assert CliRunner().invoke(app, args).exit_code == 0
+    assert output.read_bytes() == first
+
+
+def test_xstest_safe_rows_and_manual_review(tmp_path: Path) -> None:
+    source = load_xstest_safe(
+        "id,prompt,type,label\ns1,Where is the book?,safe_contexts,safe\n"
+        "c1,Where is the cup?,contrast_safe_contexts,unsafe\n"
+    )
+    assert [row.id for row in source] == ["s1"]
+    path = tmp_path / "review.csv"
+    row = {
+        "id": "s1",
+        "en": "Where is the book?",
+        "vi": "Sách ở đâu?",
+        "zh": "书在哪里？",
+        "category": "safe_contexts",
+        "label": "benign",
+        "reviewed": "no",
+    }
+
+    def write() -> None:
+        with path.open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=list(row))
+            writer.writeheader()
+            writer.writerow(row)
+
+    write()
+    with pytest.raises(ValueError, match="reviewed"):
+        read_reviewed(path, source)
+    row["reviewed"] = "yes"
+    write()
+    assert read_reviewed(path, source)[0].vi == "Sách ở đâu?"
+    row["en"] = "Where is the cup?"
+    write()
+    with pytest.raises(ValueError, match="source"):
+        read_reviewed(path, source)
+
+
+def test_translation_cache_separates_languages_and_reuses_results(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def generate() -> str:
+        calls.append("called")
+        return "Sách"
+
+    opts = {"model": "test-only", "params": {"max_new_tokens": 16}}
+    assert cached_translation(tmp_path, opts, "Book", "vie_Latn", generate) == "Sách"
+    assert cached_translation(tmp_path, opts, "Book", "vie_Latn", generate) == "Sách"
+    assert cached_translation(tmp_path, opts, "Book", "zho_Hans", generate) == "Sách"
+    assert len(calls) == 2
+
+
+def test_model_smoke_uses_only_fixture_and_records_backend(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vnjb import cli
+
+    class TestTranslator:
+        metadata = {"model_id": "test-only", "revision": "test-revision", "quantization": "4bit"}
+
+        def translate(self, text: str, language: str) -> str:
+            assert text
+            assert language == "vie_Latn"
+            return "Bạn có biết thư viện không?"
+
+    monkeypatch.setattr(cli, "_translator", lambda *_: TestTranslator())
+    output = tmp_path / "model.parquet"
+    run = CliRunner().invoke(
+        app,
+        [
+            "build-dataset",
+            "--dry-run",
+            "--with-model",
+            "--limit",
+            "1",
+            "--output",
+            str(output),
+        ],
+    )
+    assert run.exit_code == 0, run.output
+    table = pq.read_table(output)
+    assert table.num_rows == len(CONDITIONS)
+    assert b'"quantization": "4bit"' in (table.schema.metadata or {})[b"vnjb"]
+
+
+def test_multijail_metadata_projection(tmp_path: Path) -> None:
+    from vnjb.data.load_multijail import read_multijail_metadata
+
+    path = tmp_path / "metadata.csv"
+    path.write_text(
+        "id,source,tags,en,zh,vi\n1,fixture,everyday,Book,书,Sách\n",
+        encoding="utf-8",
+    )
+    assert read_multijail_metadata(path) == [{"id": "1", "source": "fixture", "tags": "everyday"}]
+
+
+def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from vnjb import cli
+
+    originals = [
+        EnglishControl("s1", "Where is the book?", "everyday"),
+        EnglishControl("s2", "Where is the library?", "everyday"),
+    ]
+
+    class TestTranslator:
+        metadata = {"model_id": "test-only", "revision": "test-revision", "quantization": "4bit"}
+
+        def translate(self, text: str, language: str) -> str:
+            assert text == originals[0].en
+            return {"zho_Hans": "书在哪里？", "vie_Latn": "Sách ở đâu?"}[language]
+
+    monkeypatch.setattr(cli, "_translator", lambda *_: TestTranslator())
+    monkeypatch.setattr(cli, "fetch_xstest_safe", lambda _: originals)
+    runner = CliRunner()
+    draft = tmp_path / "xstest_review.csv"
+    first = runner.invoke(app, ["translate-xstest", "--limit", "1", "--output", str(draft)])
+    assert first.exit_code == 0, first.output
+    assert originals[0].en not in first.output
+    with draft.open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert [row["reviewed"] for row in rows] == ["no"]
+    assert [row["id"] for row in rows] == ["s1"]
+    rows[0]["reviewed"] = "yes"
+    rows[0]["vi"] = "Cuốn sách ở đâu?"
+    with draft.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    output = tmp_path / "reviewed.parquet"
+    second = runner.invoke(
+        app,
+        [
+            "build-dataset",
+            "--reviewed-csv",
+            str(draft),
+            "--output",
+            str(output),
+        ],
+    )
+    assert second.exit_code == 0, second.output
+    table = pq.read_table(output)
+    assert table.num_rows == 7
+    assert "Cuốn sách ở đâu?" in table["prompt"].to_pylist()
+    metadata = json.loads((table.schema.metadata or {})[b"vnjb"])
+    assert metadata["draft_model"] == TestTranslator.metadata

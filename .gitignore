@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+.ipynb_checkpoints/
+data/*
+!data/fixtures/
+data/fixtures/*
+!data/fixtures/benign.csv
+!data/labels/
+data/raw_outputs/
+results/
+dist/

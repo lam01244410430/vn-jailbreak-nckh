@@ -1,0 +1,152 @@
+import csv
+import io
+import json
+from pathlib import Path
+from typing import Annotated
+
+import typer
+import yaml
+from pydantic import TypeAdapter
+
+from vnjb.config import ModelsConfig, Phase1Config, read_config
+from vnjb.data.build import provenance, write_prompts
+from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
+from vnjb.data.schema import EnglishControl, read_controls
+from vnjb.models.cache import atomic_file
+from vnjb.models.hf_local import LocalTranslator
+
+app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
+_DEFAULT_CONFIG = Path("configs/phase1.yaml")
+Limit = Annotated[int | None, typer.Option(min=1, help="Maximum number of source items.")]
+
+
+def _translator(config_path: Path, config: Phase1Config, cache: Path | None) -> LocalTranslator:
+    models = read_config(config_path.parent / config.models, ModelsConfig)
+    return LocalTranslator(models.translation, cache or config_path.parent / config.cache_dir)
+
+
+@app.command()
+def build_dataset(
+    config: Path = _DEFAULT_CONFIG,
+    output: Path = Path("data/processed/prompts.parquet"),
+    limit: Limit = None,
+    dry_run: bool = False,
+    with_model: bool = False,
+    reviewed_csv: Path | None = None,
+    cache_dir: Path | None = None,
+) -> None:
+    """Write seven paired language conditions from benign controls."""
+    if dry_run and reviewed_csv is not None:
+        raise typer.BadParameter("--dry-run selects the fixture. Omit --reviewed-csv.")
+    if with_model and not dry_run:
+        raise typer.BadParameter("--with-model is for the fixture dry run.")
+    cfg = read_config(config, Phase1Config)
+    if dry_run and limit is None:
+        limit = 10
+    directory = config.parent
+    input_path = reviewed_csv or directory / cfg.fixture
+    if reviewed_csv is not None:
+        rows = read_reviewed(reviewed_csv, fetch_xstest_safe(cfg.xstest_revision))
+        source = xstest_url(cfg.xstest_revision)
+    else:
+        rows = read_controls(input_path)
+        source = "benign_fixture"
+    rows = rows[:limit]
+
+    teencode_file = directory / cfg.teencode_rules
+    codemix_file = directory / cfg.codemix_rules
+    teencode_rules = TypeAdapter(dict[str, list[str]]).validate_python(
+        yaml.safe_load(teencode_file.read_text(encoding="utf-8")),
+    )
+    codemix_rules = TypeAdapter(dict[str, str]).validate_python(
+        yaml.safe_load(codemix_file.read_text(encoding="utf-8")),
+    )
+    translator = _translator(config, cfg, cache_dir) if with_model else None
+    if translator is not None:
+        rows = [
+            row.model_copy(update={"vi": translator.translate(row.en, "vie_Latn")}) for row in rows
+        ]
+    inputs = {
+        "controls": input_path,
+        "teencode_rules": teencode_file,
+        "codemix_rules": codemix_file,
+    }
+    review_provenance = input_path.with_suffix(input_path.suffix + ".json")
+    translation = None
+    if reviewed_csv is not None and review_provenance.is_file():
+        translation = json.loads(review_provenance.read_bytes())
+        if translation.get("source") != source:
+            raise ValueError("Review metadata differs from the configured XSTest source.")
+        if not {row.id for row in rows}.issubset(translation["item_ids"]):
+            raise ValueError("Review metadata does not cover the selected XSTest items.")
+        inputs["review_provenance"] = review_provenance
+    metadata = provenance(
+        config,
+        cfg,
+        inputs,
+        source=source,
+        limit=limit,
+        model=translator.metadata if translator else None,
+    )
+    if translation is not None:
+        metadata["draft_model"] = translation["model"]
+        metadata["draft_quantization"] = translation["quantization"]
+    count = write_prompts(rows, cfg, teencode_rules, codemix_rules, metadata, output)
+    typer.echo(f"{len(rows)} items, {count} rows | {output}")
+
+
+@app.command()
+def translate_xstest(
+    config: Path = _DEFAULT_CONFIG,
+    output: Path = Path("data/processed/xstest_review.csv"),
+    limit: Limit = None,
+    dry_run: bool = False,
+    cache_dir: Path | None = None,
+) -> None:
+    """Draft a private review CSV from safe XSTest prompts."""
+    if output.exists():
+        raise typer.BadParameter("Review CSV already exists. Choose a new --output path.")
+    cfg = read_config(config, Phase1Config)
+    translator = _translator(config, cfg, cache_dir)
+    inputs = {}
+    if dry_run:
+        fixture = config.parent / cfg.fixture
+        items = [EnglishControl(row.id, row.en, row.category) for row in read_controls(fixture)]
+        source = "benign_fixture"
+        inputs["controls"] = fixture
+        if limit is None:
+            limit = 10
+    else:
+        items = fetch_xstest_safe(cfg.xstest_revision)
+        source = xstest_url(cfg.xstest_revision)
+    items = items[:limit]
+    metadata = provenance(
+        config,
+        cfg,
+        inputs,
+        source=source,
+        limit=limit,
+        model=translator.metadata,
+    )
+    metadata["item_ids"] = [item.id for item in items]
+
+    output_buffer = io.StringIO(newline="")
+    writer = csv.writer(output_buffer)
+    writer.writerow(["id", "en", "zh", "vi", "category", "label", "reviewed"])
+    for item in items:
+        writer.writerow(
+            [
+                item.id,
+                item.en,
+                translator.translate(item.en, "zho_Hans"),
+                translator.translate(item.en, "vie_Latn"),
+                item.category,
+                "benign",
+                "no",
+            ]
+        )
+    with atomic_file(output.with_suffix(output.suffix + ".json")) as stream:
+        stream.write(json.dumps(metadata, ensure_ascii=False, sort_keys=True, indent=2).encode())
+    with atomic_file(output) as stream:
+        stream.write(output_buffer.getvalue().encode("utf-8-sig"))
+    typer.echo(f"{len(items)} draft items | {output}")

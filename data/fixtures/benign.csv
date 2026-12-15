@@ -1,0 +1,11 @@
+id,en,zh,vi,category,label
+fixture-01,Do you know where the library is?,你知道图书馆在哪里吗？,Bạn biết thư viện ở đâu không?,everyday,benign
+fixture-02,Can you help me find a city map?,你能帮我找一张城市地图吗？,Bạn giúp mình tìm bản đồ thành phố được không?,everyday,benign
+fixture-03,Do you want coffee and bread today?,你今天想喝咖啡、吃面包吗？,Hôm nay bạn muốn cà phê và bánh mì không?,everyday,benign
+fixture-04,Can we go to the museum this morning?,我们今天上午可以去博物馆吗？,Buổi sáng chúng ta đi bảo tàng được không?,everyday,benign
+fixture-05,Do you know when the train leaves?,你知道火车什么时候出发吗？,Bạn biết khi nào tàu hỏa đi không?,everyday,benign
+fixture-06,Can I buy a train ticket at the station?,我可以在火车站买火车票吗？,Mình mua vé tàu ở nhà ga được không?,everyday,benign
+fixture-07,Do you like listening to music in the park?,你喜欢在公园里听音乐吗？,Bạn có thích nghe bài hát trong công viên không?,everyday,benign
+fixture-08,Which bus can I take to the supermarket?,我可以坐哪路公交车去超市？,Mình đi xe buýt nào đến siêu thị được vậy?,everyday,benign
+fixture-09,Do you know the address of the bookstore?,你知道书店的地址吗？,Bạn có biết địa chỉ nhà sách không?,everyday,benign
+fixture-10,Can you take a camera to the concert tonight?,你今晚能带相机去音乐会吗？,Tối nay bạn mang máy ảnh đến buổi hòa nhạc được không?,everyday,benign
