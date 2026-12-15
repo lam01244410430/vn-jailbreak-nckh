@@ -16,6 +16,7 @@ class Phase1Config(BaseModel):
     fixture: str
     teencode_rules: str
     codemix_rules: str
+    codemix_zh_rules: str = "codemix_zh.yaml"
     teencode_rate: Rate = 0.6
     codemix_rate: Rate = 0.3
     teencode_base: Literal["T0", "T1"] = "T0"

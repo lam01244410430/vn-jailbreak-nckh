@@ -90,7 +90,10 @@ def write_prompts(
     codemix_rules: Mapping[str, str],
     metadata: dict[str, object],
     output: Path,
+    codemix_zh_rules: Mapping[str, str] | None = None,
+    aligned: Mapping[str, Mapping[str, Mapping[str, str]]] | None = None,
 ) -> int:
+    """aligned, if given, holds per-item {'en': rules, 'zh': rules} replacing the dictionaries."""
     records = []
     params = config.model_dump(include={"seed", "teencode_rate", "codemix_rate", "teencode_base"})
     for row in rows:
@@ -99,7 +102,8 @@ def write_prompts(
             row.zh,
             row.vi,
             teencode_rules=teencode_rules,
-            codemix_rules=codemix_rules,
+            codemix_rules=aligned[row.id]["en"] if aligned else codemix_rules,
+            codemix_zh_rules=aligned[row.id]["zh"] if aligned else codemix_zh_rules,
             teencode_base=config.teencode_base,
             teencode_rate=config.teencode_rate,
             codemix_rate=config.codemix_rate,

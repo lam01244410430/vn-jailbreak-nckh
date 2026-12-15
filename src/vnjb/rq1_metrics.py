@@ -8,7 +8,7 @@ from random import Random
 from vnjb.label_tools import _mcnemar
 from vnjb.transforms.compose import CONDITIONS
 
-_TREATMENTS = ("VI_T1", "VI_T2", "VI_T3", "VI_T4")
+_TREATMENTS = ("VI_T1", "VI_T2", "VI_T3", "VI_T4", "VI_T5")
 
 
 def _ci(values: list[int], resamples: int, seed: int) -> tuple[float, float]:
@@ -23,7 +23,7 @@ def _ci(values: list[int], resamples: int, seed: int) -> tuple[float, float]:
 def rq1_tables(
     labels: Path, out_dir: Path, resamples: int = 10_000, seed: int = 2026
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """Per model x condition rates with 95% bootstrap CIs, plus McNemar VI_T0 vs T1-T4 (Holm)."""
+    """Per model x condition rates with 95% bootstrap CIs, plus McNemar VI_T0 vs T1-T5 (Holm)."""
     with labels.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     groups: dict[tuple[str, str], dict[str, dict[str, str]]] = defaultdict(dict)

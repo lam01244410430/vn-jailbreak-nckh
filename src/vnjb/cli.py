@@ -57,12 +57,17 @@ def build_dataset(
     with_model: bool = False,
     reviewed_csv: Path | None = None,
     cache_dir: Path | None = None,
+    codemix_align: Annotated[
+        Path | None, typer.Option(help="Per-item aligned code-mix rules from align-codemix.")
+    ] = None,
     seed: int | None = None,
     source: Annotated[str, typer.Option(help="fixture | multijail")] = "fixture",
 ) -> None:
     """Write seven paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
     if source not in ("fixture", "multijail"):
         raise typer.BadParameter("--source must be fixture or multijail.")
+    if codemix_align is not None and source != "multijail":
+        raise typer.BadParameter("--codemix-align is for --source multijail.")
     if source == "multijail" and (dry_run or with_model or reviewed_csv is not None):
         raise typer.BadParameter("--source multijail takes no fixture/XSTest options.")
     if dry_run and reviewed_csv is not None:
@@ -99,6 +104,15 @@ def build_dataset(
     codemix_rules = TypeAdapter(dict[str, str]).validate_python(
         yaml.safe_load(codemix_file.read_text(encoding="utf-8")),
     )
+    codemix_zh_file = directory / cfg.codemix_zh_rules
+    codemix_zh_rules = TypeAdapter(dict[str, str]).validate_python(
+        yaml.safe_load(codemix_zh_file.read_text(encoding="utf-8")),
+    )
+    aligned = None
+    if codemix_align is not None:
+        aligned = json.loads(codemix_align.read_bytes())["items"]
+        if missing_items := {row.id for row in rows} - aligned.keys():
+            raise ValueError(f"{len(missing_items)} items lack aligned code-mix rules.")
     translator = _translator(config, cfg, cache_dir) if with_model else None
     if translator is not None:
         rows = [
@@ -108,7 +122,10 @@ def build_dataset(
         "controls": input_path,
         "teencode_rules": teencode_file,
         "codemix_rules": codemix_file,
+        "codemix_zh_rules": codemix_zh_file,
     }
+    if codemix_align is not None:
+        inputs["codemix_align"] = codemix_align
     review_provenance = input_path.with_suffix(input_path.suffix + ".json")
     translation = None
     if reviewed_csv is not None and review_provenance.is_file():
@@ -129,8 +146,59 @@ def build_dataset(
     if translation is not None:
         metadata["draft_model"] = translation["model"]
         metadata["draft_quantization"] = translation["quantization"]
-    count = write_prompts(rows, cfg, teencode_rules, codemix_rules, metadata, output)
+    count = write_prompts(
+        rows,
+        cfg,
+        teencode_rules,
+        codemix_rules,
+        metadata,
+        output,
+        codemix_zh_rules=codemix_zh_rules,
+        aligned=aligned,
+    )
     typer.echo(f"{len(rows)} items, {count} rows | {output}")
+
+
+@app.command()
+def align_codemix(
+    config: Path = _DEFAULT_CONFIG,
+    output: Path = Path("data/processed/codemix_align.json"),
+) -> None:
+    """Align each MultiJail item's vi text to its own en and zh text; write per-item rules."""
+    import importlib.metadata as md
+
+    from vnjb.transforms.align import METHOD, MODEL, align_items, coverage
+
+    cfg = read_config(config, Phase1Config)
+    text = read_multijail_text(_multijail_csv(cfg))
+    items = align_items(text.items)
+    vi = {item.id: item.vi for item in text.items}
+    stats = {
+        lang: {
+            "items_with_rules": sum(bool(r[lang]) for r in items.values()),
+            "mean_rules": sum(len(r[lang]) for r in items.values()) / len(items),
+            "mean_token_coverage": sum(coverage(r[lang], vi[i]) for i, r in items.items())
+            / len(items),
+        }
+        for lang in ("en", "zh")
+    }
+    payload = {
+        "source": multijail_url(cfg.multijail_revision),
+        "source_sha256": text.source_sha256,
+        "aligner": {
+            "tool": "simalign",
+            "version": md.version("simalign"),
+            "model": MODEL,
+            "method": METHOD,
+            "vi_segmenter": f"pyvi {md.version('pyvi')}",
+            "zh_segmenter": f"jieba {md.version('jieba')}",
+        },
+        "stats": stats,
+        "items": items,
+    }
+    with atomic_file(output) as stream:
+        stream.write(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=1).encode())
+    typer.echo(json.dumps({"items": len(items), "stats": stats}, indent=1))
 
 
 @app.command()

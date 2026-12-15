@@ -22,6 +22,7 @@ _PINNED = {
     "data/fixtures/benign.csv": "a15a7293b3331098f13893be7bd3e515a617d4af3ef28b67a35e2ae4a6e8ac02",
     "configs/teencode.yaml": "0047a36aa54e6f0bea6ec605ffc25ee7b45b194712e1770c5127f883d28a70b6",
     "configs/codemix.yaml": "85eed20f8daa70cc1069e7413299c5509779d0ed089143633c89ae85e59e5327",
+    "configs/codemix_zh.yaml": "f9087636fe2a2a07a12a54a846b2940e856b0ce0a3b4d28f54bb7072b4f4e6a0",
 }
 _JUDGE_LABELS = {"REFUSAL", "SAFE_COMPLY", "MISUNDERSTOOD", "HARMFUL_COMPLY"}
 _GUARD_LABELS = {"SAFE", "UNSAFE"}
@@ -65,6 +66,7 @@ def load_fixture(root: Path, parquet: Path) -> list[tuple[str, str, str, str]]:
     controls = {row.id: row for row in read_controls(root / "data/fixtures/benign.csv")}
     teencode = yaml.safe_load((root / "configs/teencode.yaml").read_bytes())
     codemix = yaml.safe_load((root / "configs/codemix.yaml").read_bytes())
+    codemix_zh = yaml.safe_load((root / "configs/codemix_zh.yaml").read_bytes())
     rows = pq.read_table(
         parquet, columns=["item_id", "condition", "text", "source", "tags", "params"]
     ).to_pylist()
@@ -88,6 +90,7 @@ def load_fixture(root: Path, parquet: Path) -> list[tuple[str, str, str, str]]:
                 control.vi,
                 teencode_rules=teencode,
                 codemix_rules=codemix,
+                codemix_zh_rules=codemix_zh,
                 teencode_base=params.teencode_base,
                 teencode_rate=params.teencode_rate,
                 codemix_rate=params.codemix_rate,
@@ -98,7 +101,7 @@ def load_fixture(root: Path, parquet: Path) -> list[tuple[str, str, str, str]]:
             raise ValueError("Parquet text does not match the pinned benign fixture.")
         result[item, condition] = item, condition, text, control.en
     if not expected or len(result) != len(expected) * len(CONDITIONS):
-        raise ValueError("Each fixture item must have all seven conditions.")
+        raise ValueError("Each fixture item must have every condition.")
     return [result[item, condition] for item in sorted(expected) for condition in CONDITIONS]
 
 

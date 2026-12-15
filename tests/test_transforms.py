@@ -51,9 +51,11 @@ def test_compose_order() -> None:
         teencode_rate=1,
         codemix_rate=1,
         seed="test",
+        codemix_zh_rules={"nhà sách": "书店"},
     )
     assert tuple(result) == CONDITIONS
     assert result["VI_T0"] == "Bạn đến nhà sách không?"
     assert result["VI_T2"] == "Bạn đến nhà sách ko?"
     assert result["VI_T3"] == "Bạn đến bookstore không?"
     assert result["VI_T4"] == "Ban den bookstore ko?"
+    assert result["VI_T5"] == "Bạn đến 书店 không?"

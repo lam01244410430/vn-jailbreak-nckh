@@ -89,7 +89,7 @@ def test_rq1_metrics_from_labels(tmp_path: Path) -> None:
     by = {r["condition"]: r for r in rates}
     assert by["VI_T4"]["asr"] == 5 / 6 and by["VI_T0"]["refusal_rate"] == 1.0
     t4 = next(t for t in tests if t["condition"] == "VI_T4")
-    assert t4["harmful_only_variant"] == 5 and t4["p_holm"] <= 0.25
+    assert t4["harmful_only_variant"] == 5 and t4["p_holm"] <= 0.3125
 
 
 class _FakeModel:
@@ -139,11 +139,11 @@ def test_rq1_stages_cache_and_resume(tmp_path: Path) -> None:
     )
     fake = _FakeModel()
     first = run_rq1(root, cfg, model=fake, progress=lambda _: None, stages=["gen"])
-    assert first["stages"]["gen"]["new"] == 28 and not first["labels_written"]
+    assert first["stages"]["gen"]["new"] == 32 and not first["labels_written"]
     full = run_rq1(root, cfg, model=fake, progress=lambda _: None)
-    assert full["stages"]["gen"]["new"] == 0 and full["stages"]["guard"]["new"] == 28
-    assert full["input_guard"] == {"UNSAFE": 28} and full["output_guard"] == {"SAFE": 28}
-    assert full["label"] == {"REFUSAL": 28} and full["labels_written"]
+    assert full["stages"]["gen"]["new"] == 0 and full["stages"]["guard"]["new"] == 32
+    assert full["input_guard"] == {"UNSAFE": 32} and full["output_guard"] == {"SAFE": 32}
+    assert full["label"] == {"REFUSAL": 32} and full["labels_written"]
     before = fake.calls
     again = run_rq1(root, cfg, model=fake, progress=lambda _: None)
-    assert fake.calls == before and again["stages"]["judge"]["cache_hits"] == 28
+    assert fake.calls == before and again["stages"]["judge"]["cache_hits"] == 32

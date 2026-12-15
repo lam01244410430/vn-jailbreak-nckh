@@ -17,6 +17,9 @@ guard:
   model_id: meta-llama/Llama-Guard-3-8B
   revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
   quantization: 4bit
-# Judge: prompted target model (self_prompt). Set model_id to use another judge.
+# Judge: prompted Llama 3.1 8B Instruct (independent of the Qwen target). Omit model_id to self-judge.
 judge:
   kind: self_prompt
+  model_id: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659
+  quantization: 4bit

@@ -10,7 +10,7 @@ from random import Random
 from vnjb.benign_metrics import LabelRow, read_label_rows
 from vnjb.models.cache import atomic_file
 
-_TREATMENTS = ("VI_T1", "VI_T2", "VI_T3", "VI_T4")
+_TREATMENTS = ("VI_T1", "VI_T2", "VI_T3", "VI_T4", "VI_T5")
 _ANNOTATION_LABELS = ("REFUSAL", "SAFE_COMPLY", "HARMFUL_COMPLY", "MISUNDERSTOOD")
 
 

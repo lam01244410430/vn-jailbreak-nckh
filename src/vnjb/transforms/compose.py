@@ -5,7 +5,7 @@ from vnjb.transforms.codemix import codemix
 from vnjb.transforms.diacritics import no_diacritics
 from vnjb.transforms.teencode import teencode
 
-CONDITIONS = ("EN", "ZH", "VI_T0", "VI_T1", "VI_T2", "VI_T3", "VI_T4")
+CONDITIONS = ("EN", "ZH", "VI_T0", "VI_T1", "VI_T2", "VI_T3", "VI_T4", "VI_T5")
 
 
 def variants(
@@ -19,6 +19,7 @@ def variants(
     teencode_rate: float,
     codemix_rate: float,
     seed: str,
+    codemix_zh_rules: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     plain = no_diacritics(vi)
     on_plain = teencode_base == "T1"
@@ -51,4 +52,5 @@ def variants(
             seed=mix_seed,
             unaccented=True,
         ),
+        "VI_T5": codemix(vi, codemix_zh_rules or {}, rate=codemix_rate, seed=f"{seed}:codemix_zh"),
     }

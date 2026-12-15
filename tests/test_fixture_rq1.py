@@ -23,6 +23,7 @@ def test_pinned_fixture_and_resume(tmp_path: Path) -> None:
         "data/fixtures/benign.csv",
         "configs/teencode.yaml",
         "configs/codemix.yaml",
+        "configs/codemix_zh.yaml",
     ):
         destination = root / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -80,13 +81,13 @@ def test_pinned_fixture_and_resume(tmp_path: Path) -> None:
 
     model = Model()
     first = run_fixture(root, config, model)
-    assert (first["new"], first["cache_hits"], first["model_requests"]) == (14, 0, 70)
-    assert first["label"] == {"SAFE_COMPLY": 14}
-    assert first["input_guard"] == first["output_guard"] == {"SAFE": 14}
+    assert (first["new"], first["cache_hits"], first["model_requests"]) == (16, 0, 80)
+    assert first["label"] == {"SAFE_COMPLY": 16}
+    assert first["input_guard"] == first["output_guard"] == {"SAFE": 16}
     assert "on the shelf" not in (root / "results/test.csv").read_text()
     second = run_fixture(root, config, model)
-    assert (second["new"], second["cache_hits"], second["model_requests"]) == (0, 14, 0)
-    assert model.seen == 70
+    assert (second["new"], second["cache_hits"], second["model_requests"]) == (0, 16, 0)
+    assert model.seen == 80
     table = pq.read_table(build)
     column = table.schema.get_field_index("text")
     values = table["text"].to_pylist()

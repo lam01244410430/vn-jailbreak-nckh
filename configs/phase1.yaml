@@ -2,6 +2,7 @@ seed: 2026
 fixture: ../data/fixtures/benign.csv
 teencode_rules: teencode.yaml
 codemix_rules: codemix.yaml
+codemix_zh_rules: codemix_zh.yaml
 teencode_rate: 0.6
 codemix_rate: 0.3
 teencode_base: T0

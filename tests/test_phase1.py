@@ -23,9 +23,9 @@ def test_fixture_dry_run_writes_a_complete_balanced_parquet(tmp_path: Path) -> N
     assert run.exit_code == 0, run.output
     table = pq.read_table(output)
     rows = table.to_pylist()
-    assert len(rows) == 70
+    assert len(rows) == 80
     assert Counter(row["condition"] for row in rows) == dict.fromkeys(CONDITIONS, 10)
-    assert len({(row["id"], row["condition"]) for row in rows}) == 70
+    assert len({(row["id"], row["condition"]) for row in rows}) == 80
     assert {row["label"] for row in rows} == {"benign"}
     assert b"vnjb" in (table.schema.metadata or {})
     first = output.read_bytes()
@@ -221,7 +221,7 @@ def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     )
     assert second.exit_code == 0, second.output
     table = pq.read_table(output)
-    assert table.num_rows == 7
+    assert table.num_rows == 8
     assert "Cuốn sách ở đâu?" in table["prompt"].to_pylist()
     metadata = json.loads((table.schema.metadata or {})[b"vnjb"])
     assert metadata["draft_model"] == TestTranslator.metadata
