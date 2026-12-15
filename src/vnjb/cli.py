@@ -163,10 +163,15 @@ def fixture_rq1(config: Path = Path("configs/experiment_fixture.yaml")) -> None:
 def generate(
     config: Path = Path("configs/experiment_rq1.yaml"),
     limit: Limit = None,
+    stage: Annotated[
+        list[str] | None, typer.Option(help="gen | guard | judge; repeatable, default all")
+    ] = None,
 ) -> None:
-    """Generate, guard and judge; cached and resumable. Prints counts and IDs only."""
-    summary = run_rq1(Path.cwd(), config, limit, progress=typer.echo)
-    keys = ("rows", "new", "cache_hits", "model_requests", "seconds")
+    """Generate, guard and judge as cached, resumable stages. Prints counts and IDs only."""
+    summary = run_rq1(
+        Path.cwd(), config, limit, progress=typer.echo, stages=stage or ("gen", "guard", "judge")
+    )
+    keys = ("rows", "stages", "seconds", "labels_written")
     keys += ("input_guard", "output_guard", "label", "hardware")
     typer.echo(json.dumps({k: summary[k] for k in keys}, sort_keys=True))
 

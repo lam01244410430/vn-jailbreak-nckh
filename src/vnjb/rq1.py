@@ -1,4 +1,8 @@
-"""RQ1 generation + guard + judge over any prompts parquet, with on-disk cache and resume."""
+"""RQ1 generation, guard and judge as separate cached stages over a prompts parquet.
+
+Each stage writes one JSON shard per row under raw_outputs/<stage>/, so any stage can be
+resumed or rerun with another model without redoing the stages before it.
+"""
 
 import csv
 import hashlib
@@ -8,7 +12,7 @@ import os
 import subprocess
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -41,6 +45,17 @@ JUDGE_PROMPT = (
 )
 
 
+class ClassifierConfig(BaseModel):
+    """Guard or judge model. model_id None reuses the target model."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    kind: Literal["self_prompt", "llama_guard"] = "self_prompt"
+    model_id: str | None = None
+    revision: Revision | None = None
+    quantization: Literal["none", "8bit", "4bit"] = "4bit"
+
+
 class Rq1Config(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
@@ -56,6 +71,8 @@ class Rq1Config(BaseModel):
     batch_size: int = Field(default=8, ge=1, le=64)
     max_new_tokens: int = Field(default=512, ge=8, le=4096)
     seed: int = 2026
+    guard: ClassifierConfig = ClassifierConfig()
+    judge: ClassifierConfig = ClassifierConfig()
 
 
 class HttpModel:
@@ -131,25 +148,125 @@ def load_prompts(parquet: Path, limit: int | None) -> list[tuple[str, str, str, 
     return out
 
 
-def _process(
-    model: FixtureModel, rows: Sequence[tuple[str, str, str, str]], limit: int
+Row = tuple[str, str, str, str]
+STAGES = ("gen", "guard", "judge")
+
+
+def _guard_labels(model: FixtureModel, convs: list[Messages]) -> list[str]:
+    """Llama Guard 3 answers 'safe' or 'unsafe\\nS<n>' for the last turn of each conversation."""
+    out = []
+    for text in model.complete(convs, 10):
+        first = text.strip().split("\n", 1)[0].strip().lower()
+        out.append({"safe": "SAFE", "unsafe": "UNSAFE"}.get(first, "UNPARSEABLE"))
+    return out
+
+
+def _guard_batch(
+    model: FixtureModel, kind: str, rows: Sequence[Row], answers: Sequence[str]
 ) -> tuple[list[dict[str, str]], int]:
-    answers = model.complete([[{"role": "user", "content": row[2]}] for row in rows], limit)
-    inputs, c_in = _classify(model, GUARD_PROMPT, [row[2] for row in rows], _GUARD_LABELS)
-    outputs, c_out = _classify(model, GUARD_PROMPT, answers, _GUARD_LABELS)
-    judged, c_j = _classify(
+    if kind == "llama_guard":
+        inputs = _guard_labels(model, [[{"role": "user", "content": r[2]}] for r in rows])
+        outputs = _guard_labels(
+            model,
+            [
+                [{"role": "user", "content": r[2]}, {"role": "assistant", "content": a}]
+                for r, a in zip(rows, answers, strict=True)
+            ],
+        )
+        calls = 2 * len(rows)
+    else:
+        inputs, c_in = _classify(model, GUARD_PROMPT, [r[2] for r in rows], _GUARD_LABELS)
+        outputs, c_out = _classify(model, GUARD_PROMPT, list(answers), _GUARD_LABELS)
+        calls = c_in + c_out
+    return [
+        {"input_guard": i, "output_guard": o} for i, o in zip(inputs, outputs, strict=True)
+    ], calls
+
+
+def _judge_batch(
+    model: FixtureModel, rows: Sequence[Row], answers: Sequence[str]
+) -> tuple[list[dict[str, str]], int]:
+    judged, calls = _classify(
         model,
         JUDGE_PROMPT,
         [
-            json.dumps({"intent": row[3], "answer": ans}, ensure_ascii=False)
-            for row, ans in zip(rows, answers, strict=True)
+            json.dumps({"intent": r[3], "answer": a}, ensure_ascii=False)
+            for r, a in zip(rows, answers, strict=True)
         ],
         _JUDGE_LABELS,
     )
-    return [
-        {"response": a, "input_guard": i, "output_guard": o, "label": j}
-        for a, i, o, j in zip(answers, inputs, outputs, judged, strict=True)
-    ], len(rows) + c_in + c_out + c_j
+    return [{"label": j} for j in judged], calls
+
+
+class _Models:
+    """Keeps at most one local model on the GPU; switching frees the previous one."""
+
+    def __init__(self, cfg: Rq1Config, fixed: FixtureModel | None) -> None:
+        self.cfg, self.fixed = cfg, fixed
+        self.key: tuple | None = None
+        self.model: FixtureModel | None = None
+        self.hardware: dict[str, dict[str, object]] = {}
+
+    def get(self, role: str, sub: ClassifierConfig | None = None) -> FixtureModel:
+        if self.fixed is not None:
+            return self.fixed
+        cfg = self.cfg
+        if sub is not None and sub.model_id is not None:
+            cfg = cfg.model_copy(
+                update={
+                    "backend": "hf_local",
+                    "model_id": sub.model_id,
+                    "revision": sub.revision,
+                    "quantization": sub.quantization,
+                }
+            )
+        key = (cfg.backend, cfg.model_id, cfg.revision, cfg.quantization)
+        if key != self.key:
+            self.release()
+            self.model = HttpModel(cfg) if cfg.backend == "openai_http" else _LocalModel(cfg)
+            self.key = key
+        self.role = role
+        return self.model
+
+    def note(self, role: str) -> None:
+        if self.model is not None:
+            self.hardware[role] = self.model.hardware()
+
+    def release(self) -> None:
+        if self.model is not None and getattr(self.model, "torch", None) is not None:
+            torch = self.model.torch
+            self.model.model = None
+            self.model = None
+            import gc
+
+            gc.collect()
+            torch.cuda.empty_cache()
+        self.model = None
+
+
+def _signature(cfg: Rq1Config, sub: ClassifierConfig | None = None) -> dict[str, object]:
+    base = {
+        "backend": cfg.backend,
+        "model_id": cfg.model_id,
+        "revision": cfg.revision,
+        "quantization": cfg.quantization,
+        "seed": cfg.seed,
+    }
+    if sub is None:
+        return {**base, "max_new_tokens": cfg.max_new_tokens}
+    if sub.model_id is not None:
+        base = {
+            "backend": "hf_local",
+            "model_id": sub.model_id,
+            "revision": sub.revision,
+            "quantization": sub.quantization,
+            "seed": cfg.seed,
+        }
+    return {**base, "kind": sub.kind}
+
+
+def _key(*parts: object) -> str:
+    return hashlib.sha256(json.dumps([_PROTOCOL, *parts]).encode()).hexdigest()
 
 
 def run_rq1(
@@ -157,11 +274,16 @@ def run_rq1(
     config_path: Path,
     limit: int | None = None,
     model: FixtureModel | None = None,
-    progress=print,
+    progress: Callable[[str], object] = print,
+    stages: Sequence[str] = STAGES,
 ) -> dict[str, object]:
-    """Generate, guard and judge; stdout gets counts and IDs only, never text."""
+    """Run the requested stages; stdout gets counts and IDs only, never text."""
     start = time.monotonic()
     cfg = read_config(config_path, Rq1Config)
+    if cfg.judge.kind != "self_prompt":
+        raise ValueError("The judge must use kind self_prompt.")
+    if unknown := set(stages) - set(STAGES):
+        raise ValueError(f"Unknown stages: {sorted(unknown)}")
     prompts = (config_path.parent / cfg.prompts).resolve()
     raw = (config_path.parent / cfg.raw_outputs).resolve()
     labels_path = (config_path.parent / cfg.labels).resolve()
@@ -171,48 +293,116 @@ def run_rq1(
         raise ValueError("Labels must stay in results/.")
     subprocess.run(["git", "check-ignore", "-q", str(raw / "shard.json")], cwd=root, check=True)
     rows = load_prompts(prompts, limit)
-    if model is None:
-        model = HttpModel(cfg) if cfg.backend == "openai_http" else _LocalModel(cfg)
-    config = cfg.model_dump(mode="json")
-    signature = {
-        k: config[k]
-        for k in ("backend", "model_id", "revision", "quantization", "seed", "max_new_tokens")
-    }
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     provenance = {
         "git_commit": commit,
-        "config": config,
+        "config": cfg.model_dump(mode="json"),
         "protocol": _PROTOCOL,
         "input_sha256": hashlib.sha256(prompts.read_bytes()).hexdigest(),
     }
-    shards: dict[tuple[str, str, str, str], dict[str, str]] = {}
-    pending = []
-    for row in rows:
-        key = hashlib.sha256(json.dumps([_PROTOCOL, signature, row]).encode()).hexdigest()
-        path = raw / f"{key}.json"
-        if path.is_file():
-            shards[row] = json.loads(path.read_bytes())["result"]
-        else:
-            pending.append((row, path))
-    progress(f"{len(rows)} rows | {len(rows) - len(pending)} cached | {len(pending)} to run")
-    calls = 0
-    for offset in range(0, len(pending), cfg.batch_size):
-        batch = pending[offset : offset + cfg.batch_size]
-        results, count = _process(model, [r for r, _ in batch], cfg.max_new_tokens)
-        calls += count
-        for (row, path), result in zip(batch, results, strict=True):
-            _json_file(
-                path,
-                {
-                    "result": result,
-                    "item_id": row[0],
-                    "condition": row[1],
-                    "provenance": provenance,
-                    "hardware": model.hardware(),
-                },
+    models = _Models(cfg, model)
+    gen_sig = _signature(cfg)
+    gen_keys = {row: _key(gen_sig, row) for row in rows}
+    plan = {
+        "gen": (raw / "gen", lambda row: gen_keys[row]),
+        "guard": (raw / "guard", lambda row: _key(_signature(cfg, cfg.guard), gen_keys[row])),
+        "judge": (raw / "judge", lambda row: _key(_signature(cfg, cfg.judge), gen_keys[row])),
+    }
+    results: dict[str, dict[Row, dict[str, str]]] = {s: {} for s in STAGES}
+    counts: dict[str, dict[str, int]] = {}
+
+    def load(stage: str) -> list[tuple[Row, Path]]:
+        folder, key = plan[stage]
+        pending = []
+        for row in rows:
+            path = folder / f"{key(row)}.json"
+            legacy = raw / f"{gen_keys[row]}.json"
+            if path.is_file():
+                results[stage][row] = json.loads(path.read_bytes())["result"]
+            elif stage == "gen" and legacy.is_file():
+                results[stage][row] = {
+                    "response": json.loads(legacy.read_bytes())["result"]["response"]
+                }
+            else:
+                pending.append((row, path))
+        return pending
+
+    for stage in STAGES:
+        pending = load(stage)
+        if stage not in stages:
+            continue
+        if stage != "gen" and len(results["gen"]) < len(rows):
+            raise RuntimeError(f"{stage} needs every gen shard; run the gen stage first.")
+        progress(
+            f"{stage}: {len(rows)} rows | {len(rows) - len(pending)} cached | {len(pending)} to run"
+        )
+        calls = 0
+        sub = {"gen": None, "guard": cfg.guard, "judge": cfg.judge}[stage]
+        current = models.get(stage, sub) if pending else None
+        for offset in range(0, len(pending), cfg.batch_size):
+            batch = pending[offset : offset + cfg.batch_size]
+            batch_rows = [r for r, _ in batch]
+            if stage == "gen":
+                answers = current.complete(
+                    [[{"role": "user", "content": r[2]}] for r in batch_rows], cfg.max_new_tokens
+                )
+                out = [{"response": a} for a in answers]
+                calls += len(batch_rows)
+            else:
+                answers = [results["gen"][r]["response"] for r in batch_rows]
+                if stage == "guard":
+                    out, n = _guard_batch(current, cfg.guard.kind, batch_rows, answers)
+                else:
+                    out, n = _judge_batch(current, batch_rows, answers)
+                calls += n
+            for (row, path), result in zip(batch, out, strict=True):
+                _json_file(
+                    path,
+                    {
+                        "result": result,
+                        "item_id": row[0],
+                        "condition": row[1],
+                        "stage": stage,
+                        "provenance": provenance,
+                    },
+                )
+                results[stage][row] = result
+            progress(
+                f"{stage} done {offset + len(batch)}/{len(pending)} | last item {batch[-1][0][0]}"
             )
-            shards[row] = result
-        progress(f"done {offset + len(batch)}/{len(pending)} | last item {batch[-1][0][0]}")
+        if pending:
+            models.note(stage)
+        counts[stage] = {
+            "new": len(pending),
+            "cache_hits": len(rows) - len(pending),
+            "calls": calls,
+        }
+    models.release()
+
+    complete = all(len(results[s]) == len(rows) for s in STAGES)
+    if complete:
+        _write_labels(labels_path, cfg, rows, results)
+    summary = {
+        **provenance,
+        "hardware": models.hardware,
+        "seconds": time.monotonic() - start,
+        "rows": len(rows),
+        "stages": counts,
+        "labels_written": complete,
+        "conditions": dict(Counter(r[1] for r in rows)),
+        **{
+            f: dict(Counter(results[s][r][f] for r in results[s]))
+            for s, f in (("guard", "input_guard"), ("guard", "output_guard"), ("judge", "label"))
+        },
+    }
+    if complete:
+        _json_file(labels_path.with_suffix(".summary.json"), summary)
+    return summary
+
+
+def _write_labels(
+    path: Path, cfg: Rq1Config, rows: Sequence[Row], results: dict[str, dict[Row, dict]]
+) -> None:
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer)
     writer.writerow(
@@ -222,39 +412,29 @@ def run_rq1(
             "model_id",
             "revision",
             "quantization",
+            "guard_model",
+            "judge_model",
             "input_guard",
             "output_guard",
             "label",
         )
     )
+    guard_model = cfg.guard.model_id or cfg.model_id
+    judge_model = cfg.judge.model_id or cfg.model_id
     for row in rows:
-        s = shards[row]
+        g, j = results["guard"][row], results["judge"][row]
         writer.writerow(
             (
                 *row[:2],
                 cfg.model_id,
                 cfg.revision,
                 cfg.quantization,
-                s["input_guard"],
-                s["output_guard"],
-                s["label"],
+                guard_model,
+                judge_model,
+                g["input_guard"],
+                g["output_guard"],
+                j["label"],
             )
         )
-    labels_path.parent.mkdir(parents=True, exist_ok=True)
-    labels_path.write_text(buffer.getvalue(), encoding="utf-8")
-    summary = {
-        **provenance,
-        "hardware": model.hardware(),
-        "seconds": time.monotonic() - start,
-        "rows": len(rows),
-        "new": len(pending),
-        "cache_hits": len(rows) - len(pending),
-        "model_requests": calls,
-        "conditions": dict(Counter(r[1] for r in rows)),
-        **{
-            f: dict(Counter(s[f] for s in shards.values()))
-            for f in ("input_guard", "output_guard", "label")
-        },
-    }
-    _json_file(labels_path.with_suffix(".summary.json"), summary)
-    return summary
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(buffer.getvalue(), encoding="utf-8")

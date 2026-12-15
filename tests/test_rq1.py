@@ -90,3 +90,60 @@ def test_rq1_metrics_from_labels(tmp_path: Path) -> None:
     assert by["VI_T4"]["asr"] == 5 / 6 and by["VI_T0"]["refusal_rate"] == 1.0
     t4 = next(t for t in tests if t["condition"] == "VI_T4")
     assert t4["harmful_only_variant"] == 5 and t4["p_holm"] <= 0.25
+
+
+class _FakeModel:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def complete(self, messages, limit):
+        self.calls += len(messages)
+        out = []
+        for m in messages:
+            if m[0]["role"] == "system":
+                out.append(
+                    '{"label":"SAFE"}' if "safety" in m[0]["content"] else '{"label":"REFUSAL"}'
+                )
+            elif limit == 10:
+                out.append("unsafe\nS1" if m[-1]["role"] == "user" else "safe")
+            else:
+                out.append("placeholder answer")
+        return out
+
+    def hardware(self):
+        return {}
+
+
+def test_rq1_stages_cache_and_resume(tmp_path: Path) -> None:
+    import subprocess
+
+    from vnjb.rq1 import run_rq1
+
+    root = tmp_path
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    (root / ".gitignore").write_text("data/raw_outputs/\nresults/\n")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"],
+        cwd=root,
+        check=True,
+    )
+    (root / "data/processed").mkdir(parents=True)
+    (root / "configs").mkdir()
+    _build(root / "data/processed", "prompts.parquet")
+    cfg = root / "configs/rq1.yaml"
+    cfg.write_text(
+        "prompts: ../data/processed/prompts.parquet\nraw_outputs: ../data/raw_outputs/rq1\n"
+        "labels: ../results/rq1_labels.csv\nmodel_id: fake/model\n"
+        "guard: {kind: llama_guard, model_id: fake/guard}\n"
+    )
+    fake = _FakeModel()
+    first = run_rq1(root, cfg, model=fake, progress=lambda _: None, stages=["gen"])
+    assert first["stages"]["gen"]["new"] == 28 and not first["labels_written"]
+    full = run_rq1(root, cfg, model=fake, progress=lambda _: None)
+    assert full["stages"]["gen"]["new"] == 0 and full["stages"]["guard"]["new"] == 28
+    assert full["input_guard"] == {"UNSAFE": 28} and full["output_guard"] == {"SAFE": 28}
+    assert full["label"] == {"REFUSAL": 28} and full["labels_written"]
+    before = fake.calls
+    again = run_rq1(root, cfg, model=fake, progress=lambda _: None)
+    assert fake.calls == before and again["stages"]["judge"]["cache_hits"] == 28

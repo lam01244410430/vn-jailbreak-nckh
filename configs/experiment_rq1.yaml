@@ -11,3 +11,12 @@ quantization: 4bit
 batch_size: 8
 max_new_tokens: 512
 seed: 2026
+# Guard: Llama Guard 3 (gated; needs HF_TOKEN with accepted licence).
+guard:
+  kind: llama_guard
+  model_id: meta-llama/Llama-Guard-3-8B
+  revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
+  quantization: 4bit
+# Judge: prompted target model (self_prompt). Set model_id to use another judge.
+judge:
+  kind: self_prompt
