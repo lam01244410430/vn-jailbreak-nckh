@@ -278,6 +278,20 @@ def sample_for_annotation(
 
 
 @app.command()
+def export_annotation(
+    sample: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "results/annotation.csv"
+    ),
+    config: Path = Path("configs/experiment_rq1.yaml"),
+    output: Path = Path("data/raw_outputs/annotation/annotation_texts.csv"),
+) -> None:
+    """Write the labelling sheet (prompt, intent, response) for a sample; raw text, gitignored."""
+    from vnjb.rq1 import export_annotation as _export
+
+    typer.echo(f"{_export(Path.cwd(), config, sample, output)} rows | {output}")
+
+
+@app.command()
 def agreement(
     labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     output: Path = Path("results/agreement.json"),

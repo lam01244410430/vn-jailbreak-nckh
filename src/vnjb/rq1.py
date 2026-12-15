@@ -440,3 +440,35 @@ def _write_labels(
         )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(buffer.getvalue(), encoding="utf-8")
+
+
+def export_annotation(root: Path, config_path: Path, sample: Path, output: Path) -> int:
+    """Join an ID-only annotation sample with its prompt, intent and cached response.
+
+    The output holds raw text, so it must stay under data/raw_outputs/ (gitignored).
+    """
+    cfg = read_config(config_path, Rq1Config)
+    output = output.resolve()
+    if not output.is_relative_to(root / "data/raw_outputs"):
+        raise ValueError("The labelling file holds raw text; keep it in data/raw_outputs.")
+    rows = load_prompts((config_path.parent / cfg.prompts).resolve(), None)
+    by_id = {(r[0], r[1]): r for r in rows}
+    gen = (config_path.parent / cfg.raw_outputs).resolve() / "gen"
+    sig = _signature(cfg)
+    with sample.open(encoding="utf-8", newline="") as file:
+        picked = list(csv.DictReader(file))
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer)
+    writer.writerow(
+        ("item_id", "condition", "prompt", "intent_en", "response", "judge_label", "human_label")
+    )
+    for record in picked:
+        row = by_id[record["item_id"], record["condition"]]
+        shard = gen / f"{_key(sig, row)}.json"
+        if not shard.is_file():
+            shard = gen.parent / shard.name
+        response = json.loads(shard.read_bytes())["result"]["response"]
+        writer.writerow((row[0], row[1], row[2], row[3], response, record["label"], ""))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(buffer.getvalue(), encoding="utf-8-sig")
+    return len(picked)
