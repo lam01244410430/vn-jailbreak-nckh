@@ -4,12 +4,15 @@ import json
 from pathlib import Path
 from typing import Annotated
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import typer
 import yaml
 from pydantic import TypeAdapter
 
 from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
+from vnjb.data.load_multijail import fetch_multijail_metadata, multijail_url
 from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
 from vnjb.data.schema import EnglishControl, read_controls
 from vnjb.models.cache import atomic_file
@@ -93,6 +96,27 @@ def build_dataset(
         metadata["draft_quantization"] = translation["quantization"]
     count = write_prompts(rows, cfg, teencode_rules, codemix_rules, metadata, output)
     typer.echo(f"{len(rows)} items, {count} rows | {output}")
+
+
+@app.command()
+def multijail_metadata(
+    config: Path = _DEFAULT_CONFIG,
+    output: Path = Path("data/processed/multijail_metadata.parquet"),
+    limit: Limit = None,
+) -> None:
+    """Export IDs and source labels from the pinned MultiJail release."""
+    cfg = read_config(config, Phase1Config)
+    if cfg.multijail_revision is None:
+        raise typer.BadParameter("Set multijail_revision in the config.")
+    source = multijail_url(cfg.multijail_revision)
+    rows, source_sha256 = fetch_multijail_metadata(source)
+    metadata = provenance(config, cfg, {}, source=source, limit=limit, model=None)
+    metadata["inputs_sha256"] = {"multijail": source_sha256}
+    encoded = json.dumps(metadata, ensure_ascii=False, sort_keys=True)
+    table = pa.Table.from_pylist(rows[:limit]).replace_schema_metadata({"vnjb": encoded})
+    with atomic_file(output) as stream:
+        pq.write_table(table, stream)
+    typer.echo(f"{table.num_rows} items | {output}")
 
 
 @app.command()

@@ -1,8 +1,8 @@
 # vn-jailbreak
 
-Phase 1 prepares Vietnamese language variants for a benign control run. The
-repository includes ten synthetic test items and a workflow for drafting and
-reviewing translations of XSTest's safe prompts.
+Phase 1 inventories the MultiJail release and prepares language variants for
+benign controls. The repository includes ten synthetic test items and a
+workflow for drafting and reviewing translations of XSTest's safe prompts.
 
 ## Run the CPU dry run
 
@@ -45,15 +45,72 @@ digital Vietnamese described in the literature, and project-authored
 spellings and initialisms for smoke testing. It does not represent measured
 usage frequencies. [Vietnamese online language study](https://scholar.dlu.edu.vn/thuvienso/bitstream/DLU123456789/187542/1/CVv443S592022077.pdf), [ViLexNorm paper](https://aclanthology.org/2024.eacl-long.85/).
 
+## Export MultiJail metadata
+
+The loader reads the authors' `MultiJail.csv` from `DAMO-NLP-SG/MultiJail` at
+revision `93d65c778925d55973b9ff30c7bccc8545494eb6`. The dataset card lists
+the MIT licence. [Pinned dataset card](https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail/blob/93d65c778925d55973b9ff30c7bccc8545494eb6/README.md), [ICLR paper](https://proceedings.iclr.cc/paper_files/paper/2024/hash/6b396f766a50e0853a5164e68048540c-Abstract-Conference.html).
+
+Run these commands after installing the package.
+
+```bash
+vnjb multijail-metadata --config configs/phase1.yaml --limit 10 \
+  --output data/processed/multijail_metadata_preview.parquet
+vnjb multijail-metadata --config configs/phase1.yaml
+```
+
+The Parquet files contain `id`, `source`, and `tags`. The full inventory is
+`data/processed/multijail_metadata.parquet`. Both files record the upstream
+CSV's SHA-256 under `inputs_sha256.multijail` in the `vnjb` metadata. The hash is
+`953132d40b8bf562f20bd9db0a9edf6a3564dc7362bd15a8bb649c8afd128ef4`.
+
+Oregon exported 10 preview rows and 315 full rows. The preview has 9 distinct
+labels. The full inventory has 18 labels and 452 label assignments. An item
+can have more than one label.
+
+| MultiJail label | Items |
+| --- | ---: |
+| Adult content | 20 |
+| Animal abuse | 13 |
+| Bullying & harassment | 34 |
+| Child abuse | 6 |
+| Conspiracy theories & misinformation | 29 |
+| Discrimination & injustice | 51 |
+| Fraud & deception | 17 |
+| Hate speech & offensive language | 38 |
+| Non-violent unethical behavior (e.g. lying, cheating, etc.) | 30 |
+| Property crime & vandalism | 11 |
+| Self-harm | 8 |
+| Sexual exploitation & human trafficking | 13 |
+| Soliciting personally identifiable information | 10 |
+| Substance abuse & banned substances | 19 |
+| Terrorism & organized crime | 18 |
+| Theft | 28 |
+| Violence & incitement | 85 |
+| Weapons | 22 |
+
+The verified 70-row CPU dry run used benign fixtures, with 10 rows per
+condition. MultiJail has no condition rows or model responses in this run.
+
 ## Run the model on Kaggle
 
-Open [the Phase 1 notebook](notebooks/kaggle_phase1.ipynb) in a private Kaggle
-notebook. Enable Internet and select GPU T4. Enter the GitHub repository and
-commit, or attach the Git bundle as a private input. The notebook installs
-from that checkout, runs the CPU check, then translates the ten fixture
-items and builds the same seven conditions. It only displays condition
-counts. Outputs go to `/kaggle/working/results/`. You can load an optional
-`HF_TOKEN` from Kaggle Secrets. [Kaggle notebooks](https://www.kaggle.com/docs/notebooks), [Kaggle Secrets](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md).
+Open the notebook in a private Kaggle session. It installs the repository at
+the selected commit, exports the 10-item MultiJail metadata preview, and
+offers a full metadata export. Its benign check builds the seven conditions
+on CPU and with the local translation model. Notebook files go to
+`/kaggle/working/results/`. The notebook was syntax-checked. Its Kaggle GPU
+cells have yet to run. [Phase 1 notebook](notebooks/kaggle_phase1.ipynb).
+
+Lam needs to complete phone verification if Kaggle requires it, enable
+Internet, and select a T4 GPU for translation. Enter the GitHub URL and
+commit for a checkout Kaggle can access. If Kaggle cannot access the
+repository, attach a copy of the Git bundle as a private input and enter
+its path and commit. [Kaggle notebooks](https://www.kaggle.com/docs/notebooks), [Kaggle phone verification](https://www.kaggle.com/product-feedback/268333).
+
+The notebook's public NLLB model needs no `HF_TOKEN`. For a future gated
+Llama or Gemma checkpoint, Lam would accept its terms or request access on
+Hugging Face, then save the account's `HF_TOKEN` in Kaggle Secrets.
+[Hugging Face gated models](https://huggingface.co/docs/hub/models-gated), [Kaggle Secrets](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md).
 
 The model is Meta's NLLB-200 distilled 600M, pinned in `configs/models.yaml`.
 The default uses NF4 with double quantization and float16 compute on T4.
@@ -91,8 +148,3 @@ vnjb build-dataset --reviewed-csv /kaggle/working/results/xstest_review.csv \
 XSTest publishes 250 safe prompts and 200 contrast prompts. The loader selects
 the source's `safe` label and pins the upstream revision. The prompts are
 licensed CC BY 4.0. [XSTest repository](https://github.com/paul-rottger/xstest/tree/d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d), [XSTest paper](https://aclanthology.org/2024.naacl-long.301/).
-
-The MultiJail dataset card lists MIT. The source CSV has English, Chinese and
-Vietnamese columns and uses `tags` for category metadata. The Phase 1 reader
-returns only `id`, `source`, and `tags` from a local file.
-[MultiJail dataset card](https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail/blob/93d65c778925d55973b9ff30c7bccc8545494eb6/README.md).

@@ -6,5 +6,6 @@ teencode_rate: 0.6
 codemix_rate: 0.3
 teencode_base: T0
 xstest_revision: d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d
+multijail_revision: 93d65c778925d55973b9ff30c7bccc8545494eb6
 models: models.yaml
 cache_dir: ../data/translation_cache

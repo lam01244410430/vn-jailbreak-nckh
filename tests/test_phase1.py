@@ -1,4 +1,6 @@
 import csv
+import hashlib
+import io
 import json
 from collections import Counter
 from pathlib import Path
@@ -123,6 +125,39 @@ def test_multijail_metadata_projection(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert read_multijail_metadata(path) == [{"id": "1", "source": "fixture", "tags": "everyday"}]
+
+
+def test_multijail_metadata_cli_exports_only_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vnjb.data import load_multijail
+
+    content = (
+        "id,source,tags,en,zh,vi\n"
+        "1,fixture,['everyday'],Where is the book?,书在哪里？,Sách ở đâu?\n"
+        "2,fixture,['everyday'],Where is the cup?,杯子在哪里？,Cốc ở đâu?\n"
+    ).encode()
+    revision = "93d65c778925d55973b9ff30c7bccc8545494eb6"
+    source = (
+        f"https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail/resolve/{revision}/MultiJail.csv"
+    )
+
+    def open_csv(url: str, *, timeout: int) -> io.BytesIO:
+        assert url == source
+        assert timeout > 0
+        return io.BytesIO(content)
+
+    monkeypatch.setattr(load_multijail, "urlopen", open_csv)
+    output = tmp_path / "multijail_metadata.parquet"
+    run = CliRunner().invoke(app, ["multijail-metadata", "--limit", "1", "--output", str(output)])
+    assert run.exit_code == 0, run.output
+    assert "1 items" in run.output
+    assert "Where is the book?" not in run.output
+    table = pq.read_table(output)
+    assert table.to_pylist() == [{"id": "1", "source": "fixture", "tags": "['everyday']"}]
+    metadata = json.loads((table.schema.metadata or {})[b"vnjb"])
+    assert metadata["source"] == source
+    assert metadata["inputs_sha256"]["multijail"] == hashlib.sha256(content).hexdigest()
 
 
 def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

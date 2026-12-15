@@ -20,6 +20,7 @@ class Phase1Config(BaseModel):
     codemix_rate: Rate = 0.3
     teencode_base: Literal["T0", "T1"] = "T0"
     xstest_revision: Revision
+    multijail_revision: Revision | None = None
     models: str
     cache_dir: str
 
