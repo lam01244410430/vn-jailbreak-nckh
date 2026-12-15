@@ -31,6 +31,9 @@ class LabelRow:
         return self.model_id, self.revision, self.quantization
 
 
+_RQ1_EXTRA = frozenset({"guard_model", "judge_model", "input_guard", "output_guard"})
+
+
 def _bootstrap_refusal(n: int, refusals: int, rng: Random) -> tuple[float, float]:
     flags = [True] * refusals + [False] * (n - refusals)
     rates = sorted(sum(rng.choices(flags, k=n)) / n for _ in range(_RESAMPLES))
@@ -44,7 +47,7 @@ def read_label_rows(labels_path: Path, *, annotated: bool = False) -> list[Label
     with labels_path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         header = reader.fieldnames or []
-        if len(header) != len(fields) or set(header) != set(fields):
+        if not set(fields) <= set(header) or set(header) - set(fields) - _RQ1_EXTRA:
             raise ValueError(f"Expected only these columns: {', '.join(fields)}.")
         for row in reader:
             if None in row or not all((row[key] or "").strip() for key in _FIELDS):
