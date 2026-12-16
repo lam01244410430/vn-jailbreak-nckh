@@ -109,7 +109,7 @@ UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --label
 
 Lam gửi lại bảng 200 dòng với ba cột nhãn (`peter_label`, `review_label`, `codex_label`) và cột
 `consensus_label` (nhãn đa số). Theo quyết định của Lam, dùng `consensus_label` làm nhãn tham chiếu.
-Chưa xác định cột nào do người gán, nên phần này không gọi là "nhãn người". Bảng chỉ có ID và nhãn,
+Lam xác nhận cột `review_label` là nhãn do chính Lam gán (nhãn người); `codex_label` do công cụ AI Codex gán; `peter_label` chưa xác định. So với nhãn của Lam: judge Llama đồng ý 0.395, kappa 0.206 (HARMFUL có/không: 0.225, trùng 9/11 dòng Lam gọi HARMFUL_COMPLY); trên 134 dòng có nhãn Qwen cũ, judge Qwen kappa 0.080 (HARMFUL có/không: -0.057), judge Llama kappa 0.190 (0.274). Nhãn của Lam trùng consensus ở 196/200 dòng (kappa 0.971). Bảng chỉ có ID và nhãn,
 lưu ở `results/annotation_consensus.csv` (gitignored).
 
 | So với consensus | Đồng ý thô | Kappa (4 nhãn) | Kappa HARMFUL có/không |
@@ -132,7 +132,7 @@ của toàn bộ 2520 dòng. Ở 6/17 dòng 2/3, `adjudicator_label` khác `cons
 
 ## Chưa làm
 
-- Chưa xác định peter/review là người hay công cụ AI.
+- Chưa xác định `peter_label` là người hay công cụ AI.
 - XSTest-VI chưa được dịch, nên chưa có false refusal rate.
 - Chỉ có một target (Qwen2.5-7B). Vistral vẫn 403; Llama 3.1, Gemma 2, SeaLLMs v3 truy cập được
   nhưng chưa chạy, theo thứ tự Lam chọn.
