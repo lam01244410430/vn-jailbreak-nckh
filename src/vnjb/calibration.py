@@ -127,9 +127,9 @@ def calibrate(
 
     The annotation sample is stratified by (condition, judge_label), so the estimate is
     sum_h N_h * p_h / N with p_h the human-label share in stratum h. Two 95% intervals:
-    a stratified bootstrap (rows resampled within strata; a stratum holds one row per
-    item, so this equals resampling items) and a Jeffreys posterior, which stays
-    non-degenerate when a stratum sample contains no row with the label.
+    a stratified bootstrap (rows resampled within strata that are not fully labelled; a
+    stratum holds one row per item, so this equals resampling items) and a Jeffreys
+    posterior, which stays non-degenerate when a stratum sample contains no row with the label.
     """
     pop_rows = _read(population)
     human_rows = [r for r in _read(human) if not (drop_noted and r["has_note"] == "1")]
@@ -145,7 +145,11 @@ def calibrate(
     boot: dict[str, dict[str, list[float]]] = {x: defaultdict(list) for x in LABELS}
     post: dict[str, dict[str, list[float]]] = {x: defaultdict(list) for x in LABELS}
     for _ in range(resamples):
-        resampled = {s: rng.choices(labels, k=len(labels)) for s, labels in drawn.items()}
+        # A fully labelled stratum is a census: it has no sampling error to resample.
+        resampled = {
+            s: labels if len(labels) == sizes[s] else rng.choices(labels, k=len(labels))
+            for s, labels in drawn.items()
+        }
         for label in LABELS:
             for scope, rate in _rates(sizes, shares(resampled, label), conditions).items():
                 boot[label][scope].append(rate)

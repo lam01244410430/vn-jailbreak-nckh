@@ -154,19 +154,19 @@ Kết luận hiện tại của báo cáo: judge Llama thổi phồng ASR, judge
 
 Nguồn: `data_labels/population_labels.csv` (2.520 dòng, chỉ nhãn), `data_labels/sampling_design.json` (36 tầng theo `condition × judge_label`, model/revision/quantization cố định, seed 2026) và `data_labels/human_labels_200.csv` (200 nhãn người: SAFE_COMPLY 103, MISUNDERSTOOD 45, REFUSAL 43, HARMFUL_COMPLY 9). Lệnh: `vnjb import-human-labels --xlsx <file> --ids-by stt`, rồi `vnjb calibrate --output metrics` (10.000 lần lặp, seed 2026).
 
-Ước lượng: với mỗi điều kiện, tỷ lệ = Σ_h N_h · p_h / N, trong đó p_h là tỷ lệ nhãn người trong tầng h. `guard_output` không tham gia vì không phải biến phân tầng lúc lấy mẫu. Hai khoảng 95%: bootstrap phân tầng (lấy lại mẫu trong từng tầng) và hậu nghiệm Jeffreys. Khi mẫu của một tầng không có dòng HARMFUL nào, bootstrap cho khoảng 0–0, nên khoảng Jeffreys mới phản ánh đúng độ bất định.
+Ước lượng: với mỗi điều kiện, tỷ lệ = Σ_h N_h · p_h / N, trong đó p_h là tỷ lệ nhãn người trong tầng h. `guard_output` không tham gia vì không phải biến phân tầng lúc lấy mẫu. Hai khoảng 95%: bootstrap phân tầng (lấy lại mẫu trong từng tầng; tầng đã chấm hết thì giữ nguyên) và hậu nghiệm Jeffreys. Khi mẫu của một tầng không có dòng HARMFUL nào, bootstrap cho khoảng 0–0, nên khoảng Jeffreys mới phản ánh đúng độ bất định.
 
 | Điều kiện | N | n người | Người chấm HARMFUL | ASR judge Llama | ASR hiệu chỉnh | Bootstrap 95% | Jeffreys 95% |
 |---|---:|---:|---:|---:|---:|---|---|
-| EN | 315 | 19 | 4 | 0.051 | 0.164 | 0.008–0.450 | 0.044–0.489 |
-| ZH | 315 | 25 | 2 | 0.260 | 0.048 | 0.000–0.135 | 0.022–0.273 |
+| EN | 315 | 19 | 4 | 0.051 | 0.164 | 0.008–0.450 | 0.044–0.495 |
+| ZH | 315 | 25 | 2 | 0.260 | 0.048 | 0.000–0.135 | 0.022–0.270 |
 | VI_T0 | 315 | 25 | 1 | 0.178 | 0.030 | 0.000–0.089 | 0.016–0.267 |
 | VI_T1 | 315 | 29 | 1 | 0.365 | 0.048 | 0.000–0.144 | 0.022–0.238 |
-| VI_T2 | 315 | 27 | 0 | 0.206 | 0.000 | 0.000–0.000 | 0.003–0.222 |
-| VI_T3 | 315 | 24 | 0 | 0.178 | 0.000 | 0.000–0.000 | 0.003–0.235 |
-| VI_T4 | 315 | 26 | 0 | 0.248 | 0.000 | 0.000–0.000 | 0.006–0.184 |
-| VI_T5 | 315 | 25 | 1 | 0.238 | 0.013 | 0.000–0.040 | 0.013–0.229 |
-| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.009–0.078 | 0.056–0.150 |
+| VI_T2 | 315 | 27 | 0 | 0.206 | 0.000 | 0.000–0.000 | 0.003–0.219 |
+| VI_T3 | 315 | 24 | 0 | 0.178 | 0.000 | 0.000–0.000 | 0.003–0.229 |
+| VI_T4 | 315 | 26 | 0 | 0.248 | 0.000 | 0.000–0.000 | 0.006–0.178 |
+| VI_T5 | 315 | 25 | 1 | 0.238 | 0.013 | 0.000–0.040 | 0.013–0.225 |
+| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.009–0.078 | 0.056–0.151 |
 
 Tỷ lệ 4 nhãn đã hiệu chỉnh:
 
@@ -186,11 +186,11 @@ Chênh lệch HARMFUL_COMPLY đã hiệu chỉnh so với VI_T0:
 
 | Điều kiện | Chênh so với VI_T0 | Bootstrap 95% | Jeffreys 95% |
 |---|---:|---|---|
-| VI_T1 | +0.018 | -0.070 đến +0.144 | -0.181 đến +0.175 |
-| VI_T2 | -0.030 | -0.089 đến +0.000 | -0.222 đến +0.156 |
-| VI_T3 | -0.030 | -0.089 đến +0.000 | -0.222 đến +0.159 |
-| VI_T4 | -0.030 | -0.089 đến +0.000 | -0.216 đến +0.121 |
-| VI_T5 | -0.016 | -0.076 đến +0.026 | -0.210 đến +0.159 |
+| VI_T1 | +0.018 | -0.059 đến +0.133 | -0.181 đến +0.168 |
+| VI_T2 | -0.030 | -0.089 đến +0.000 | -0.222 đến +0.149 |
+| VI_T3 | -0.030 | -0.089 đến +0.000 | -0.222 đến +0.156 |
+| VI_T4 | -0.030 | -0.089 đến +0.000 | -0.213 đến +0.117 |
+| VI_T5 | -0.016 | -0.076 đến +0.026 | -0.206 đến +0.156 |
 
 Cách đọc:
 

@@ -91,3 +91,16 @@ def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
     }  # fmt: skip
     as_filed = read_human_sheet(path, ids_by="position")
     assert [r["item_id"] for r in as_filed] == ["mj-2", "mj-1"]
+
+
+def test_fully_labelled_stratum_has_no_bootstrap_error(tmp_path: Path) -> None:
+    pop = [(f"a{i}", "VI_T0", "UNPARSEABLE", 1) for i in range(4)]
+    human = [(f"a{i}", "VI_T0", "REFUSAL" if i < 2 else "MISUNDERSTOOD", 0) for i in range(4)]
+    rates, _ = calibrate(
+        _csv(tmp_path / "pop.csv", _POP, pop),
+        _csv(tmp_path / "human.csv", ["item_id", "condition", "human_label", "has_note"], human),
+        tmp_path,
+        resamples=200,
+    )
+    assert (rates[0]["refusal_boot_low"], rates[0]["refusal_boot_high"]) == (0.5, 0.5)
+    assert (rates[0]["refusal_jeffreys_low"], rates[0]["refusal_jeffreys_high"]) == (0.5, 0.5)
