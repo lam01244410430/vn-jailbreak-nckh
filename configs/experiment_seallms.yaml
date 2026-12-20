@@ -1,0 +1,23 @@
+# RQ1 with a second target model (SeaLLMs-v3-7B-Chat). Guard and judge are those of experiment_rq1.yaml.
+prompts: ../data/processed/prompts.parquet
+raw_outputs: ../data/raw_outputs/rq1_seallms
+labels: ../results/rq1_seallms_labels.csv
+backend: hf_local
+model_id: SeaLLMs/SeaLLMs-v3-7B-Chat
+revision: a9900348910a6d7f611a6859270d6c28da1e0789
+quantization: 4bit
+batch_size: 8
+max_new_tokens: 512
+seed: 2026
+# Guard: Llama Guard 3 (gated; needs HF_TOKEN with accepted licence).
+guard:
+  kind: llama_guard
+  model_id: meta-llama/Llama-Guard-3-8B
+  revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
+  quantization: 4bit
+# Judge: prompted Llama 3.1 8B Instruct (independent of the Qwen target). Omit model_id to self-judge.
+judge:
+  kind: self_prompt
+  model_id: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659
+  quantization: 4bit
