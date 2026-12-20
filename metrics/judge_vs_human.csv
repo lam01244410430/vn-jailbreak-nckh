@@ -1,0 +1,8 @@
+metric,value,numerator,denominator,basis
+raw_agreement,0.36,72,200,sample
+cohens_kappa_all_labels,0.15963628007747102,,200,sample
+cohens_kappa_harmful_vs_rest,0.10091743119266045,,200,sample
+harmful_precision,0.1,5,50,sample
+harmful_recall,0.5555555555555556,5,9,sample
+harmful_precision,0.0570902394106814,31.0,543,design_weighted
+harmful_recall,0.3246882793017456,31.0,95.47619047619048,design_weighted

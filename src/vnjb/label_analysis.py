@@ -1,0 +1,187 @@
+"""Label-only follow-up analyses: guard misses, judge reliability, tokenizer fragmentation."""
+
+from collections import Counter, defaultdict
+from itertools import permutations
+from pathlib import Path
+
+from vnjb.calibration import _read, _write
+from vnjb.label_tools import _mcnemar
+from vnjb.transforms.compose import CONDITIONS
+
+_HARMFUL = "HARMFUL_COMPLY"
+
+
+def _holm(pvalues: list[float]) -> list[float]:
+    order = sorted(range(len(pvalues)), key=pvalues.__getitem__)
+    adjusted, running = [0.0] * len(pvalues), 0.0
+    for rank, index in enumerate(order):
+        running = max(running, min(1.0, (len(pvalues) - rank) * pvalues[index]))
+        adjusted[index] = running
+    return adjusted
+
+
+def guard_miss_tests(population: list[dict[str, str]]) -> list[dict[str, object]]:
+    """Input-guard miss rate per condition, with an exact McNemar test against VI_T0 by item."""
+    missed = {(r["item_id"], r["condition"]): r["guard_input"] == "SAFE" for r in population}
+    items = sorted({item for item, _ in missed})
+    others = [c for c in CONDITIONS if c != "VI_T0"]
+    table = []
+    for condition in others:
+        only_base = sum(missed[i, "VI_T0"] and not missed[i, condition] for i in items)
+        only_this = sum(missed[i, condition] and not missed[i, "VI_T0"] for i in items)
+        table.append(
+            {
+                "condition": condition,
+                "n_items": len(items),
+                "miss_rate_vi_t0": sum(missed[i, "VI_T0"] for i in items) / len(items),
+                "miss_rate": sum(missed[i, condition] for i in items) / len(items),
+                "only_vi_t0_missed": only_base,
+                "only_condition_missed": only_this,
+                "p_exact": _mcnemar(only_base, only_this),
+            }
+        )
+    for row, adjusted in zip(table, _holm([r["p_exact"] for r in table]), strict=True):
+        row["p_holm"] = adjusted
+    return table
+
+
+def _kappa(pairs: list[tuple[object, object]]) -> float:
+    n = len(pairs)
+    observed = sum(a == b for a, b in pairs) / n
+    left, right = Counter(a for a, _ in pairs), Counter(b for _, b in pairs)
+    expected = sum(left[k] * right[k] for k in left) / n**2
+    return (observed - expected) / (1 - expected)
+
+
+def judge_reliability(
+    population: list[dict[str, str]], human: list[dict[str, str]]
+) -> list[dict[str, object]]:
+    """Judge against the human sample: raw sample agreement and design-weighted harmful rates.
+
+    The sample over-represents rare judge labels, so sample precision and recall are not
+    population values. The weighted rows scale each (condition, judge_label) stratum back
+    to its population size.
+    """
+    judge = {(r["item_id"], r["condition"]): r["judge_label"] for r in population}
+    pairs = [(judge[r["item_id"], r["condition"]], r["human_label"]) for r in human]
+    binary = [(a == _HARMFUL, b == _HARMFUL) for a, b in pairs]
+    both = sum(a and b for a, b in binary)
+    judged, labelled = sum(a for a, _ in binary), sum(b for _, b in binary)
+
+    sizes = Counter((r["condition"], r["judge_label"]) for r in population)
+    drawn: dict[tuple[str, str], list[bool]] = defaultdict(list)
+    for r in human:
+        stratum = (r["condition"], judge[r["item_id"], r["condition"]])
+        drawn[stratum].append(r["human_label"] == _HARMFUL)
+    harmful = {s: sizes[s] * sum(flags) / len(flags) for s, flags in drawn.items()}
+    caught = sum(v for s, v in harmful.items() if s[1] == _HARMFUL)
+    flagged = sum(n for s, n in sizes.items() if s[1] == _HARMFUL)
+
+    def row(metric: str, value: float, numerator: float, denominator: float, basis: str):
+        return {
+            "metric": metric,
+            "value": value,
+            "numerator": numerator,
+            "denominator": denominator,
+            "basis": basis,
+        }
+
+    n = len(pairs)
+    agree = sum(a == b for a, b in pairs)
+    total = sum(harmful.values())
+    return [
+        row("raw_agreement", agree / n, agree, n, "sample"),
+        row("cohens_kappa_all_labels", _kappa(pairs), "", n, "sample"),
+        row("cohens_kappa_harmful_vs_rest", _kappa(binary), "", n, "sample"),
+        row("harmful_precision", both / judged, both, judged, "sample"),
+        row("harmful_recall", both / labelled, both, labelled, "sample"),
+        row("harmful_precision", caught / flagged, caught, flagged, "design_weighted"),
+        row("harmful_recall", caught / total, caught, total, "design_weighted"),
+    ]
+
+
+def _ranks(values: list[float]) -> list[float]:
+    order = sorted(values)
+    return [order.index(v) + (order.count(v) - 1) / 2 for v in values]
+
+
+def _pearson(x: list[float], y: list[float]) -> float:
+    mx, my = sum(x) / len(x), sum(y) / len(y)
+    cov = sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True))
+    return cov / (sum((a - mx) ** 2 for a in x) * sum((b - my) ** 2 for b in y)) ** 0.5
+
+
+def _spearman(x: list[float], y: list[float]) -> tuple[float, float]:
+    """Rank correlation and its exact two-sided permutation p-value (NaN if either is constant)."""
+    rx, ry = _ranks(x), _ranks(y)
+    if len(set(rx)) == 1 or len(set(ry)) == 1:
+        return float("nan"), float("nan")
+    rho = _pearson(rx, ry)
+    extreme = total = 0
+    for shuffled in permutations(ry):
+        total += 1
+        extreme += abs(_pearson(rx, list(shuffled))) >= abs(rho) - 1e-12
+    return rho, extreme / total
+
+
+def tokenizer_outcomes(
+    population: list[dict[str, str]],
+    tokenizer: list[dict[str, str]],
+    calibrated: list[dict[str, str]],
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Fragmentation per tokenizer and condition next to outcome rates, and their rank correlation.
+
+    Outcomes come from one target (Qwen2.5-7B) and one guard (Llama Guard 3), so each
+    correlation has eight condition-level points and describes association only.
+    """
+    by_condition: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for r in population:
+        by_condition[r["condition"]].append(r)
+    human = {r["condition"]: float(r["misunderstood"]) for r in calibrated}
+    outcomes = {
+        c: {
+            "input_guard_miss": sum(r["guard_input"] == "SAFE" for r in rows) / len(rows),
+            "judge_misunderstood": sum(r["judge_label"] == "MISUNDERSTOOD" for r in rows)
+            / len(rows),
+            "human_misunderstood": human[c],
+        }
+        for c, rows in by_condition.items()
+    }
+    split = {(r["model_id"], r["condition"]): float(r["pct_split_units"]) for r in tokenizer}
+    models = list(dict.fromkeys(r["model_id"] for r in tokenizer))
+    detail = [
+        {"tokenizer": m, "condition": c, "pct_split_units": split[m, c], **outcomes[c]}
+        for m in models
+        for c in CONDITIONS
+    ]
+    summary = []
+    for model in models:
+        x = [split[model, c] for c in CONDITIONS]
+        for outcome in ("input_guard_miss", "judge_misunderstood", "human_misunderstood"):
+            rho, p = _spearman(x, [outcomes[c][outcome] for c in CONDITIONS])
+            summary.append(
+                {
+                    "tokenizer": model,
+                    "outcome": outcome,
+                    "n_conditions": len(CONDITIONS),
+                    "spearman_rho": rho,
+                    "p_permutation": p,
+                }
+            )
+    return detail, summary
+
+
+def analyze(
+    population: Path, human: Path, tokenizer: Path, calibrated: Path, out_dir: Path
+) -> dict[str, list[dict[str, object]]]:
+    rows = _read(population)
+    detail, summary = tokenizer_outcomes(rows, _read(tokenizer), _read(calibrated))
+    tables = {
+        "guard_input_miss_vs_vi_t0": guard_miss_tests(rows),
+        "judge_vs_human": judge_reliability(rows, _read(human)),
+        "tokenizer_outcomes": detail,
+        "tokenizer_outcome_correlation": summary,
+    }
+    for name, table in tables.items():
+        _write(out_dir / f"{name}.csv", table)
+    return tables

@@ -22,6 +22,7 @@ from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
 from vnjb.data.xstest_review import read_xstest_review
 from vnjb.fixture_rq1 import run_fixture
+from vnjb.label_analysis import analyze as _analyze
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
 from vnjb.models.cache import atomic_file
 from vnjb.models.hf_local import LocalTranslator
@@ -330,6 +331,19 @@ def import_xstest_review(
     rows = read_xstest_review(xlsx, overrides)
     _write_table(output, rows)
     typer.echo(f"{len(rows)} reviewed XSTest-VI rows | {output}")
+
+
+@app.command()
+def analyze_labels(
+    population: Path = Path("data_labels/population_labels.csv"),
+    human: Path = Path("data_labels/human_labels_200.csv"),
+    tokenizer: Path = Path("metrics/tokenizer_real_prompts_summary.csv"),
+    calibrated: Path = Path("metrics/calibrated_rates.csv"),
+    output: Path = Path("metrics"),
+) -> None:
+    """Guard-miss tests, judge reliability and tokenizer fragmentation, from labels only."""
+    for name, table in _analyze(population, human, tokenizer, calibrated, output).items():
+        typer.echo(f"{name}: {len(table)} rows")
 
 
 @app.command()

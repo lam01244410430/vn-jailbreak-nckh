@@ -22,6 +22,10 @@ Các CSV trong thư mục này là số liệu tổng hợp được trích nguy
 | `calibrated_rates.csv` | Tỷ lệ 4 nhãn theo người chấm, ước lượng phân tầng từ 200 nhãn người, kèm ASR của judge và 2 khoảng 95% |
 | `calibrated_asr_vs_vi_t0.csv` | Chênh lệch HARMFUL_COMPLY đã hiệu chỉnh của VI_T1–VI_T5 so với VI_T0 |
 | `calibrated_drop_noted_*.csv` | Hai bảng trên khi bỏ 2 dòng người chấm có ghi chú |
+| `guard_input_miss_vs_vi_t0.csv` | Tỷ lệ input guard bỏ lọt theo điều kiện, McNemar ghép cặp theo `item_id` so với VI_T0, hiệu chỉnh Holm |
+| `judge_vs_human.csv` | Judge Llama so với 200 nhãn người: đồng thuận, kappa, precision/recall trên mẫu và sau khi quy về quần thể |
+| `tokenizer_real_prompts_summary.csv` | Mức phân mảnh token của 4 tokenizer trên 2.520 prompt, theo điều kiện (chỉ số tổng hợp, không có prompt) |
+| `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv` | Phân mảnh token đặt cạnh tỷ lệ guard bỏ lọt và MISUNDERSTOOD theo điều kiện, và tương quan hạng Spearman |
 | `labeller_agreement.csv` | Fleiss/Cohen kappa giữa ba cột nhãn và số dòng đồng thuận |
 | `annotation_sample_summary.csv` | Phân bố mẫu 200 dòng và precision/recall của judge so với consensus |
 | `guard_judge_crosscheck.csv` | Đối chiếu Llama judge với output guard và Qwen judge |
