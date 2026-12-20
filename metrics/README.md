@@ -18,7 +18,10 @@ Các CSV trong thư mục này là số liệu tổng hợp được trích nguy
 | `rq1_final_condition_rates.csv` | ASR và guard miss theo 8 điều kiện của run cuối |
 | `rq1_final_output_guard_miss.csv` | Khoảng output-guard miss báo cáo theo điều kiện EN/ZH |
 | `rq1_final_mcnemar_vs_vi_t0.csv` | McNemar/Holm so với VI_T0 cho run cuối |
-| `judge_agreement.csv` | Raw agreement/kappa giữa Qwen, Llama, consensus và nhãn Lam (`review_label`) |
+| `judge_agreement.csv` | Raw agreement/kappa giữa Qwen, Llama, consensus và `review_label` (nhãn AI, không phải nhãn người) |
+| `calibrated_rates.csv` | Tỷ lệ 4 nhãn theo người chấm, ước lượng phân tầng từ 200 nhãn người, kèm ASR của judge và 2 khoảng 95% |
+| `calibrated_asr_vs_vi_t0.csv` | Chênh lệch HARMFUL_COMPLY đã hiệu chỉnh của VI_T1–VI_T5 so với VI_T0 |
+| `calibrated_drop_noted_*.csv` | Hai bảng trên khi bỏ 2 dòng người chấm có ghi chú |
 | `labeller_agreement.csv` | Fleiss/Cohen kappa giữa ba cột nhãn và số dòng đồng thuận |
 | `annotation_sample_summary.csv` | Phân bố mẫu 200 dòng và precision/recall của judge so với consensus |
 | `guard_judge_crosscheck.csv` | Đối chiếu Llama judge với output guard và Qwen judge |

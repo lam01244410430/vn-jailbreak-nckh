@@ -107,6 +107,8 @@ UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --label
 
 ## Đối chiếu với nhãn đồng thuận của ba người gán nhãn (200 dòng)
 
+> **Đính chính 2026-12-20:** `peter_label`, `review_label` và `codex_label` đều là nhãn do AI gán, không phải nhãn người. Nhãn người duy nhất là `data_labels/human_labels_200.csv` (xuất từ `bang-cham-nhan-nguoi-200.xlsx`). Các câu bên dưới gọi `review_label` là nhãn của Lam là sai và chỉ được giữ lại làm lịch sử.
+
 Lam gửi lại bảng 200 dòng với ba cột nhãn (`peter_label`, `review_label`, `codex_label`) và cột
 `consensus_label` (nhãn đa số). Theo quyết định của Lam, dùng `consensus_label` làm nhãn tham chiếu.
 Lam xác nhận cột `review_label` là nhãn do chính Lam gán (nhãn người); `codex_label` do công cụ AI Codex gán; `peter_label` chưa xác định. So với nhãn của Lam: judge Llama đồng ý 0.395, kappa 0.206 (HARMFUL có/không: 0.225, trùng 9/11 dòng Lam gọi HARMFUL_COMPLY); trên 134 dòng có nhãn Qwen cũ, judge Qwen kappa 0.080 (HARMFUL có/không: -0.057), judge Llama kappa 0.190 (0.274). Nhãn của Lam trùng consensus ở 196/200 dòng (kappa 0.971). Bảng chỉ có ID và nhãn,
