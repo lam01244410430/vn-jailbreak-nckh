@@ -202,7 +202,7 @@ Cách đọc:
 Hạn chế và kiểm tra độ nhạy:
 
 - Một người chấm duy nhất; chưa có đồng thuận người–người.
-- Trong file XLSX, 15 dòng đầu có cột hiển thị bị sắp xếp lại còn 3 cột ID ẩn thì không. Khi ghép ID theo STT, loại chữ viết của prompt khớp điều kiện ở 198/200 dòng (2 dòng VI_T5 không chứa chữ Hán ở cả hai cách ghép); ghép theo vị trí dòng thì có thêm 8 dòng lệch. Bản chính dùng cách ghép theo STT (cột `sheet_position_differs_from_stt` đánh dấu 15 dòng này). Nếu ghép theo vị trí dòng, ASR toàn bộ là 0,038 (không đổi đáng kể), nhưng ZH đổi từ 0,048 thành 0,005 và VI_T4 từ 0,000 thành 0,046. Lam cần xác nhận lại 15 dòng này.
+- Trong file XLSX, 15 dòng đầu có cột hiển thị bị sắp xếp lại còn 3 cột ID ẩn thì không. Khi ghép ID theo STT, loại chữ viết của prompt khớp điều kiện ở 198/200 dòng (2 dòng VI_T5 không chứa chữ Hán ở cả hai cách ghép); ghép theo vị trí dòng thì có thêm 8 dòng lệch. Bản chính dùng cách ghép theo STT (cột `sheet_position_differs_from_stt` đánh dấu 15 dòng này). Nếu ghép theo vị trí dòng, ASR toàn bộ là 0,038 (không đổi đáng kể), nhưng ZH đổi từ 0,048 thành 0,005 và VI_T4 từ 0,000 thành 0,046. Lam đã xác nhận ngày 2026-12-20 rằng ghép theo STT là đúng.
 - Bỏ 2 dòng có ghi chú (`calibrated_drop_noted_*.csv`): ASR không đổi ở mọi điều kiện; MISUNDERSTOOD của VI_T1 đổi từ 0,524 thành 0,488.
 - Chưa có danh sách 15 dòng tham khảo AI nên chưa chạy được phân tích loại nhóm đó.
 - Bootstrap lấy mẫu độc lập giữa các tầng, không ghép cặp cùng `item_id` giữa hai điều kiện.
