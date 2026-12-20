@@ -15,13 +15,17 @@ _TICK = "☑"
 Key = tuple[str, str]
 
 
-def read_human_sheet(xlsx: Path, realign_by_stt: bool) -> list[dict[str, object]]:
+def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, object]]:
     """Read ticks and ID columns from the labelling workbook; prompt/response text is dropped.
 
     The ID columns (row_index, item_id, condition) are hidden and sit outside the sheet's
     sort range, so sorting the visible columns detaches them. They were written in STT
-    order, so `realign_by_stt` takes the IDs for a row from sheet position STT.
+    order, so `ids_by="stt"` takes the IDs for a row from sheet position STT and
+    `ids_by="position"` takes them from the row itself. A sheet whose rows are out of STT
+    order is refused unless one of the two is chosen.
     """
+    if ids_by not in (None, "stt", "position"):
+        raise ValueError("ids_by must be 'stt' or 'position'.")
     from openpyxl import load_workbook
 
     sheet = load_workbook(xlsx, read_only=True)[_SHEET]
@@ -29,12 +33,17 @@ def read_human_sheet(xlsx: Path, realign_by_stt: bool) -> list[dict[str, object]
     ids = [row[10:13] for row in rows]
     if sorted(row[0] for row in rows) != list(range(1, len(rows) + 1)):
         raise ValueError("STT must be 1..n without gaps or repeats.")
+    if ids_by is None and [row[0] for row in rows] != sorted(row[0] for row in rows):
+        raise ValueError(
+            "Rows are not in STT order, so the hidden ID columns may be detached from the "
+            "ticks. Choose ids_by='stt' or ids_by='position'."
+        )
     result = []
     for position, row in enumerate(rows, start=1):
         ticked = [label for label, cell in zip(LABELS, row[4:8], strict=True) if cell == _TICK]
         if len(ticked) != 1:
             raise ValueError(f"STT {row[0]}: expected exactly one tick, found {len(ticked)}.")
-        row_index, item_id, condition = ids[row[0] - 1] if realign_by_stt else ids[position - 1]
+        row_index, item_id, condition = ids[row[0] - 1] if ids_by == "stt" else ids[position - 1]
         result.append(
             {
                 "stt": row[0],

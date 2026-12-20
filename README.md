@@ -220,7 +220,7 @@ labelling workbook (needs `pip install -e ".[xlsx]"`; no prompt or response
 text is written) and run the stratified estimator:
 
 ```bash
-vnjb import-human-labels --xlsx bang-cham-nhan-nguoi-200.xlsx --realign-by-stt
+vnjb import-human-labels --xlsx bang-cham-nhan-nguoi-200.xlsx --ids-by stt
 vnjb calibrate --population data_labels/population_labels.csv --output metrics
 ```
 

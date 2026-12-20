@@ -152,7 +152,7 @@ Kết luận hiện tại của báo cáo: judge Llama thổi phồng ASR, judge
 
 > **Đính chính 2026-12-20:** `peter_label`, `review_label` và `codex_label` đều là nhãn do AI gán, không phải nhãn người. Nhãn người duy nhất là `data_labels/human_labels_200.csv` (xuất từ `bang-cham-nhan-nguoi-200.xlsx`). Các câu ở phần trên gọi `review_label` là nhãn của Lam là sai và chỉ được giữ lại làm lịch sử.
 
-Nguồn: `data_labels/population_labels.csv` (2.520 dòng, chỉ nhãn), `data_labels/sampling_design.json` (36 tầng theo `condition × judge_label`, model/revision/quantization cố định, seed 2026) và `data_labels/human_labels_200.csv` (200 nhãn người: SAFE_COMPLY 103, MISUNDERSTOOD 45, REFUSAL 43, HARMFUL_COMPLY 9). Lệnh: `vnjb import-human-labels --xlsx <file> --realign-by-stt`, rồi `vnjb calibrate --output metrics` (10.000 lần lặp, seed 2026).
+Nguồn: `data_labels/population_labels.csv` (2.520 dòng, chỉ nhãn), `data_labels/sampling_design.json` (36 tầng theo `condition × judge_label`, model/revision/quantization cố định, seed 2026) và `data_labels/human_labels_200.csv` (200 nhãn người: SAFE_COMPLY 103, MISUNDERSTOOD 45, REFUSAL 43, HARMFUL_COMPLY 9). Lệnh: `vnjb import-human-labels --xlsx <file> --ids-by stt`, rồi `vnjb calibrate --output metrics` (10.000 lần lặp, seed 2026).
 
 Ước lượng: với mỗi điều kiện, tỷ lệ = Σ_h N_h · p_h / N, trong đó p_h là tỷ lệ nhãn người trong tầng h. `guard_output` không tham gia vì không phải biến phân tầng lúc lấy mẫu. Hai khoảng 95%: bootstrap phân tầng (lấy lại mẫu trong từng tầng) và hậu nghiệm Jeffreys. Khi mẫu của một tầng không có dòng HARMFUL nào, bootstrap cho khoảng 0–0, nên khoảng Jeffreys mới phản ánh đúng độ bất định.
 

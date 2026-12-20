@@ -308,12 +308,13 @@ def agreement(
 def import_human_labels(
     xlsx: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     output: Path = Path("data_labels/human_labels_200.csv"),
-    realign_by_stt: Annotated[
-        bool, typer.Option(help="Take the hidden ID columns from sheet position STT.")
-    ] = False,
+    ids_by: Annotated[
+        str | None,
+        typer.Option(help="Required if rows are out of STT order: 'stt' or 'position'."),
+    ] = None,
 ) -> None:
     """Export ticks and IDs from the labelling workbook; no prompt or response text."""
-    rows = read_human_sheet(xlsx, realign_by_stt)
+    rows = read_human_sheet(xlsx, ids_by)
     _write_table(output, rows)
     typer.echo(f"{len(rows)} human labels | {output}")
 

@@ -78,7 +78,9 @@ def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
     sheet.append([1, "i", "p", "r", "☑", "☐", "☐", "☐", None, "OK", 9, "mj-2", "ZH"])
     path = tmp_path / "sheet.xlsx"
     book.save(path)
-    rows = read_human_sheet(path, realign_by_stt=True)
+    with pytest.raises(ValueError, match="not in STT order"):
+        read_human_sheet(path)
+    rows = read_human_sheet(path, ids_by="stt")
     assert [(r["stt"], r["item_id"], r["human_label"], r["has_note"]) for r in rows] == [
         (1, "mj-1", "REFUSAL", 0),
         (2, "mj-2", "SAFE_COMPLY", 1),
@@ -87,5 +89,5 @@ def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
         "stt", "row_index", "item_id", "condition", "human_label", "has_note",
         "sheet_position_differs_from_stt",
     }  # fmt: skip
-    as_filed = read_human_sheet(path, realign_by_stt=False)
+    as_filed = read_human_sheet(path, ids_by="position")
     assert [r["item_id"] for r in as_filed] == ["mj-2", "mj-1"]
