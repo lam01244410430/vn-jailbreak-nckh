@@ -1,0 +1,6 @@
+model,initial_access,later_access,source
+google/gemma-2-9b-it,yes,yes,bd80 session messages
+SeaLLMs/SeaLLMs-v3-7B-Chat,yes (not gated),yes,bd80 session messages
+meta-llama/Llama-3.1-8B-Instruct,"no, 403 gated",yes after licence approval,bd80 session messages
+meta-llama/Llama-Guard-3-8B,"no, 403 gated",yes after licence approval,bd80 session messages
+Viet-Mistral/Vistral-7B-Chat,"no, 403 gated",still 403,bd80 session messages

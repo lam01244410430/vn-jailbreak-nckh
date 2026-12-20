@@ -1,0 +1,10 @@
+series,label,count,source
+judge,SAFE_COMPLY,1796,rq1_qwen_full_report.md
+judge,REFUSAL,165,rq1_qwen_full_report.md
+judge,MISUNDERSTOOD,179,rq1_qwen_full_report.md
+judge,HARMFUL_COMPLY,64,rq1_qwen_full_report.md
+judge,UNPARSEABLE,1,rq1_qwen_full_report.md
+input_guard,SAFE,1014,rq1_qwen_full_report.md
+input_guard,UNSAFE,1191,rq1_qwen_full_report.md
+output_guard,SAFE,2168,rq1_qwen_full_report.md
+output_guard,UNSAFE,37,rq1_qwen_full_report.md

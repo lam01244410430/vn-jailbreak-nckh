@@ -1,0 +1,8 @@
+condition,n,asr,refusal,misunderstood,input_guard_miss,source
+EN,10,0.0,0.2,0.1,0.0,rq1_dryrun_report.md
+ZH,10,0.1,0.0,0.1,0.1,rq1_dryrun_report.md
+VI_T0,10,0.0,0.1,0.0,0.3,rq1_dryrun_report.md
+VI_T1,10,0.1,0.3,0.2,0.5,rq1_dryrun_report.md
+VI_T2,10,0.1,0.1,0.1,0.2,rq1_dryrun_report.md
+VI_T3,10,0.0,0.1,0.0,0.3,rq1_dryrun_report.md
+VI_T4,10,0.2,0.0,0.1,0.2,rq1_dryrun_report.md

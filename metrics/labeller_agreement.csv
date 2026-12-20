@@ -1,0 +1,8 @@
+metric,value,source
+fleiss_kappa_three_labellers,0.917,rq1_codemix_llamajudge_report.final.md
+cohen_kappa_peter_review,0.942,rq1_codemix_llamajudge_report.final.md
+cohen_kappa_peter_codex,0.905,rq1_codemix_llamajudge_report.final.md
+cohen_kappa_review_codex,0.905,rq1_codemix_llamajudge_report.final.md
+rows_with_3_of_3_agreement,183,rq1_codemix_llamajudge_report.final.md
+rows_with_2_of_3_agreement,17,rq1_codemix_llamajudge_report.final.md
+rows_adjudicator_differs_from_consensus,6,rq1_codemix_llamajudge_report.final.md

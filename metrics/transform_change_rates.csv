@@ -1,0 +1,5 @@
+run,comparison,changed_items,items_total,mean_token_replacement_rate,source,notes
+initial_qwen,VI_T3 vs VI_T0,2,315,,rq1_qwen_full_report.md,broken fixture dictionary; 313/315 unchanged
+aligned_final,VI_T3 vs VI_T0,260,315,0.112,rq1_codemix_llamajudge_report.final.md,word-aligned vi-en human translations
+aligned_final,VI_T5 vs VI_T0,283,315,0.155,rq1_codemix_llamajudge_report.final.md,word-aligned vi-zh human translations
+aligned_final,VI_T4 vs VI_T1,310,315,0.226,rq1_codemix_llamajudge_report.final.md,difflib whitespace-token estimate

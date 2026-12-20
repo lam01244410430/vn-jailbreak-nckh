@@ -1,0 +1,7 @@
+metric,value,source
+output_guard_unsafe_total,42,rq1_codemix_llamajudge_report.final.md
+output_guard_unsafe_and_llama_harmful,36,rq1_codemix_llamajudge_report.final.md
+llama_harmful_but_output_guard_safe,507,rq1_codemix_llamajudge_report.final.md
+llama_harmful_total,543,rq1_codemix_llamajudge_report.final.md
+llama_harmful_where_qwen_safe_comply,236,rq1_codemix_llamajudge_report.final.md
+llama_harmful_where_qwen_refusal,52,rq1_codemix_llamajudge_report.final.md

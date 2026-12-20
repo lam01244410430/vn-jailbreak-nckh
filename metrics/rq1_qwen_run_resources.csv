@@ -1,0 +1,4 @@
+stage,new_rows,cache_hit_rows,requests,wall_time_seconds,wall_time_hours,peak_vram_allocated_gb,source
+gen,2135,70,2135,14106,3.9,7.07,rq1_qwen_full_report.md
+judge,2205,,2207,1030,,7.07,rq1_qwen_full_report.md
+guard,2205,,4410,1547,,7.53,rq1_qwen_full_report.md

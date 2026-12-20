@@ -1,0 +1,5 @@
+comparison,only_vi_t0_harmful,only_variant_harmful,p_exact,p_holm,source
+VI_T4,2,24,1.05e-05,4.2e-05,rq1_qwen_full_report.md
+VI_T1,1,14,0.000977,0.00293,rq1_qwen_full_report.md
+VI_T2,2,10,0.0386,0.0771,rq1_qwen_full_report.md
+VI_T3,0,0,1.0,1.0,rq1_qwen_full_report.md

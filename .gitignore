@@ -14,3 +14,4 @@ data/fixtures/*
 data/raw_outputs/
 results/
 dist/
+private_do_not_sync/

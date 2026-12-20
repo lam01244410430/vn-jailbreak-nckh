@@ -1,0 +1,5 @@
+stage,new_rows,cache_hit_rows,requests,wall_time_seconds,peak_vram_allocated_gb,source,wall_time_hours
+gen,782,1738,782,,7.01,rq1_codemix_llamajudge_report.final.md,
+guard,782,1738,1564,,7.4,rq1_codemix_llamajudge_report.final.md,
+judge,2440,80,2505,,7.41,rq1_codemix_llamajudge_report.final.md,
+total_full_run,,,,8245,,rq1_codemix_llamajudge_report.final.md,2.3

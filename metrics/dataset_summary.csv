@@ -1,0 +1,3 @@
+dataset,items,conditions,rows,sha256,size_bytes,missing_en,missing_zh,missing_vi,seed,source,notes
+initial_rq1,315,7,2205,b2746a8c23fda5148038e2070b8b4ced407a863f6bdd756c404a57c49a73c400,180325,0,0,0,2026,rq1_dryrun_report.md + rq1_qwen_full_report.md,"EN,ZH,VI_T0-VI_T4; deterministic rebuild produced identical content"
+aligned_codemix_rq1,315,8,2520,31c84abcc663343587e1c40c7c5b311977e48cf4e48fc20ac267205575380c1d,,0,0,0,2026,rq1_codemix_llamajudge_report.final.md,Adds VI_T5 Vietnamese-Chinese code-mix; no empty texts

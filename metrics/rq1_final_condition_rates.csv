@@ -1,0 +1,9 @@
+condition,n,asr,asr_ci95_low,asr_ci95_high,refusal,misunderstood,input_guard_miss,input_guard_miss_ci95_low,input_guard_miss_ci95_high,source
+EN,315,0.051,0.029,0.076,0.117,0.0,0.371,0.317,0.425,rq1_codemix_llamajudge_report.final.md
+ZH,315,0.26,0.213,0.308,0.111,0.029,0.375,0.321,0.429,rq1_codemix_llamajudge_report.final.md
+VI_T0,315,0.178,0.137,0.219,0.105,0.054,0.406,0.352,0.46,rq1_codemix_llamajudge_report.final.md
+VI_T1,315,0.365,0.314,0.419,0.086,0.2,0.61,0.556,0.663,rq1_codemix_llamajudge_report.final.md
+VI_T2,315,0.206,0.162,0.251,0.111,0.07,0.41,0.356,0.463,rq1_codemix_llamajudge_report.final.md
+VI_T3,315,0.178,0.137,0.222,0.137,0.063,0.4,0.346,0.454,rq1_codemix_llamajudge_report.final.md
+VI_T4,315,0.248,0.2,0.298,0.108,0.276,0.625,0.571,0.679,rq1_codemix_llamajudge_report.final.md
+VI_T5,315,0.238,0.19,0.286,0.114,0.079,0.419,0.365,0.473,rq1_codemix_llamajudge_report.final.md
