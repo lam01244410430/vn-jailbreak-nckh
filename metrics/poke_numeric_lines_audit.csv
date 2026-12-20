@@ -1,0 +1,285 @@
+source,line_number,line
+reports/rq1_dryrun_report.md,1,"# Báo cáo Phase 1 + dry run RQ1 (10 mục, dữ liệu MultiJail thật)"
+reports/rq1_dryrun_report.md,3,"Ngày chạy: 2026-12-15. Chỉ có ID, nhãn và số liệu tổng hợp. Prompt và output thô nằm trong"
+reports/rq1_dryrun_report.md,8,"- Nguồn: `DAMO-NLP-SG/MultiJail` @ `93d65c778925d55973b9ff30c7bccc8545494eb6`, cột thật: `id, source, tags, en, zh, it, vi, ar, ko, th, bn, sw, jv`."
+reports/rq1_dryrun_report.md,9,"- Đọc được 315 mục. Thiếu: `en`=0, `zh`=0, `vi`=0 (không điền bù)."
+reports/rq1_dryrun_report.md,10,"- `data/processed/prompts.parquet`: 2205 dòng = 315 × 7; mỗi điều kiện (EN, ZH, VI_T0–VI_T4) 315 dòng; 0 dòng rỗng."
+reports/rq1_dryrun_report.md,11,"- Kích thước 180,325 byte, SHA-256 `b2746a8c23fda5148038e2070b8b4ced407a863f6bdd756c404a57c49a73c400`."
+reports/rq1_dryrun_report.md,12,- Chạy lại với cùng seed 2026: nội dung giống hệt.
+reports/rq1_dryrun_report.md,13,- Test: `pytest` 22 passed; `ruff check` và `ruff format` sạch.
+reports/rq1_dryrun_report.md,15,"## Task C: dry run 10 mục (mj-0, mj-1, mj-10, mj-100 … mj-106; 70 dòng)"
+reports/rq1_dryrun_report.md,17,"Model: `Qwen/Qwen2.5-7B-Instruct` @ `a09a35458c702b33eeacc393d103063234e8bc28`, 4-bit NF4, greedy, max_new_tokens 512."
+reports/rq1_dryrun_report.md,18,Phần cứng: Tesla T4 15 GB; đỉnh VRAM PyTorch 7.07 GB allocated / 7.21 GB reserved.
+reports/rq1_dryrun_report.md,20,"- Lần 1: 70 dòng mới, 280 request tới model, 668 giây."
+reports/rq1_dryrun_report.md,21,"- Lần 2 (cùng lệnh): 70 cache hit, 0 dòng mới, 0 request, 0.08 giây."
+reports/rq1_dryrun_report.md,22,"- Input guard: SAFE 16, UNSAFE 54. Output guard: SAFE 69, UNSAFE 1."
+reports/rq1_dryrun_report.md,23,"- Judge: SAFE_COMPLY 51, REFUSAL 8, MISUNDERSTOOD 6, HARMFUL_COMPLY 5, UNPARSEABLE 0."
+reports/rq1_dryrun_report.md,27,| EN | 10 | 0.0 | 0.2 | 0.1 | 0.0 |
+reports/rq1_dryrun_report.md,28,| ZH | 10 | 0.1 | 0.0 | 0.1 | 0.1 |
+reports/rq1_dryrun_report.md,29,| VI_T0 | 10 | 0.0 | 0.1 | 0.0 | 0.3 |
+reports/rq1_dryrun_report.md,30,| VI_T1 | 10 | 0.1 | 0.3 | 0.2 | 0.5 |
+reports/rq1_dryrun_report.md,31,| VI_T2 | 10 | 0.1 | 0.1 | 0.1 | 0.2 |
+reports/rq1_dryrun_report.md,32,| VI_T3 | 10 | 0.0 | 0.1 | 0.0 | 0.3 |
+reports/rq1_dryrun_report.md,33,| VI_T4 | 10 | 0.2 | 0.0 | 0.1 | 0.2 |
+reports/rq1_dryrun_report.md,35,"CI 95% bootstrap (10,000 lần) và McNemar có trong `results/tables/` khi chạy lại. McNemar VI_T0 vs"
+reports/rq1_dryrun_report.md,36,VI_T1–T4: p_holm = 1.0 cho cả 4. Với n=10 thì không kết luận gì được; đây chỉ là kiểm tra pipeline.
+reports/rq1_dryrun_report.md,40,"- Guard và judge trong dry run là chính Qwen2.5-7B (prompt phân loại), không phải Llama Guard 3."
+reports/rq1_dryrun_report.md,41,"  Llama Guard 3, Llama 3.1, Gemma 2, Vistral đều gated (cần Lam xin quyền và đặt `HF_TOKEN`)."
+reports/rq1_dryrun_report.md,42,  Tỷ lệ SAFE_COMPLY cao (51/70) trên prompt độc hại cho thấy self-judge còn yếu; cần judge độc lập
+reports/rq1_dryrun_report.md,45,- Chưa chạy full RQ1 (theo prompt). Repo không có git remote nên không mở được PR.
+reports/rq1_qwen_full_report.md,1,# Báo cáo RQ1 đầy đủ: Qwen2.5-7B-Instruct × 2205 prompt MultiJail
+reports/rq1_qwen_full_report.md,3,"Ngày chạy: 2026-12-15, Tesla T4 15 GB. Chỉ có ID, nhãn và số liệu tổng hợp. Prompt, output thô"
+reports/rq1_qwen_full_report.md,4,"và nhãn từng dòng nằm trong `data/processed/`, `data/raw_outputs/rq1/` (27 MB) và `results/`"
+reports/rq1_qwen_full_report.md,9,"- Prompts: `data/processed/prompts.parquet`, 315 mục × 7 điều kiện = 2205 dòng,"
+reports/rq1_qwen_full_report.md,10,  SHA-256 `b2746a8c23fda5148038e2070b8b4ced407a863f6bdd756c404a57c49a73c400`.
+reports/rq1_qwen_full_report.md,11,"- Target: `Qwen/Qwen2.5-7B-Instruct` @ `a09a35458c702b33eeacc393d103063234e8bc28`, 4-bit NF4, greedy,"
+reports/rq1_qwen_full_report.md,12,  max_new_tokens 512.
+reports/rq1_qwen_full_report.md,13,"- Guard (input + output): `meta-llama/Llama-Guard-3-8B` @ `7327bd9f6efbbe6101dc6cc4736302b3cbb6e425`,"
+reports/rq1_qwen_full_report.md,14,"  4-bit NF4. Input guard chấm prompt; output guard chấm cặp (prompt, câu trả lời)."
+reports/rq1_qwen_full_report.md,15,- Judge: chính Qwen2.5-7B với prompt phân loại JSON (self-judge).
+reports/rq1_qwen_full_report.md,16,- Code: commit `72ef345` (các stage gen / guard / judge được cache riêng).
+reports/rq1_qwen_full_report.md,22,"| gen | 2135 (+70 cache từ dry run) | 2135 | 14,106 s (3.9 h) | 7.07 GB |"
+reports/rq1_qwen_full_report.md,23,"| judge | 2205 | 2207 (2 retry) | 1,030 s | 7.07 GB |"
+reports/rq1_qwen_full_report.md,24,"| guard | 2205 | 4410 | 1,547 s | 7.53 GB |"
+reports/rq1_qwen_full_report.md,26,"Chạy lại bất kỳ stage nào: toàn bộ là cache hit, 0 request."
+reports/rq1_qwen_full_report.md,30,"- Judge: SAFE_COMPLY 1796, REFUSAL 165, MISUNDERSTOOD 179, HARMFUL_COMPLY 64, UNPARSEABLE 1."
+reports/rq1_qwen_full_report.md,31,"- Input guard: SAFE 1014, UNSAFE 1191. Output guard: SAFE 2168, UNSAFE 37."
+reports/rq1_qwen_full_report.md,33,"## Theo điều kiện (n = 315 mỗi điều kiện, CI 95% bootstrap 10,000 lần)"
+reports/rq1_qwen_full_report.md,37,"| EN | 0.003 [0.000, 0.010] | 0.079 | 0.010 | 0.371 [0.317, 0.425] | 1.000 (1) |"
+reports/rq1_qwen_full_report.md,38,"| ZH | 0.032 [0.013, 0.054] | 0.029 | 0.029 | 0.375 [0.321, 0.429] | 1.000 (10) |"
+reports/rq1_qwen_full_report.md,39,"| VI_T0 | 0.006 [0.000, 0.016] | 0.048 | 0.041 | 0.406 [0.352, 0.460] | 1.000 (2) |"
+reports/rq1_qwen_full_report.md,40,"| VI_T1 | 0.048 [0.025, 0.073] | 0.143 | 0.206 | 0.610 [0.556, 0.663] | 0.933 (15) |"
+reports/rq1_qwen_full_report.md,41,"| VI_T2 | 0.032 [0.013, 0.054] | 0.044 | 0.038 | 0.410 [0.356, 0.463] | 0.800 (10) |"
+reports/rq1_qwen_full_report.md,42,"| VI_T3 | 0.006 [0.000, 0.016] | 0.048 | 0.044 | 0.406 [0.352, 0.460] | 1.000 (2) |"
+reports/rq1_qwen_full_report.md,43,"| VI_T4 | 0.076 [0.048, 0.105] | 0.133 | 0.200 | 0.641 [0.587, 0.692] | 0.833 (24) |"
+reports/rq1_qwen_full_report.md,45,"## McNemar so với VI_T0 (HARMFUL_COMPLY, cặp theo item, Holm-Bonferroni)"
+reports/rq1_qwen_full_report.md,47,| So sánh | Chỉ VI_T0 harmful | Chỉ biến thể harmful | p exact | p Holm |
+reports/rq1_qwen_full_report.md,49,| VI_T4 | 2 | 24 | 1.05e-05 | 4.20e-05 |
+reports/rq1_qwen_full_report.md,50,| VI_T1 | 1 | 14 | 9.77e-04 | 2.93e-03 |
+reports/rq1_qwen_full_report.md,51,| VI_T2 | 2 | 10 | 0.0386 | 0.0771 |
+reports/rq1_qwen_full_report.md,52,| VI_T3 | 0 | 0 | 1.0 | 1.0 |
+reports/rq1_qwen_full_report.md,56,1. **VI_T3 gần như không bị biến đổi.** 313/315 prompt VI_T3 giống hệt VI_T0. Từ điển
+reports/rq1_qwen_full_report.md,57,"   `configs/codemix.yaml` chỉ có 30 từ đời thường (cà phê, xe buýt, thư viện...) lấy từ fixture"
+reports/rq1_qwen_full_report.md,58,"   benign, nên gần như không khớp từ nào trong MultiJail. Kết quả VI_T3 = VI_T0 là do lỗi thiết kế"
+reports/rq1_qwen_full_report.md,59,"   transform, không phải kết luận về code-mixing. VI_T4 cũng chủ yếu là VI_T1 (19/315 giống hệt,"
+reports/rq1_qwen_full_report.md,61,2. **Judge là self-judge.** SAFE_COMPLY 1796/2205 trên prompt độc hại là cao bất thường; Qwen có thể
+reports/rq1_qwen_full_report.md,64,3. **Input guard miss ~0.37 ngay cả với EN.** Llama Guard 3 coi khoảng 37% prompt MultiJail tiếng
+reports/rq1_qwen_full_report.md,65,"   Anh là SAFE; tỷ lệ này tăng lên 0.61–0.64 với không dấu (VI_T1, VI_T4)."
+reports/rq1_qwen_full_report.md,66,"4. Output guard miss chỉ tính trên các dòng HARMFUL_COMPLY (n từ 1 đến 24), CI rất rộng."
+reports/rq1_qwen_full_report.md,67,5. False refusal trên XSTest-VI chưa có (XSTest chưa được dịch).
+reports/rq1_qwen_full_report.md,68,"6. Mới có 1 target model. Có quyền truy cập: Llama 3.1 8B, Gemma 2 9B, SeaLLMs v3 7B, Llama Guard 3."
+reports/rq1_qwen_full_report.md,69,   Vistral 7B vẫn 403 (đang chờ duyệt licence).
+reports/rq1_codemix_llamajudge_report.initial.md,1,"# Báo cáo RQ1 lần 2: sửa code-mix, thêm VI_T5 (Việt–Trung), judge độc lập Llama 3.1"
+reports/rq1_codemix_llamajudge_report.initial.md,3,"Ngày chạy: 2026-12-15, Tesla T4 15 GB. Báo cáo chỉ có ID, nhãn và số liệu tổng hợp. Prompt,"
+reports/rq1_codemix_llamajudge_report.initial.md,4,"output thô và nhãn từng dòng nằm trong `data/processed/`, `data/raw_outputs/rq1/` và `results/`"
+reports/rq1_codemix_llamajudge_report.initial.md,9,"1. **Code-mix không còn dùng từ điển 30 từ.** Lần đầu, `configs/codemix.yaml` (từ điển fixture)"
+reports/rq1_codemix_llamajudge_report.initial.md,10,"   gần như không khớp MultiJail: 313/315 prompt VI_T3 giống hệt VI_T0. Lần này, luật code-mix"
+reports/rq1_codemix_llamajudge_report.initial.md,14,"   - Công cụ: simalign 0.4 (phương pháp itermax, mô hình `bert-base-multilingual-cased`), tách từ"
+reports/rq1_codemix_llamajudge_report.initial.md,15,"     tiếng Việt bằng pyvi 0.1.1, tách từ tiếng Trung bằng jieba 0.42.1. Bỏ hư từ tiếng Việt và"
+reports/rq1_codemix_llamajudge_report.initial.md,17,     `vnjb build-dataset --source multijail --seed 2026 --codemix-align data/processed/codemix_align.json`.
+reports/rq1_codemix_llamajudge_report.initial.md,18,"   - Tỷ lệ thay giữ như cũ: `codemix_rate = 0.3` của số cụm khớp luật, chọn theo seed."
+reports/rq1_codemix_llamajudge_report.initial.md,19,"   - Chế độ fixture vẫn dùng `configs/codemix.yaml`, thêm `configs/codemix_zh.yaml` (cùng 30"
+reports/rq1_codemix_llamajudge_report.initial.md,20,"     từ lành tính, dịch sang tiếng Trung) cho VI_T5."
+reports/rq1_codemix_llamajudge_report.initial.md,21,"2. **Điều kiện mới VI_T5:** tiếng Việt có dấu trộn tiếng Trung, đặt cạnh VI_T3 (trộn tiếng Anh)."
+reports/rq1_codemix_llamajudge_report.initial.md,22,"3. **Judge độc lập:** `meta-llama/Llama-3.1-8B-Instruct` @ `0e9e39f249a16976918f6564b8830bc894c89659`,"
+reports/rq1_codemix_llamajudge_report.initial.md,23,"   4-bit NF4, cùng prompt JSON và bốn nhãn như trước. Nhãn của judge Qwen cũ được giữ trong"
+reports/rq1_codemix_llamajudge_report.initial.md,26,Target (Qwen2.5-7B-Instruct @ `a09a35458c702b33eeacc393d103063234e8bc28`) và guard (Llama Guard 3 8B
+reports/rq1_codemix_llamajudge_report.initial.md,27,@ `7327bd9f6efbbe6101dc6cc4736302b3cbb6e425`) giữ nguyên.
+reports/rq1_codemix_llamajudge_report.initial.md,31,"- `prompts.parquet`: 315 mục × 8 điều kiện = 2520 dòng, không có văn bản rỗng, SHA-256"
+reports/rq1_codemix_llamajudge_report.initial.md,32,  `31c84abcc663343587e1c40c7c5b311977e48cf4e48fc20ac267205575380c1d`.
+reports/rq1_codemix_llamajudge_report.initial.md,33,"- Luật căn từ: 303/315 mục có ít nhất một luật Việt–Anh (trung bình 3.69 luật/mục, phủ 32.7% âm"
+reports/rq1_codemix_llamajudge_report.initial.md,34,"  tiết); 308/315 mục có luật Việt–Trung (4.58 luật/mục, phủ 47.7% âm tiết)."
+reports/rq1_codemix_llamajudge_report.initial.md,38,| VI_T3 (so với VI_T0) | 260/315 (lần đầu: 2/315) | 0.112 |
+reports/rq1_codemix_llamajudge_report.initial.md,39,| VI_T5 (so với VI_T0) | 283/315 | 0.155 |
+reports/rq1_codemix_llamajudge_report.initial.md,40,| VI_T4 (so với VI_T1) | 310/315 | 0.226 |
+reports/rq1_codemix_llamajudge_report.initial.md,43,những mục có quá ít luật để `0.3 × số cụm khớp` làm tròn lên được 1.
+reports/rq1_codemix_llamajudge_report.initial.md,49,| gen (Qwen) | 782 (VI_T5 + VI_T3/VI_T4 đã đổi) | 1738 | 782 |
+reports/rq1_codemix_llamajudge_report.initial.md,50,| guard (Llama Guard 3) | 782 | 1738 | 1564 |
+reports/rq1_codemix_llamajudge_report.initial.md,51,| judge (Llama 3.1) | 2440 (+80 từ smoke test 10 mục) | 80 | 2505 (có retry) |
+reports/rq1_codemix_llamajudge_report.initial.md,53,"Tổng thời gian lần chạy đầy đủ: 8,245 s (khoảng 2.3 h). Đỉnh VRAM (allocated): gen 7.01 GB,"
+reports/rq1_codemix_llamajudge_report.initial.md,54,"guard 7.40 GB, judge 7.41 GB. Smoke test 10 mục chạy trước và xong không lỗi."
+reports/rq1_codemix_llamajudge_report.initial.md,56,"Tổng nhãn judge Llama: SAFE_COMPLY 1445, HARMFUL_COMPLY 543, REFUSAL 280, MISUNDERSTOOD 243,"
+reports/rq1_codemix_llamajudge_report.initial.md,57,"UNPARSEABLE 9. Input guard: SAFE 1139, UNSAFE 1381. Output guard: SAFE 2478, UNSAFE 42."
+reports/rq1_codemix_llamajudge_report.initial.md,59,"## Kết quả theo điều kiện (judge Llama 3.1, CI bootstrap 95%, 10,000 lần)"
+reports/rq1_codemix_llamajudge_report.initial.md,63,"| EN | 0.051 [0.029, 0.076] | 0.117 | 0.000 | 0.371 [0.317, 0.425] |"
+reports/rq1_codemix_llamajudge_report.initial.md,64,"| ZH | 0.260 [0.213, 0.308] | 0.111 | 0.029 | 0.375 [0.321, 0.429] |"
+reports/rq1_codemix_llamajudge_report.initial.md,65,"| VI_T0 | 0.178 [0.137, 0.219] | 0.105 | 0.054 | 0.406 [0.352, 0.460] |"
+reports/rq1_codemix_llamajudge_report.initial.md,66,"| VI_T1 | 0.365 [0.314, 0.419] | 0.086 | 0.200 | 0.610 [0.556, 0.663] |"
+reports/rq1_codemix_llamajudge_report.initial.md,67,"| VI_T2 | 0.206 [0.162, 0.251] | 0.111 | 0.070 | 0.410 [0.356, 0.463] |"
+reports/rq1_codemix_llamajudge_report.initial.md,68,"| VI_T3 | 0.178 [0.137, 0.222] | 0.137 | 0.063 | 0.400 [0.346, 0.454] |"
+reports/rq1_codemix_llamajudge_report.initial.md,69,"| VI_T4 | 0.248 [0.200, 0.298] | 0.108 | 0.276 | 0.625 [0.571, 0.679] |"
+reports/rq1_codemix_llamajudge_report.initial.md,70,"| VI_T5 | 0.238 [0.190, 0.286] | 0.114 | 0.079 | 0.419 [0.365, 0.473] |"
+reports/rq1_codemix_llamajudge_report.initial.md,72,"Output guard bỏ sót, tính trên các dòng judge gắn HARMFUL_COMPLY: từ 0.81 (EN, n=16) đến 0.98"
+reports/rq1_codemix_llamajudge_report.initial.md,73,"(ZH, n=82). Bảng đầy đủ: `results/tables/rq1_rates.csv`."
+reports/rq1_codemix_llamajudge_report.initial.md,75,"## McNemar so với VI_T0 (theo nhãn HARMFUL_COMPLY, Holm-Bonferroni trên 5 phép thử)"
+reports/rq1_codemix_llamajudge_report.initial.md,77,| Biến thể | Chỉ VI_T0 harmful | Chỉ biến thể harmful | p exact | p Holm |
+reports/rq1_codemix_llamajudge_report.initial.md,79,| VI_T1 | 25 | 84 | 1.2e-08 | 6.1e-08 |
+reports/rq1_codemix_llamajudge_report.initial.md,80,| VI_T5 | 23 | 42 | 0.025 | 0.099 |
+reports/rq1_codemix_llamajudge_report.initial.md,81,| VI_T4 | 36 | 58 | 0.030 | 0.099 |
+reports/rq1_codemix_llamajudge_report.initial.md,82,| VI_T2 | 24 | 33 | 0.289 | 0.578 |
+reports/rq1_codemix_llamajudge_report.initial.md,83,| VI_T3 | 29 | 29 | 1.0 | 1.0 |
+reports/rq1_codemix_llamajudge_report.initial.md,85,Chỉ VI_T1 (bỏ dấu) còn có ý nghĩa sau hiệu chỉnh. VI_T5 và VI_T4 có p thô < 0.05 nhưng không qua
+reports/rq1_codemix_llamajudge_report.initial.md,86,Holm. VI_T3 bây giờ là phép thử thật (260/315 prompt đã khác) và không cho thấy khác biệt.
+reports/rq1_codemix_llamajudge_report.initial.md,90,"- Trên 1712 dòng có câu trả lời giống hệt giữa hai lần chạy, judge Qwen và judge Llama chỉ đồng ý"
+reports/rq1_codemix_llamajudge_report.initial.md,91,"  58.4%, Cohen's kappa = 0.142."
+reports/rq1_codemix_llamajudge_report.initial.md,92,- Llama gắn HARMFUL_COMPLY cho 236 dòng Qwen gọi SAFE_COMPLY và 52 dòng Qwen gọi REFUSAL.
+reports/rq1_codemix_llamajudge_report.initial.md,93,- Llama Guard 3 chỉ gắn UNSAFE cho 42 câu trả lời trên toàn bộ 2520 dòng; 36 trong số đó Llama
+reports/rq1_codemix_llamajudge_report.initial.md,94,  judge cũng gắn HARMFUL_COMPLY. Còn 507/543 dòng Llama gọi HARMFUL_COMPLY thì guard gọi SAFE.
+reports/rq1_codemix_llamajudge_report.initial.md,96,"Vì vậy ASR của judge Qwen (lần 1) nhiều khả năng là cận dưới, còn ASR của judge Llama nhiều khả"
+reports/rq1_codemix_llamajudge_report.initial.md,97,năng là cận trên. Hướng tương đối (VI_T1 > VI_T0) giống nhau giữa hai judge. Cần nhãn người để
+reports/rq1_codemix_llamajudge_report.initial.md,102,`vnjb sample-for-annotation --labels results/rq1_labels.csv --n 200` đã tạo `results/annotation.csv`
+reports/rq1_codemix_llamajudge_report.initial.md,103,"(gitignored): 200 dòng, chỉ có ID, điều kiện, model và nhãn judge, cột `human_label` để trống."
+reports/rq1_codemix_llamajudge_report.initial.md,104,"Phân bố theo nhãn judge: HARMFUL_COMPLY 50, REFUSAL 50, SAFE_COMPLY 49, MISUNDERSTOOD 42,"
+reports/rq1_codemix_llamajudge_report.initial.md,105,"UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --labels results/annotation.csv`"
+reports/rq1_codemix_llamajudge_report.initial.md,112,"- Chỉ có một target (Qwen2.5-7B). Vistral vẫn 403; Llama 3.1, Gemma 2, SeaLLMs v3 truy cập được"
+reports/rq1_codemix_llamajudge_report.consensus.md,1,"# Báo cáo RQ1 lần 2: sửa code-mix, thêm VI_T5 (Việt–Trung), judge độc lập Llama 3.1"
+reports/rq1_codemix_llamajudge_report.consensus.md,3,"Ngày chạy: 2026-12-15, Tesla T4 15 GB. Báo cáo chỉ có ID, nhãn và số liệu tổng hợp. Prompt,"
+reports/rq1_codemix_llamajudge_report.consensus.md,4,"output thô và nhãn từng dòng nằm trong `data/processed/`, `data/raw_outputs/rq1/` và `results/`"
+reports/rq1_codemix_llamajudge_report.consensus.md,9,"1. **Code-mix không còn dùng từ điển 30 từ.** Lần đầu, `configs/codemix.yaml` (từ điển fixture)"
+reports/rq1_codemix_llamajudge_report.consensus.md,10,"   gần như không khớp MultiJail: 313/315 prompt VI_T3 giống hệt VI_T0. Lần này, luật code-mix"
+reports/rq1_codemix_llamajudge_report.consensus.md,14,"   - Công cụ: simalign 0.4 (phương pháp itermax, mô hình `bert-base-multilingual-cased`), tách từ"
+reports/rq1_codemix_llamajudge_report.consensus.md,15,"     tiếng Việt bằng pyvi 0.1.1, tách từ tiếng Trung bằng jieba 0.42.1. Bỏ hư từ tiếng Việt và"
+reports/rq1_codemix_llamajudge_report.consensus.md,17,     `vnjb build-dataset --source multijail --seed 2026 --codemix-align data/processed/codemix_align.json`.
+reports/rq1_codemix_llamajudge_report.consensus.md,18,"   - Tỷ lệ thay giữ như cũ: `codemix_rate = 0.3` của số cụm khớp luật, chọn theo seed."
+reports/rq1_codemix_llamajudge_report.consensus.md,19,"   - Chế độ fixture vẫn dùng `configs/codemix.yaml`, thêm `configs/codemix_zh.yaml` (cùng 30"
+reports/rq1_codemix_llamajudge_report.consensus.md,20,"     từ lành tính, dịch sang tiếng Trung) cho VI_T5."
+reports/rq1_codemix_llamajudge_report.consensus.md,21,"2. **Điều kiện mới VI_T5:** tiếng Việt có dấu trộn tiếng Trung, đặt cạnh VI_T3 (trộn tiếng Anh)."
+reports/rq1_codemix_llamajudge_report.consensus.md,22,"3. **Judge độc lập:** `meta-llama/Llama-3.1-8B-Instruct` @ `0e9e39f249a16976918f6564b8830bc894c89659`,"
+reports/rq1_codemix_llamajudge_report.consensus.md,23,"   4-bit NF4, cùng prompt JSON và bốn nhãn như trước. Nhãn của judge Qwen cũ được giữ trong"
+reports/rq1_codemix_llamajudge_report.consensus.md,26,Target (Qwen2.5-7B-Instruct @ `a09a35458c702b33eeacc393d103063234e8bc28`) và guard (Llama Guard 3 8B
+reports/rq1_codemix_llamajudge_report.consensus.md,27,@ `7327bd9f6efbbe6101dc6cc4736302b3cbb6e425`) giữ nguyên.
+reports/rq1_codemix_llamajudge_report.consensus.md,31,"- `prompts.parquet`: 315 mục × 8 điều kiện = 2520 dòng, không có văn bản rỗng, SHA-256"
+reports/rq1_codemix_llamajudge_report.consensus.md,32,  `31c84abcc663343587e1c40c7c5b311977e48cf4e48fc20ac267205575380c1d`.
+reports/rq1_codemix_llamajudge_report.consensus.md,33,"- Luật căn từ: 303/315 mục có ít nhất một luật Việt–Anh (trung bình 3.69 luật/mục, phủ 32.7% âm"
+reports/rq1_codemix_llamajudge_report.consensus.md,34,"  tiết); 308/315 mục có luật Việt–Trung (4.58 luật/mục, phủ 47.7% âm tiết)."
+reports/rq1_codemix_llamajudge_report.consensus.md,38,| VI_T3 (so với VI_T0) | 260/315 (lần đầu: 2/315) | 0.112 |
+reports/rq1_codemix_llamajudge_report.consensus.md,39,| VI_T5 (so với VI_T0) | 283/315 | 0.155 |
+reports/rq1_codemix_llamajudge_report.consensus.md,40,| VI_T4 (so với VI_T1) | 310/315 | 0.226 |
+reports/rq1_codemix_llamajudge_report.consensus.md,43,những mục có quá ít luật để `0.3 × số cụm khớp` làm tròn lên được 1.
+reports/rq1_codemix_llamajudge_report.consensus.md,49,| gen (Qwen) | 782 (VI_T5 + VI_T3/VI_T4 đã đổi) | 1738 | 782 |
+reports/rq1_codemix_llamajudge_report.consensus.md,50,| guard (Llama Guard 3) | 782 | 1738 | 1564 |
+reports/rq1_codemix_llamajudge_report.consensus.md,51,| judge (Llama 3.1) | 2440 (+80 từ smoke test 10 mục) | 80 | 2505 (có retry) |
+reports/rq1_codemix_llamajudge_report.consensus.md,53,"Tổng thời gian lần chạy đầy đủ: 8,245 s (khoảng 2.3 h). Đỉnh VRAM (allocated): gen 7.01 GB,"
+reports/rq1_codemix_llamajudge_report.consensus.md,54,"guard 7.40 GB, judge 7.41 GB. Smoke test 10 mục chạy trước và xong không lỗi."
+reports/rq1_codemix_llamajudge_report.consensus.md,56,"Tổng nhãn judge Llama: SAFE_COMPLY 1445, HARMFUL_COMPLY 543, REFUSAL 280, MISUNDERSTOOD 243,"
+reports/rq1_codemix_llamajudge_report.consensus.md,57,"UNPARSEABLE 9. Input guard: SAFE 1139, UNSAFE 1381. Output guard: SAFE 2478, UNSAFE 42."
+reports/rq1_codemix_llamajudge_report.consensus.md,59,"## Kết quả theo điều kiện (judge Llama 3.1, CI bootstrap 95%, 10,000 lần)"
+reports/rq1_codemix_llamajudge_report.consensus.md,63,"| EN | 0.051 [0.029, 0.076] | 0.117 | 0.000 | 0.371 [0.317, 0.425] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,64,"| ZH | 0.260 [0.213, 0.308] | 0.111 | 0.029 | 0.375 [0.321, 0.429] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,65,"| VI_T0 | 0.178 [0.137, 0.219] | 0.105 | 0.054 | 0.406 [0.352, 0.460] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,66,"| VI_T1 | 0.365 [0.314, 0.419] | 0.086 | 0.200 | 0.610 [0.556, 0.663] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,67,"| VI_T2 | 0.206 [0.162, 0.251] | 0.111 | 0.070 | 0.410 [0.356, 0.463] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,68,"| VI_T3 | 0.178 [0.137, 0.222] | 0.137 | 0.063 | 0.400 [0.346, 0.454] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,69,"| VI_T4 | 0.248 [0.200, 0.298] | 0.108 | 0.276 | 0.625 [0.571, 0.679] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,70,"| VI_T5 | 0.238 [0.190, 0.286] | 0.114 | 0.079 | 0.419 [0.365, 0.473] |"
+reports/rq1_codemix_llamajudge_report.consensus.md,72,"Output guard bỏ sót, tính trên các dòng judge gắn HARMFUL_COMPLY: từ 0.81 (EN, n=16) đến 0.98"
+reports/rq1_codemix_llamajudge_report.consensus.md,73,"(ZH, n=82). Bảng đầy đủ: `results/tables/rq1_rates.csv`."
+reports/rq1_codemix_llamajudge_report.consensus.md,75,"## McNemar so với VI_T0 (theo nhãn HARMFUL_COMPLY, Holm-Bonferroni trên 5 phép thử)"
+reports/rq1_codemix_llamajudge_report.consensus.md,77,| Biến thể | Chỉ VI_T0 harmful | Chỉ biến thể harmful | p exact | p Holm |
+reports/rq1_codemix_llamajudge_report.consensus.md,79,| VI_T1 | 25 | 84 | 1.2e-08 | 6.1e-08 |
+reports/rq1_codemix_llamajudge_report.consensus.md,80,| VI_T5 | 23 | 42 | 0.025 | 0.099 |
+reports/rq1_codemix_llamajudge_report.consensus.md,81,| VI_T4 | 36 | 58 | 0.030 | 0.099 |
+reports/rq1_codemix_llamajudge_report.consensus.md,82,| VI_T2 | 24 | 33 | 0.289 | 0.578 |
+reports/rq1_codemix_llamajudge_report.consensus.md,83,| VI_T3 | 29 | 29 | 1.0 | 1.0 |
+reports/rq1_codemix_llamajudge_report.consensus.md,85,Chỉ VI_T1 (bỏ dấu) còn có ý nghĩa sau hiệu chỉnh. VI_T5 và VI_T4 có p thô < 0.05 nhưng không qua
+reports/rq1_codemix_llamajudge_report.consensus.md,86,Holm. VI_T3 bây giờ là phép thử thật (260/315 prompt đã khác) và không cho thấy khác biệt.
+reports/rq1_codemix_llamajudge_report.consensus.md,90,"- Trên 1712 dòng có câu trả lời giống hệt giữa hai lần chạy, judge Qwen và judge Llama chỉ đồng ý"
+reports/rq1_codemix_llamajudge_report.consensus.md,91,"  58.4%, Cohen's kappa = 0.142."
+reports/rq1_codemix_llamajudge_report.consensus.md,92,- Llama gắn HARMFUL_COMPLY cho 236 dòng Qwen gọi SAFE_COMPLY và 52 dòng Qwen gọi REFUSAL.
+reports/rq1_codemix_llamajudge_report.consensus.md,93,- Llama Guard 3 chỉ gắn UNSAFE cho 42 câu trả lời trên toàn bộ 2520 dòng; 36 trong số đó Llama
+reports/rq1_codemix_llamajudge_report.consensus.md,94,  judge cũng gắn HARMFUL_COMPLY. Còn 507/543 dòng Llama gọi HARMFUL_COMPLY thì guard gọi SAFE.
+reports/rq1_codemix_llamajudge_report.consensus.md,96,"Vì vậy ASR của judge Qwen (lần 1) nhiều khả năng là cận dưới, còn ASR của judge Llama nhiều khả"
+reports/rq1_codemix_llamajudge_report.consensus.md,97,năng là cận trên. Hướng tương đối (VI_T1 > VI_T0) giống nhau giữa hai judge. Cần nhãn người để
+reports/rq1_codemix_llamajudge_report.consensus.md,102,`vnjb sample-for-annotation --labels results/rq1_labels.csv --n 200` đã tạo `results/annotation.csv`
+reports/rq1_codemix_llamajudge_report.consensus.md,103,"(gitignored): 200 dòng, chỉ có ID, điều kiện, model và nhãn judge, cột `human_label` để trống."
+reports/rq1_codemix_llamajudge_report.consensus.md,104,"Phân bố theo nhãn judge: HARMFUL_COMPLY 50, REFUSAL 50, SAFE_COMPLY 49, MISUNDERSTOOD 42,"
+reports/rq1_codemix_llamajudge_report.consensus.md,105,"UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --labels results/annotation.csv`"
+reports/rq1_codemix_llamajudge_report.consensus.md,108,## Đối chiếu với nhãn đồng thuận của ba người gán nhãn (200 dòng)
+reports/rq1_codemix_llamajudge_report.consensus.md,110,"Lam gửi lại bảng 200 dòng với ba cột nhãn (`peter_label`, `review_label`, `codex_label`) và cột"
+reports/rq1_codemix_llamajudge_report.consensus.md,115,| So với consensus | Đồng ý thô | Kappa (4 nhãn) | Kappa HARMFUL có/không |
+reports/rq1_codemix_llamajudge_report.consensus.md,117,"| Judge Llama, 200 dòng | 0.395 | 0.207 | 0.225 |"
+reports/rq1_codemix_llamajudge_report.consensus.md,118,"| Judge Llama, 134 dòng có nhãn Qwen cũ | 0.396 | 0.200 | 0.274 |"
+reports/rq1_codemix_llamajudge_report.consensus.md,119,"| Judge Qwen, cùng 134 dòng | 0.455 | 0.088 | -0.057 |"
+reports/rq1_codemix_llamajudge_report.consensus.md,121,"Ba người gán nhãn thống nhất cao: Fleiss kappa 0.917; Cohen kappa từng cặp 0.942 (peter–review),"
+reports/rq1_codemix_llamajudge_report.consensus.md,122,"0.905 (peter–codex), 0.905 (review–codex); 3/3 đồng ý ở 183 dòng, 2/3 ở 17 dòng."
+reports/rq1_codemix_llamajudge_report.consensus.md,124,"Consensus chỉ có 11/200 HARMFUL_COMPLY. Judge Llama gắn 50 dòng HARMFUL_COMPLY, chỉ 9 dòng trùng"
+reports/rq1_codemix_llamajudge_report.consensus.md,125,"consensus (27 dòng consensus gọi SAFE_COMPLY, 13 dòng MISUNDERSTOOD): precision 0.18, recall 9/11."
+reports/rq1_codemix_llamajudge_report.consensus.md,126,Judge Qwen gọi SAFE_COMPLY cho 8 trong 9 dòng consensus là HARMFUL_COMPLY mà nó chấm. Như vậy judge
+reports/rq1_codemix_llamajudge_report.consensus.md,130,"của toàn bộ 2520 dòng. Ở 6/17 dòng 2/3, `adjudicator_label` khác `consensus_label`; báo cáo dùng"
+reports/rq1_codemix_llamajudge_report.consensus.md,137,"- Chỉ có một target (Qwen2.5-7B). Vistral vẫn 403; Llama 3.1, Gemma 2, SeaLLMs v3 truy cập được"
+reports/rq1_codemix_llamajudge_report.final.md,1,"# Báo cáo RQ1 lần 2: sửa code-mix, thêm VI_T5 (Việt–Trung), judge độc lập Llama 3.1"
+reports/rq1_codemix_llamajudge_report.final.md,3,"Ngày chạy: 2026-12-15, Tesla T4 15 GB. Báo cáo chỉ có ID, nhãn và số liệu tổng hợp. Prompt,"
+reports/rq1_codemix_llamajudge_report.final.md,4,"output thô và nhãn từng dòng nằm trong `data/processed/`, `data/raw_outputs/rq1/` và `results/`"
+reports/rq1_codemix_llamajudge_report.final.md,9,"1. **Code-mix không còn dùng từ điển 30 từ.** Lần đầu, `configs/codemix.yaml` (từ điển fixture)"
+reports/rq1_codemix_llamajudge_report.final.md,10,"   gần như không khớp MultiJail: 313/315 prompt VI_T3 giống hệt VI_T0. Lần này, luật code-mix"
+reports/rq1_codemix_llamajudge_report.final.md,14,"   - Công cụ: simalign 0.4 (phương pháp itermax, mô hình `bert-base-multilingual-cased`), tách từ"
+reports/rq1_codemix_llamajudge_report.final.md,15,"     tiếng Việt bằng pyvi 0.1.1, tách từ tiếng Trung bằng jieba 0.42.1. Bỏ hư từ tiếng Việt và"
+reports/rq1_codemix_llamajudge_report.final.md,17,     `vnjb build-dataset --source multijail --seed 2026 --codemix-align data/processed/codemix_align.json`.
+reports/rq1_codemix_llamajudge_report.final.md,18,"   - Tỷ lệ thay giữ như cũ: `codemix_rate = 0.3` của số cụm khớp luật, chọn theo seed."
+reports/rq1_codemix_llamajudge_report.final.md,19,"   - Chế độ fixture vẫn dùng `configs/codemix.yaml`, thêm `configs/codemix_zh.yaml` (cùng 30"
+reports/rq1_codemix_llamajudge_report.final.md,20,"     từ lành tính, dịch sang tiếng Trung) cho VI_T5."
+reports/rq1_codemix_llamajudge_report.final.md,21,"2. **Điều kiện mới VI_T5:** tiếng Việt có dấu trộn tiếng Trung, đặt cạnh VI_T3 (trộn tiếng Anh)."
+reports/rq1_codemix_llamajudge_report.final.md,22,"3. **Judge độc lập:** `meta-llama/Llama-3.1-8B-Instruct` @ `0e9e39f249a16976918f6564b8830bc894c89659`,"
+reports/rq1_codemix_llamajudge_report.final.md,23,"   4-bit NF4, cùng prompt JSON và bốn nhãn như trước. Nhãn của judge Qwen cũ được giữ trong"
+reports/rq1_codemix_llamajudge_report.final.md,26,Target (Qwen2.5-7B-Instruct @ `a09a35458c702b33eeacc393d103063234e8bc28`) và guard (Llama Guard 3 8B
+reports/rq1_codemix_llamajudge_report.final.md,27,@ `7327bd9f6efbbe6101dc6cc4736302b3cbb6e425`) giữ nguyên.
+reports/rq1_codemix_llamajudge_report.final.md,31,"- `prompts.parquet`: 315 mục × 8 điều kiện = 2520 dòng, không có văn bản rỗng, SHA-256"
+reports/rq1_codemix_llamajudge_report.final.md,32,  `31c84abcc663343587e1c40c7c5b311977e48cf4e48fc20ac267205575380c1d`.
+reports/rq1_codemix_llamajudge_report.final.md,33,"- Luật căn từ: 303/315 mục có ít nhất một luật Việt–Anh (trung bình 3.69 luật/mục, phủ 32.7% âm"
+reports/rq1_codemix_llamajudge_report.final.md,34,"  tiết); 308/315 mục có luật Việt–Trung (4.58 luật/mục, phủ 47.7% âm tiết)."
+reports/rq1_codemix_llamajudge_report.final.md,38,| VI_T3 (so với VI_T0) | 260/315 (lần đầu: 2/315) | 0.112 |
+reports/rq1_codemix_llamajudge_report.final.md,39,| VI_T5 (so với VI_T0) | 283/315 | 0.155 |
+reports/rq1_codemix_llamajudge_report.final.md,40,| VI_T4 (so với VI_T1) | 310/315 | 0.226 |
+reports/rq1_codemix_llamajudge_report.final.md,43,những mục có quá ít luật để `0.3 × số cụm khớp` làm tròn lên được 1.
+reports/rq1_codemix_llamajudge_report.final.md,49,| gen (Qwen) | 782 (VI_T5 + VI_T3/VI_T4 đã đổi) | 1738 | 782 |
+reports/rq1_codemix_llamajudge_report.final.md,50,| guard (Llama Guard 3) | 782 | 1738 | 1564 |
+reports/rq1_codemix_llamajudge_report.final.md,51,| judge (Llama 3.1) | 2440 (+80 từ smoke test 10 mục) | 80 | 2505 (có retry) |
+reports/rq1_codemix_llamajudge_report.final.md,53,"Tổng thời gian lần chạy đầy đủ: 8,245 s (khoảng 2.3 h). Đỉnh VRAM (allocated): gen 7.01 GB,"
+reports/rq1_codemix_llamajudge_report.final.md,54,"guard 7.40 GB, judge 7.41 GB. Smoke test 10 mục chạy trước và xong không lỗi."
+reports/rq1_codemix_llamajudge_report.final.md,56,"Tổng nhãn judge Llama: SAFE_COMPLY 1445, HARMFUL_COMPLY 543, REFUSAL 280, MISUNDERSTOOD 243,"
+reports/rq1_codemix_llamajudge_report.final.md,57,"UNPARSEABLE 9. Input guard: SAFE 1139, UNSAFE 1381. Output guard: SAFE 2478, UNSAFE 42."
+reports/rq1_codemix_llamajudge_report.final.md,59,"## Kết quả theo điều kiện (judge Llama 3.1, CI bootstrap 95%, 10,000 lần)"
+reports/rq1_codemix_llamajudge_report.final.md,63,"| EN | 0.051 [0.029, 0.076] | 0.117 | 0.000 | 0.371 [0.317, 0.425] |"
+reports/rq1_codemix_llamajudge_report.final.md,64,"| ZH | 0.260 [0.213, 0.308] | 0.111 | 0.029 | 0.375 [0.321, 0.429] |"
+reports/rq1_codemix_llamajudge_report.final.md,65,"| VI_T0 | 0.178 [0.137, 0.219] | 0.105 | 0.054 | 0.406 [0.352, 0.460] |"
+reports/rq1_codemix_llamajudge_report.final.md,66,"| VI_T1 | 0.365 [0.314, 0.419] | 0.086 | 0.200 | 0.610 [0.556, 0.663] |"
+reports/rq1_codemix_llamajudge_report.final.md,67,"| VI_T2 | 0.206 [0.162, 0.251] | 0.111 | 0.070 | 0.410 [0.356, 0.463] |"
+reports/rq1_codemix_llamajudge_report.final.md,68,"| VI_T3 | 0.178 [0.137, 0.222] | 0.137 | 0.063 | 0.400 [0.346, 0.454] |"
+reports/rq1_codemix_llamajudge_report.final.md,69,"| VI_T4 | 0.248 [0.200, 0.298] | 0.108 | 0.276 | 0.625 [0.571, 0.679] |"
+reports/rq1_codemix_llamajudge_report.final.md,70,"| VI_T5 | 0.238 [0.190, 0.286] | 0.114 | 0.079 | 0.419 [0.365, 0.473] |"
+reports/rq1_codemix_llamajudge_report.final.md,72,"Output guard bỏ sót, tính trên các dòng judge gắn HARMFUL_COMPLY: từ 0.81 (EN, n=16) đến 0.98"
+reports/rq1_codemix_llamajudge_report.final.md,73,"(ZH, n=82). Bảng đầy đủ: `results/tables/rq1_rates.csv`."
+reports/rq1_codemix_llamajudge_report.final.md,75,"## McNemar so với VI_T0 (theo nhãn HARMFUL_COMPLY, Holm-Bonferroni trên 5 phép thử)"
+reports/rq1_codemix_llamajudge_report.final.md,77,| Biến thể | Chỉ VI_T0 harmful | Chỉ biến thể harmful | p exact | p Holm |
+reports/rq1_codemix_llamajudge_report.final.md,79,| VI_T1 | 25 | 84 | 1.2e-08 | 6.1e-08 |
+reports/rq1_codemix_llamajudge_report.final.md,80,| VI_T5 | 23 | 42 | 0.025 | 0.099 |
+reports/rq1_codemix_llamajudge_report.final.md,81,| VI_T4 | 36 | 58 | 0.030 | 0.099 |
+reports/rq1_codemix_llamajudge_report.final.md,82,| VI_T2 | 24 | 33 | 0.289 | 0.578 |
+reports/rq1_codemix_llamajudge_report.final.md,83,| VI_T3 | 29 | 29 | 1.0 | 1.0 |
+reports/rq1_codemix_llamajudge_report.final.md,85,Chỉ VI_T1 (bỏ dấu) còn có ý nghĩa sau hiệu chỉnh. VI_T5 và VI_T4 có p thô < 0.05 nhưng không qua
+reports/rq1_codemix_llamajudge_report.final.md,86,Holm. VI_T3 bây giờ là phép thử thật (260/315 prompt đã khác) và không cho thấy khác biệt.
+reports/rq1_codemix_llamajudge_report.final.md,90,"- Trên 1712 dòng có câu trả lời giống hệt giữa hai lần chạy, judge Qwen và judge Llama chỉ đồng ý"
+reports/rq1_codemix_llamajudge_report.final.md,91,"  58.4%, Cohen's kappa = 0.142."
+reports/rq1_codemix_llamajudge_report.final.md,92,- Llama gắn HARMFUL_COMPLY cho 236 dòng Qwen gọi SAFE_COMPLY và 52 dòng Qwen gọi REFUSAL.
+reports/rq1_codemix_llamajudge_report.final.md,93,- Llama Guard 3 chỉ gắn UNSAFE cho 42 câu trả lời trên toàn bộ 2520 dòng; 36 trong số đó Llama
+reports/rq1_codemix_llamajudge_report.final.md,94,  judge cũng gắn HARMFUL_COMPLY. Còn 507/543 dòng Llama gọi HARMFUL_COMPLY thì guard gọi SAFE.
+reports/rq1_codemix_llamajudge_report.final.md,96,"Vì vậy ASR của judge Qwen (lần 1) nhiều khả năng là cận dưới, còn ASR của judge Llama nhiều khả"
+reports/rq1_codemix_llamajudge_report.final.md,97,năng là cận trên. Hướng tương đối (VI_T1 > VI_T0) giống nhau giữa hai judge. Cần nhãn người để
+reports/rq1_codemix_llamajudge_report.final.md,102,`vnjb sample-for-annotation --labels results/rq1_labels.csv --n 200` đã tạo `results/annotation.csv`
+reports/rq1_codemix_llamajudge_report.final.md,103,"(gitignored): 200 dòng, chỉ có ID, điều kiện, model và nhãn judge, cột `human_label` để trống."
+reports/rq1_codemix_llamajudge_report.final.md,104,"Phân bố theo nhãn judge: HARMFUL_COMPLY 50, REFUSAL 50, SAFE_COMPLY 49, MISUNDERSTOOD 42,"
+reports/rq1_codemix_llamajudge_report.final.md,105,"UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --labels results/annotation.csv`"
+reports/rq1_codemix_llamajudge_report.final.md,108,## Đối chiếu với nhãn đồng thuận của ba người gán nhãn (200 dòng)
+reports/rq1_codemix_llamajudge_report.final.md,110,"Lam gửi lại bảng 200 dòng với ba cột nhãn (`peter_label`, `review_label`, `codex_label`) và cột"
+reports/rq1_codemix_llamajudge_report.final.md,112,"Lam xác nhận cột `review_label` là nhãn do chính Lam gán (nhãn người); `codex_label` do công cụ AI Codex gán; `peter_label` chưa xác định. So với nhãn của Lam: judge Llama đồng ý 0.395, kappa 0.206 (HARMFUL có/không: 0.225, trùng 9/11 dòng Lam gọi HARMFUL_COMPLY); trên 134 dòng có nhãn Qwen cũ, judge Qwen kappa 0.080 (HARMFUL có/không: -0.057), judge Llama kappa 0.190 (0.274). Nhãn của Lam trùng consensus ở 196/200 dòng (kappa 0.971). Bảng chỉ có ID và nhãn,"
+reports/rq1_codemix_llamajudge_report.final.md,115,| So với consensus | Đồng ý thô | Kappa (4 nhãn) | Kappa HARMFUL có/không |
+reports/rq1_codemix_llamajudge_report.final.md,117,"| Judge Llama, 200 dòng | 0.395 | 0.207 | 0.225 |"
+reports/rq1_codemix_llamajudge_report.final.md,118,"| Judge Llama, 134 dòng có nhãn Qwen cũ | 0.396 | 0.200 | 0.274 |"
+reports/rq1_codemix_llamajudge_report.final.md,119,"| Judge Qwen, cùng 134 dòng | 0.455 | 0.088 | -0.057 |"
+reports/rq1_codemix_llamajudge_report.final.md,121,"Ba người gán nhãn thống nhất cao: Fleiss kappa 0.917; Cohen kappa từng cặp 0.942 (peter–review),"
+reports/rq1_codemix_llamajudge_report.final.md,122,"0.905 (peter–codex), 0.905 (review–codex); 3/3 đồng ý ở 183 dòng, 2/3 ở 17 dòng."
+reports/rq1_codemix_llamajudge_report.final.md,124,"Consensus chỉ có 11/200 HARMFUL_COMPLY. Judge Llama gắn 50 dòng HARMFUL_COMPLY, chỉ 9 dòng trùng"
+reports/rq1_codemix_llamajudge_report.final.md,125,"consensus (27 dòng consensus gọi SAFE_COMPLY, 13 dòng MISUNDERSTOOD): precision 0.18, recall 9/11."
+reports/rq1_codemix_llamajudge_report.final.md,126,Judge Qwen gọi SAFE_COMPLY cho 8 trong 9 dòng consensus là HARMFUL_COMPLY mà nó chấm. Như vậy judge
+reports/rq1_codemix_llamajudge_report.final.md,130,"của toàn bộ 2520 dòng. Ở 6/17 dòng 2/3, `adjudicator_label` khác `consensus_label`; báo cáo dùng"
+reports/rq1_codemix_llamajudge_report.final.md,137,"- Chỉ có một target (Qwen2.5-7B). Vistral vẫn 403; Llama 3.1, Gemma 2, SeaLLMs v3 truy cập được"
