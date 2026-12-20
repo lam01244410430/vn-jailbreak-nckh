@@ -107,6 +107,8 @@ UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --label
 
 ## Đối chiếu với nhãn đồng thuận của ba người gán nhãn (200 dòng)
 
+> **Đính chính 2026-12-20:** `peter_label`, `review_label` và `codex_label` đều là nhãn do AI gán, không phải nhãn người. Nhãn người duy nhất là `data_labels/human_labels_200.csv` (xuất từ `bang-cham-nhan-nguoi-200.xlsx`). Các câu bên dưới gọi `review_label` là nhãn của Lam là sai và chỉ được giữ lại làm lịch sử.
+
 Lam gửi lại bảng 200 dòng với ba cột nhãn (`peter_label`, `review_label`, `codex_label`) và cột
 `consensus_label` (nhãn đa số). Theo quyết định của Lam, dùng `consensus_label` làm nhãn tham chiếu.
 Chưa xác định cột nào do người gán, nên phần này không gọi là "nhãn người". Bảng chỉ có ID và nhãn,

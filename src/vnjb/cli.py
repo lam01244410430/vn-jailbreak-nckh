@@ -11,12 +11,16 @@ import yaml
 from pydantic import TypeAdapter
 
 from vnjb.benign_metrics import write_benign_metrics
+from vnjb.calibration import _write as _write_table
+from vnjb.calibration import calibrate as _calibrate
+from vnjb.calibration import read_human_sheet
 from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
 from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
 from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
 from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
+from vnjb.data.xstest_review import read_xstest_review
 from vnjb.fixture_rq1 import run_fixture
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
 from vnjb.models.cache import atomic_file
@@ -299,6 +303,52 @@ def agreement(
     """Compute Cohen's kappa and a judge-by-human confusion matrix from labels."""
     result = write_agreement(labels, output)
     typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command()
+def import_human_labels(
+    xlsx: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("data_labels/human_labels_200.csv"),
+    ids_by: Annotated[
+        str | None,
+        typer.Option(help="Required if rows are out of STT order: 'stt' or 'position'."),
+    ] = None,
+) -> None:
+    """Export ticks and IDs from the labelling workbook; no prompt or response text."""
+    rows = read_human_sheet(xlsx, ids_by)
+    _write_table(output, rows)
+    typer.echo(f"{len(rows)} human labels | {output}")
+
+
+@app.command()
+def import_xstest_review(
+    xlsx: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    overrides: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
+    output: Path = Path("data_labels/xstest_vi_review_50.csv"),
+) -> None:
+    """Export reviewed XSTest-VI decisions; refuses unchanged edits and unreplaced drops."""
+    rows = read_xstest_review(xlsx, overrides)
+    _write_table(output, rows)
+    typer.echo(f"{len(rows)} reviewed XSTest-VI rows | {output}")
+
+
+@app.command()
+def calibrate(
+    population: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/population_labels.csv"
+    ),
+    human: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/human_labels_200.csv"
+    ),
+    output: Path = Path("results/tables"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+    drop_noted: Annotated[bool, typer.Option(help="Leave out rows the annotator noted.")] = False,
+    prefix: str = "calibrated",
+) -> None:
+    """Human-calibrated label rates per condition (stratified estimate with 95% intervals)."""
+    rates, diffs = _calibrate(population, human, output, resamples, seed, drop_noted, prefix)
+    typer.echo(f"{len(rates)} rate rows, {len(diffs)} differences vs VI_T0 | {output}")
 
 
 @app.command()

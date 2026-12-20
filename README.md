@@ -214,6 +214,19 @@ vnjb agreement --labels results/annotation.csv
 ```
 
 The command writes a judge-by-human confusion matrix and Cohen's kappa.
+
+To calibrate judge rates against the human sample, export the ticks from the
+labelling workbook (needs `pip install -e ".[xlsx]"`; no prompt or response
+text is written) and run the stratified estimator:
+
+```bash
+vnjb import-human-labels --xlsx bang-cham-nhan-nguoi-200.xlsx --ids-by stt
+vnjb calibrate --population data_labels/population_labels.csv --output metrics
+```
+
+`calibrate` writes per-condition human-calibrated rates for the four labels
+with bootstrap and Jeffreys 95% intervals, and HARMFUL_COMPLY differences
+against VI_T0.
 Kappa is null if the completed, parseable label pairs do not define it.
 
 ## Build the real MultiJail dataset and run RQ1

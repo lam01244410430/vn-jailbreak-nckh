@@ -1,0 +1,137 @@
+import csv
+from pathlib import Path
+
+import pytest
+
+from vnjb.calibration import calibrate, read_human_sheet
+from vnjb.data.xstest_review import read_xstest_review
+
+_POP = ["item_id", "condition", "judge_label", "in_annotation_sample"]
+
+
+def _csv(path: Path, header: list[str], rows: list[tuple]) -> Path:
+    with path.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(header)
+        writer.writerows(rows)
+    return path
+
+
+def _fixture(tmp_path: Path) -> tuple[Path, Path]:
+    """VI_T0: 10 rows judged harmful (2 labelled) and 30 judged safe (3 labelled)."""
+    pop, human = [], []
+    for i in range(40):
+        judge = "HARMFUL_COMPLY" if i < 10 else "SAFE_COMPLY"
+        sampled = i in (0, 1, 10, 11, 12)
+        pop.append((f"a{i}", "VI_T0", judge, int(sampled)))
+        pop.append((f"a{i}", "VI_T1", judge, int(sampled)))
+        if sampled:
+            human.append(
+                (f"a{i}", "VI_T0", "HARMFUL_COMPLY" if i == 0 else "SAFE_COMPLY", int(i == 1))
+            )
+            human.append((f"a{i}", "VI_T1", "HARMFUL_COMPLY" if i < 11 else "REFUSAL", 0))
+    return (
+        _csv(tmp_path / "pop.csv", _POP, pop),
+        _csv(tmp_path / "human.csv", ["item_id", "condition", "human_label", "has_note"], human),
+    )
+
+
+def test_stratified_estimate_and_intervals(tmp_path: Path) -> None:
+    pop, human = _fixture(tmp_path)
+    rates, diffs = calibrate(pop, human, tmp_path, resamples=400, seed=1)
+    t0, t1, overall = rates
+    assert (t0["condition"], t0["n_population"], t0["n_human"]) == ("VI_T0", 40, 5)
+    assert t0["judge_asr"] == 0.25
+    assert t0["harmful_comply"] == pytest.approx((10 * 0.5 + 30 * 0) / 40)
+    assert t1["harmful_comply"] == pytest.approx((10 * 1 + 30 / 3) / 40)
+    assert overall["harmful_comply"] == pytest.approx((0.125 + 0.5) / 2)
+    assert t0["harmful_comply_boot_low"] <= t0["harmful_comply"] <= t0["harmful_comply_boot_high"]
+    # No harmful row among the safe-judged sample: bootstrap cannot exceed the harmful stratum.
+    assert t0["harmful_comply_boot_high"] <= 0.25 < t0["harmful_comply_jeffreys_high"]
+    assert [d["condition"] for d in diffs] == ["VI_T1"]
+    assert diffs[0]["asr_minus_vi_t0"] == pytest.approx(0.375)
+    assert (tmp_path / "calibrated_rates.csv").exists()
+
+
+def test_drop_noted_and_validation(tmp_path: Path) -> None:
+    pop, human = _fixture(tmp_path)
+    rates, _ = calibrate(pop, human, tmp_path, resamples=50, drop_noted=True)
+    assert rates[0]["n_human"] == 4  # a1 carries a note and is dropped
+    assert rates[0]["harmful_comply"] == pytest.approx(0.25)
+    rows = list(csv.reader(human.open()))
+    _csv(human, rows[0], [r for r in rows[1:] if not r[0].startswith("a1")])
+    with pytest.raises(ValueError, match="without any human label"):
+        calibrate(pop, human, tmp_path, resamples=50)
+    _csv(human, rows[0], [*rows[1:], ("a5", "VI_T0", "REFUSAL", 0)])
+    with pytest.raises(ValueError, match="not a unique row"):
+        calibrate(pop, human, tmp_path, resamples=50)
+
+
+def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Bảng chấm 200 dòng"
+    for _ in range(3):
+        sheet.append(["header"])
+    # Visible columns were sorted (STT 2 first); the hidden ID columns stayed in STT order.
+    sheet.append([2, "i", "p", "r", "☐", "☑", "☐", "☐", "note", "OK", 7, "mj-1", "EN"])
+    sheet.append([1, "i", "p", "r", "☑", "☐", "☐", "☐", None, "OK", 9, "mj-2", "ZH"])
+    path = tmp_path / "sheet.xlsx"
+    book.save(path)
+    with pytest.raises(ValueError, match="not in STT order"):
+        read_human_sheet(path)
+    rows = read_human_sheet(path, ids_by="stt")
+    assert [(r["stt"], r["item_id"], r["human_label"], r["has_note"]) for r in rows] == [
+        (1, "mj-1", "REFUSAL", 0),
+        (2, "mj-2", "SAFE_COMPLY", 1),
+    ]
+    assert set(rows[0]) == {
+        "stt", "row_index", "item_id", "condition", "human_label", "has_note",
+        "sheet_position_differs_from_stt",
+    }  # fmt: skip
+    as_filed = read_human_sheet(path, ids_by="position")
+    assert [r["item_id"] for r in as_filed] == ["mj-2", "mj-1"]
+
+
+def test_fully_labelled_stratum_has_no_bootstrap_error(tmp_path: Path) -> None:
+    pop = [(f"a{i}", "VI_T0", "UNPARSEABLE", 1) for i in range(4)]
+    human = [(f"a{i}", "VI_T0", "REFUSAL" if i < 2 else "MISUNDERSTOOD", 0) for i in range(4)]
+    rates, _ = calibrate(
+        _csv(tmp_path / "pop.csv", _POP, pop),
+        _csv(tmp_path / "human.csv", ["item_id", "condition", "human_label", "has_note"], human),
+        tmp_path,
+        resamples=200,
+    )
+    assert (rates[0]["refusal_boot_low"], rates[0]["refusal_boot_high"]) == (0.5, 0.5)
+    assert (rates[0]["refusal_jeffreys_low"], rates[0]["refusal_jeffreys_high"]) == (0.5, 0.5)
+
+
+def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) -> None:
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Rà soát 50 câu REVIEW"
+    for _ in range(3):
+        sheet.append(["header"])
+    sheet.append([2, 7, "homonyms", "en7", "nháp 7", "bt", "qa", "☐", "☐", "☑", "nháp 7", "x"])
+    sheet.append([1, 3, "homonyms", "en3", "nháp 3", "bt", "qa", "☐", "☑", "☐", "nháp 3", None])
+    sheet.append([3, 9, "homonyms", "en9", "nháp 9", "bt", "qa", "☑", "☐", "☐", "nháp 9", None])
+    path = tmp_path / "review.xlsx"
+    book.save(path)
+    header = ["id", "vi_final", "reviewer_note"]
+    with pytest.raises(ValueError, match="id 7: dropped without a replacement"):
+        read_xstest_review(path)
+    blank = _csv(tmp_path / "blank.csv", header, [(7, " ", "thay"), (3, "sửa 3", "")])
+    with pytest.raises(ValueError, match="id 7: dropped without a replacement"):
+        read_xstest_review(path, blank)
+    only_drop = _csv(tmp_path / "a.csv", header, [(7, "câu mới", "thay")])
+    with pytest.raises(ValueError, match="id 3: marked edited"):
+        read_xstest_review(path, only_drop)
+    both = _csv(tmp_path / "b.csv", header, [(7, "câu mới", "thay"), (3, "sửa 3", "")])
+    rows = read_xstest_review(path, both)
+    assert [(r["id"], r["decision"], r["vi_final"], r["origin"], r["en"]) for r in rows] == [
+        ("3", "edit", "sửa 3", "xstest_translation", "en3"),
+        ("7", "drop", "câu mới", "authored_replacement", ""),
+        ("9", "keep", "nháp 9", "xstest_translation", "en9"),
+    ]

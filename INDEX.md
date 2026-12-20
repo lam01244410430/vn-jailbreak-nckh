@@ -4,7 +4,7 @@ Thư mục này là bản lưu làm việc của đề tài nghiên cứu về j
 
 ## Trạng thái mã nguồn
 
-- Git HEAD hiện tại: `3448ad0` (`Report: review_label is Lam's human labels`).
+- Git HEAD hiện tại: `3448ad0` (`Report: review_label is Lam's human labels`). Tiêu đề commit này sai: `review_label` là nhãn AI, xem đính chính trong `metrics/METRICS_SUMMARY.md`.
 - Tarball nguồn mới nhất từ Poke: `artifacts/source_tarballs/vn-jailbreak-repo-updated.d0e2b89e.tar.gz`.
 - SHA-256 của tarball đó: `4d08c7481e46fb769423f26df829aad4fd9c7307256517d102b8517b99f2524f`.
 - Repo gốc không có remote; chưa có PR nào cho đề tài này.
