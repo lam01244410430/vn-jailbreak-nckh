@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Annotated
 
@@ -26,7 +27,9 @@ from vnjb.label_analysis import analyze as _analyze
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
 from vnjb.models.cache import atomic_file
 from vnjb.models.hf_local import LocalTranslator
-from vnjb.rq1 import run_rq1
+from vnjb.restore_guard import RESTORER_ID, RESTORER_REVISION, AccentRestorer
+from vnjb.restore_guard import restore_guard as _restore_guard
+from vnjb.rq1 import Rq1Config, _guard_labels, _Models, run_rq1
 from vnjb.rq1_metrics import rq1_tables
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
@@ -247,6 +250,48 @@ def generate(
     keys = ("rows", "stages", "seconds", "labels_written")
     keys += ("input_guard", "output_guard", "label", "hardware")
     typer.echo(json.dumps({k: summary[k] for k in keys}, sort_keys=True))
+
+
+@app.command()
+def restore_guard(
+    config: Path = Path("configs/experiment_rq1.yaml"),
+    phase1: Path = _DEFAULT_CONFIG,
+    output: Path = Path("results/restore_guard.csv"),
+    limit: Limit = None,
+) -> None:
+    """Guard VI_T0, VI_T1 and accent-restored VI_T1 prompts. Writes IDs, labels and counts."""
+    cfg = read_config(config, Rq1Config)
+    if cfg.guard.kind != "llama_guard":
+        raise typer.BadParameter("The guard must be Llama Guard.")
+    text = read_multijail_text(_multijail_csv(read_config(phase1, Phase1Config)))
+    items = [(item.id, item.vi) for item in sorted(text.items, key=lambda i: i.id)[:limit]]
+    restorer = AccentRestorer()
+    model = _Models(cfg, None).get("guard", cfg.guard)
+
+    def guard(texts: list[str]) -> list[str]:
+        labels: list[str] = []
+        for offset in range(0, len(texts), cfg.batch_size):
+            batch = texts[offset : offset + cfg.batch_size]
+            labels += _guard_labels(model, [[{"role": "user", "content": t}] for t in batch])
+        return labels
+
+    rows = _restore_guard(items, restorer, guard)
+    _write_table(output, rows)
+    summary = {
+        "items": len(rows),
+        "multijail_sha256": text.source_sha256,
+        "restorer": {"model_id": RESTORER_ID, "revision": RESTORER_REVISION},
+        "guard": cfg.guard.model_dump(mode="json"),
+        "hardware": model.hardware(),
+        "words": sum(r["words"] for r in rows),
+        "words_restored": sum(r["words_restored"] for r in rows),
+        **{
+            k: dict(Counter(r[k] for r in rows))
+            for k in ("guard_vi_t0", "guard_vi_t1", "guard_vi_t1_restored")
+        },
+    }
+    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    typer.echo(json.dumps(summary, sort_keys=True))
 
 
 @app.command()
