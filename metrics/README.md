@@ -24,6 +24,7 @@ Các CSV trong thư mục này là số liệu tổng hợp được trích nguy
 | `guard_judge_crosscheck.csv` | Đối chiếu Llama judge với output guard và Qwen judge |
 | `model_access_timeline.csv` | Trạng thái truy cập model gated theo các lần kiểm tra |
 | `poke_attachment_inventory.csv` | Danh mục 31 attachment từ Poke, kích thước và SHA-256 |
+| `poke_numeric_lines_audit.csv` | 284 dòng nguồn có chứa số trong các báo cáo, dùng để kiểm tra không bỏ sót số liệu |
 
 ## Cảnh báo diễn giải
 
