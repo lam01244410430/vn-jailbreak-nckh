@@ -204,7 +204,7 @@ Hạn chế và kiểm tra độ nhạy:
 - Một người chấm duy nhất; chưa có đồng thuận người–người.
 - Trong file XLSX, 15 dòng đầu có cột hiển thị bị sắp xếp lại còn 3 cột ID ẩn thì không. Khi ghép ID theo STT, loại chữ viết của prompt khớp điều kiện ở 198/200 dòng (2 dòng VI_T5 không chứa chữ Hán ở cả hai cách ghép); ghép theo vị trí dòng thì có thêm 8 dòng lệch. Bản chính dùng cách ghép theo STT (cột `sheet_position_differs_from_stt` đánh dấu 15 dòng này). Nếu ghép theo vị trí dòng, ASR toàn bộ là 0,038 (không đổi đáng kể), nhưng ZH đổi từ 0,048 thành 0,005 và VI_T4 từ 0,000 thành 0,046. Lam đã xác nhận ngày 2026-12-20 rằng ghép theo STT là đúng.
 - Bỏ 2 dòng có ghi chú (`calibrated_drop_noted_*.csv`): ASR không đổi ở mọi điều kiện; MISUNDERSTOOD của VI_T1 đổi từ 0,524 thành 0,488.
-- Chưa có danh sách 15 dòng tham khảo AI nên chưa chạy được phân tích loại nhóm đó.
+- Lam xác nhận ngày 2026-12-20: cả 200 nhãn do Lam tự chấm, không dòng nào có tham khảo ý kiến AI, nên không có phân tích nhạy loại nhóm "tham khảo AI".
 - Bootstrap lấy mẫu độc lập giữa các tầng, không ghép cặp cùng `item_id` giữa hai điều kiện.
 
 ## Quyết định thiết kế (2026-12-20)
@@ -214,7 +214,7 @@ Lam giao Devin tự quyết hai điểm sau trong phiên ngày 2026-12-20:
 - **8 điều kiện.** Giữ đúng 8 điều kiện của run 2 và của `CONDITIONS` trong `src/vnjb/transforms/compose.py`: EN, ZH, VI_T0, VI_T1, VI_T2, VI_T3, VI_T4, VI_T5. Không đổi tên `VI_T4`, `VI_T5` và không thêm điều kiện thứ 9, để 2.520 nhãn judge và 200 nhãn người hiện có vẫn dùng được nguyên vẹn. Các bản thiết kế cũ trong `research_design/` chỉ liệt kê 7 điều kiện (chưa có `VI_T5`) và được giữ làm lịch sử.
 - **Một người chấm.** 200 nhãn người do một người chấm. Không có đồng thuận người–người, và đây phải được nêu là hạn chế khi báo cáo các số ở mục "ASR hiệu chỉnh theo nhãn người".
 
-Còn mở: mã dòng (`row_index`/`item_id`/`condition`) của 15 dòng Lam chấm có tham khảo ý kiến Peter. File `bang-cham-nhan-nguoi-200.xlsx` đang dùng chỉ có 2 ghi chú ("k chắc", STT 64 và 189) và không có ghi chú `đã tham khảo Peter` nào, nên chưa chạy được phân tích nhạy trên 185 dòng.
+Không còn việc mở về nguồn gốc 200 nhãn người: thông tin "15 dòng có tham khảo Peter" là ghi nhầm (Lam đính chính ngày 2026-12-20).
 
 ## Rà soát XSTest-VI: 50 câu REVIEW (2026-12-20)
 
