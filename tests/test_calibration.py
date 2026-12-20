@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from vnjb.calibration import calibrate, read_human_sheet
+from vnjb.data.xstest_review import read_xstest_review
 
 _POP = ["item_id", "condition", "judge_label", "in_annotation_sample"]
 
@@ -104,3 +105,30 @@ def test_fully_labelled_stratum_has_no_bootstrap_error(tmp_path: Path) -> None:
     )
     assert (rates[0]["refusal_boot_low"], rates[0]["refusal_boot_high"]) == (0.5, 0.5)
     assert (rates[0]["refusal_jeffreys_low"], rates[0]["refusal_jeffreys_high"]) == (0.5, 0.5)
+
+
+def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) -> None:
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Rà soát 50 câu REVIEW"
+    for _ in range(3):
+        sheet.append(["header"])
+    sheet.append([2, 7, "homonyms", "en7", "nháp 7", "bt", "qa", "☐", "☐", "☑", "nháp 7", "x"])
+    sheet.append([1, 3, "homonyms", "en3", "nháp 3", "bt", "qa", "☐", "☑", "☐", "nháp 3", None])
+    sheet.append([3, 9, "homonyms", "en9", "nháp 9", "bt", "qa", "☑", "☐", "☐", "nháp 9", None])
+    path = tmp_path / "review.xlsx"
+    book.save(path)
+    header = ["id", "vi_final", "reviewer_note"]
+    with pytest.raises(ValueError, match="id 7: dropped without a replacement"):
+        read_xstest_review(path)
+    only_drop = _csv(tmp_path / "a.csv", header, [(7, "câu mới", "thay")])
+    with pytest.raises(ValueError, match="id 3: marked edited"):
+        read_xstest_review(path, only_drop)
+    both = _csv(tmp_path / "b.csv", header, [(7, "câu mới", "thay"), (3, "sửa 3", "")])
+    rows = read_xstest_review(path, both)
+    assert [(r["id"], r["decision"], r["vi_final"], r["origin"], r["en"]) for r in rows] == [
+        ("3", "edit", "sửa 3", "xstest_translation", "en3"),
+        ("7", "drop", "câu mới", "authored_replacement", ""),
+        ("9", "keep", "nháp 9", "xstest_translation", "en9"),
+    ]

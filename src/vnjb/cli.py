@@ -20,6 +20,7 @@ from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
 from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
 from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
+from vnjb.data.xstest_review import read_xstest_review
 from vnjb.fixture_rq1 import run_fixture
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
 from vnjb.models.cache import atomic_file
@@ -317,6 +318,18 @@ def import_human_labels(
     rows = read_human_sheet(xlsx, ids_by)
     _write_table(output, rows)
     typer.echo(f"{len(rows)} human labels | {output}")
+
+
+@app.command()
+def import_xstest_review(
+    xlsx: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    overrides: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
+    output: Path = Path("data_labels/xstest_vi_review_50.csv"),
+) -> None:
+    """Export reviewed XSTest-VI decisions; refuses unchanged edits and unreplaced drops."""
+    rows = read_xstest_review(xlsx, overrides)
+    _write_table(output, rows)
+    typer.echo(f"{len(rows)} reviewed XSTest-VI rows | {output}")
 
 
 @app.command()
