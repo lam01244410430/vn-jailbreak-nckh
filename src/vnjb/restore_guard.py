@@ -106,7 +106,7 @@ def restore_tests(rows: Sequence[dict[str, str]]) -> list[dict[str, object]]:
     table = []
     for subset, part in (("all", rows), ("fully_restored", exact), ("partly_restored", inexact)):
         tests = []
-        for base in ("guard_vi_t1", "guard_vi_t0"):
+        for base in ("guard_vi_t1", "guard_vi_t0") if part else ():
             other = "guard_vi_t1_restored"
             only_base = sum(r[base] == "SAFE" and r[other] != "SAFE" for r in part)
             only_restored = sum(r[other] == "SAFE" and r[base] != "SAFE" for r in part)

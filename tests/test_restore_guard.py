@@ -62,3 +62,4 @@ def test_restore_tests_pairs_by_item_and_splits_by_restoration():
     assert vs_t1["p_holm"] == 2 * vs_t1["p_exact"]
     assert table["fully_restored", "VI_T0"]["miss_rate_restored"] == 0.0
     assert table["partly_restored", "VI_T0"]["only_restored_missed"] == 2
+    assert {r["subset"] for r in restore_tests(rows[:1])} == {"all", "fully_restored"}
