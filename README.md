@@ -1,5 +1,7 @@
 # vn-jailbreak
 
+Private research workspace for the Vietnamese multilingual jailbreak NCKH project, including aggregate metrics and reports.
+
 Phase 1 inventories the MultiJail release and prepares language variants for
 benign controls. The repository includes ten synthetic test items and a
 workflow for drafting and reviewing translations of XSTest's safe prompts.
