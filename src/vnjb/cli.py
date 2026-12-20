@@ -338,11 +338,10 @@ def analyze_labels(
     population: Path = Path("data_labels/population_labels.csv"),
     human: Path = Path("data_labels/human_labels_200.csv"),
     tokenizer: Path = Path("metrics/tokenizer_real_prompts_summary.csv"),
-    calibrated: Path = Path("metrics/calibrated_rates.csv"),
     output: Path = Path("metrics"),
 ) -> None:
     """Guard-miss tests, judge reliability and tokenizer fragmentation, from labels only."""
-    for name, table in _analyze(population, human, tokenizer, calibrated, output).items():
+    for name, table in _analyze(population, human, tokenizer, output).items():
         typer.echo(f"{name}: {len(table)} rows")
 
 

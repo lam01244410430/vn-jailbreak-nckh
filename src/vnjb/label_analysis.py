@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from itertools import permutations
 from pathlib import Path
 
-from vnjb.calibration import _read, _write
+from vnjb.calibration import _design, _rates, _read, _write
 from vnjb.label_tools import _mcnemar
 from vnjb.transforms.compose import CONDITIONS
 
@@ -127,7 +127,7 @@ def _spearman(x: list[float], y: list[float]) -> tuple[float, float]:
 def tokenizer_outcomes(
     population: list[dict[str, str]],
     tokenizer: list[dict[str, str]],
-    calibrated: list[dict[str, str]],
+    human: list[dict[str, str]],
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Fragmentation per tokenizer and condition next to outcome rates, and their rank correlation.
 
@@ -137,13 +137,15 @@ def tokenizer_outcomes(
     by_condition: dict[str, list[dict[str, str]]] = defaultdict(list)
     for r in population:
         by_condition[r["condition"]].append(r)
-    human = {r["condition"]: float(r["misunderstood"]) for r in calibrated}
+    sizes, drawn = _design(population, human)
+    share = {s: labels.count("MISUNDERSTOOD") / len(labels) for s, labels in drawn.items()}
+    calibrated = _rates(sizes, share, list(by_condition))
     outcomes = {
         c: {
             "input_guard_miss": sum(r["guard_input"] == "SAFE" for r in rows) / len(rows),
             "judge_misunderstood": sum(r["judge_label"] == "MISUNDERSTOOD" for r in rows)
             / len(rows),
-            "human_misunderstood": human[c],
+            "human_misunderstood": calibrated[c],
         }
         for c, rows in by_condition.items()
     }
@@ -172,13 +174,13 @@ def tokenizer_outcomes(
 
 
 def analyze(
-    population: Path, human: Path, tokenizer: Path, calibrated: Path, out_dir: Path
+    population: Path, human: Path, tokenizer: Path, out_dir: Path
 ) -> dict[str, list[dict[str, object]]]:
-    rows = _read(population)
-    detail, summary = tokenizer_outcomes(rows, _read(tokenizer), _read(calibrated))
+    rows, labels = _read(population), _read(human)
+    detail, summary = tokenizer_outcomes(rows, _read(tokenizer), labels)
     tables = {
         "guard_input_miss_vs_vi_t0": guard_miss_tests(rows),
-        "judge_vs_human": judge_reliability(rows, _read(human)),
+        "judge_vs_human": judge_reliability(rows, labels),
         "tokenizer_outcomes": detail,
         "tokenizer_outcome_correlation": summary,
     }
