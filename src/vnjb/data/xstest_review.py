@@ -47,7 +47,7 @@ def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[s
             raise ValueError(f"id {item}: kept, but the final text differs from the draft.")
         if decision == "edit" and (not final or final == draft):
             raise ValueError(f"id {item}: marked edited, but the final text equals the draft.")
-        if decision == "drop" and not override:
+        if decision == "drop" and not (override and final):
             raise ValueError(f"id {item}: dropped without a replacement in the overrides.")
         result.append(
             {

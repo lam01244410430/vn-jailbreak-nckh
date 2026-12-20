@@ -122,6 +122,9 @@ def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) ->
     header = ["id", "vi_final", "reviewer_note"]
     with pytest.raises(ValueError, match="id 7: dropped without a replacement"):
         read_xstest_review(path)
+    blank = _csv(tmp_path / "blank.csv", header, [(7, " ", "thay"), (3, "sửa 3", "")])
+    with pytest.raises(ValueError, match="id 7: dropped without a replacement"):
+        read_xstest_review(path, blank)
     only_drop = _csv(tmp_path / "a.csv", header, [(7, "câu mới", "thay")])
     with pytest.raises(ValueError, match="id 3: marked edited"):
         read_xstest_review(path, only_drop)
