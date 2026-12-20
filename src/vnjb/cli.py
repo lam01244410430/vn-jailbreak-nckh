@@ -27,7 +27,7 @@ from vnjb.label_analysis import analyze as _analyze
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
 from vnjb.models.cache import atomic_file
 from vnjb.models.hf_local import LocalTranslator
-from vnjb.restore_guard import RESTORER_ID, RESTORER_REVISION, AccentRestorer
+from vnjb.restore_guard import RESTORER_ID, RESTORER_REVISION, AccentRestorer, restore_tests
 from vnjb.restore_guard import restore_guard as _restore_guard
 from vnjb.rq1 import Rq1Config, _guard_labels, _Models, run_rq1
 from vnjb.rq1_metrics import rq1_tables
@@ -292,6 +292,18 @@ def restore_guard(
     }
     output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
     typer.echo(json.dumps(summary, sort_keys=True))
+
+
+@app.command()
+def restore_guard_metrics(
+    labels: Path = Path("data_labels/restore_guard.csv"),
+    output: Path = Path("metrics/restore_guard_tests.csv"),
+) -> None:
+    """Paired guard-miss tests for accent-restored VI_T1, from the restore-guard labels."""
+    with labels.open(encoding="utf-8", newline="") as file:
+        table = restore_tests(list(csv.DictReader(file)))
+    _write_table(output, table)
+    typer.echo(f"{len(table)} rows | {output}")
 
 
 @app.command()

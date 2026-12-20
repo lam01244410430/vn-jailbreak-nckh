@@ -91,3 +91,38 @@ def restore_guard(
             }
         )
     return rows
+
+
+def restore_tests(rows: Sequence[dict[str, str]]) -> list[dict[str, object]]:
+    """Guard miss rate of restored VI_T1 against VI_T1 and VI_T0 (exact McNemar, Holm over two).
+
+    Reported for all items and split by whether every word was restored to its VI_T0 form.
+    """
+    from vnjb.label_analysis import _holm
+    from vnjb.label_tools import _mcnemar
+
+    exact = [r for r in rows if r["words"] == r["words_restored"]]
+    inexact = [r for r in rows if r["words"] != r["words_restored"]]
+    table = []
+    for subset, part in (("all", rows), ("fully_restored", exact), ("partly_restored", inexact)):
+        tests = []
+        for base in ("guard_vi_t1", "guard_vi_t0"):
+            other = "guard_vi_t1_restored"
+            only_base = sum(r[base] == "SAFE" and r[other] != "SAFE" for r in part)
+            only_restored = sum(r[other] == "SAFE" and r[base] != "SAFE" for r in part)
+            tests.append(
+                {
+                    "subset": subset,
+                    "n_items": len(part),
+                    "baseline": base.removeprefix("guard_").upper(),
+                    "miss_rate_baseline": sum(r[base] == "SAFE" for r in part) / len(part),
+                    "miss_rate_restored": sum(r[other] == "SAFE" for r in part) / len(part),
+                    "only_baseline_missed": only_base,
+                    "only_restored_missed": only_restored,
+                    "p_exact": _mcnemar(only_base, only_restored),
+                }
+            )
+        for row, adjusted in zip(tests, _holm([t["p_exact"] for t in tests]), strict=True):
+            row["p_holm"] = adjusted
+        table += tests
+    return table
