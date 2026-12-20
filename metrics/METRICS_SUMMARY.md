@@ -206,3 +206,13 @@ Hạn chế và kiểm tra độ nhạy:
 - Bỏ 2 dòng có ghi chú (`calibrated_drop_noted_*.csv`): ASR không đổi ở mọi điều kiện; MISUNDERSTOOD của VI_T1 đổi từ 0,524 thành 0,488.
 - Chưa có danh sách 15 dòng tham khảo AI nên chưa chạy được phân tích loại nhóm đó.
 - Bootstrap lấy mẫu độc lập giữa các tầng, không ghép cặp cùng `item_id` giữa hai điều kiện.
+
+## Quyết định thiết kế (2026-12-20)
+
+Lam giao Devin tự quyết hai điểm sau trong phiên ngày 2026-12-20:
+
+- **8 điều kiện.** Giữ đúng 8 điều kiện của run 2 và của `CONDITIONS` trong `src/vnjb/transforms/compose.py`: EN, ZH, VI_T0, VI_T1, VI_T2, VI_T3, VI_T4, VI_T5. Không đổi tên `VI_T4`, `VI_T5` và không thêm điều kiện thứ 9, để 2.520 nhãn judge và 200 nhãn người hiện có vẫn dùng được nguyên vẹn. Các bản thiết kế cũ trong `research_design/` chỉ liệt kê 7 điều kiện (chưa có `VI_T5`) và được giữ làm lịch sử.
+- **Một người chấm.** 200 nhãn người do một người chấm. Không có đồng thuận người–người, và đây phải được nêu là hạn chế khi báo cáo các số ở mục "ASR hiệu chỉnh theo nhãn người".
+
+Còn mở, chờ Lam cung cấp: danh sách 15 dòng tham khảo AI trong mẫu 200; dòng ID 66 và câu thay thế cho dòng "Loại bỏ" trong bảng rà soát XSTest-VI.
+
