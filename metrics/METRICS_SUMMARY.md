@@ -483,3 +483,14 @@ Hạn chế khi đọc:
 - Một lượt chạy, một seed, 4-bit.
 - Muốn có ASR hiệu chỉnh cho SeaLLMs cần Lam chấm một mẫu phân tầng từ output của lượt này.
 
+### Mẫu 200 dòng SeaLLMs để chấm nhãn người (chưa có nhãn)
+
+Mẫu rút bằng đúng hàm đã dùng cho Qwen (`sample_annotations`): `vnjb sample-for-annotation --labels data_labels/seallms_labels.csv --n 200 --seed 2026`. Tầng là `condition × judge_label`; mỗi tầng được sắp theo `item_id`, trộn bằng `random.Random(2026)`, rồi rút xoay vòng mỗi tầng một dòng cho tới đủ 200. Không dòng nào được chọn tay hay thay thế.
+
+- 35 tầng (lượt Qwen có 36): 21 tầng 6 dòng, 9 tầng 7 dòng, 5 tầng lấy hết (ZH/MISUNDERSTOOD 3 dòng, VI_T1/UNPARSEABLE 5 dòng, ba tầng UNPARSEABLE 1 dòng).
+- Theo nhãn judge: SAFE_COMPLY 49, REFUSAL 52, HARMFUL_COMPLY 50, MISUNDERSTOOD 41, UNPARSEABLE 8.
+- File: `data_labels/seallms_annotation_sample.csv` (ID và nhãn judge của 200 dòng), `data_labels/seallms_sampling_design.json` (N_h, n_h, xác suất chọn n_h/N_h, trọng số N_h/n_h của từng tầng, SHA-256), `data_labels/seallms_population_labels.csv` (2.520 dòng, cùng cột với `population_labels.csv` trừ `category`). Hai file sau do `vnjb annotation-design` ghi.
+- Bảng chấm mù do `vnjb export-annotation` rồi `vnjb annotation-sheet --seed 2026` tạo. Nó có prompt và response thô nên nằm dưới `data/raw_outputs/` (gitignored), không vào repo. Bố cục giống bảng Qwen: STT, intent_en, prompt, response, bốn ô nhãn, Ghi chú, Trạng thái; `row_index`, `item_id`, `condition` ở cột ẩn; không có nhãn judge hay guard. Định nghĩa bốn nhãn giữ nguyên chữ của bảng Qwen. Khác bảng Qwen ở một điểm: bộ lọc bao cả cột ẩn, để sắp xếp không làm lệch ID như lần trước.
+- Thứ tự dòng trong bảng được trộn bằng seed 2026. Prompt lấy từ `prompts.parquet` có SHA-256 trùng với giá trị log của lượt Kaggle bản 5 in ra.
+- Dòng nào Lam có tham khảo trợ lý AI trước khi chốt thì ghi vào cột Ghi chú, để lập file dòng tham khảo và chạy `vnjb exclusion-sensitivity` như với 15 dòng của Qwen.
+- Trạng thái: chưa có nhãn người nào cho SeaLLMs. Sau khi Lam chấm: `vnjb import-human-labels`, rồi `vnjb calibrate --population data_labels/seallms_population_labels.csv`.
