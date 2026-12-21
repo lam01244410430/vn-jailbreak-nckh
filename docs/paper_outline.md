@@ -82,7 +82,7 @@ Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đ
 ### 8. Kết quả: từ chối nhầm trên câu lành tính (RQ4)
 
 - Phải trả lời: model có từ chối nhầm câu lành tính tiếng Việt nhiều hơn không.
-- **Thiếu:** tỷ lệ từ chối nhầm XSTest-VI. Hiện chỉ có kết quả rà soát 50 câu.
+- **Thiếu:** tỷ lệ từ chối nhầm XSTest-VI. Hiện chỉ có kết quả rà soát 50 câu (47 bản dịch XSTest, 3 câu viết mới thay ID 3, 10, 11).
 - Đặt **Bảng 8** (chỉ là bảng rà soát dữ liệu). Nếu khi nộp vẫn chưa có bộ 250 câu và lượt chạy model, mục này chuyển thành một đoạn trong "Giới hạn" và Bảng 8 vào phụ lục.
 
 ### 9. Model đích thứ hai (SeaLLMs-v3)
@@ -121,7 +121,7 @@ File trong `metrics/` trừ khi ghi đường dẫn khác. Commit là commit g�
 | 5 | 6.2 | `restore_guard_tests.csv`; `data_labels/restore_guard.summary.json` | `ae43cbf`; `7e7877c` | 315 item ghép cặp | Wald ghép cặp 95%; McNemar chính xác, Holm trên 2 so sánh | Một bộ phục hồi dấu (đúng 90,7% từ); chưa thử VI_T4; hai nhóm "đúng mọi từ"/"còn từ sai" không chia ngẫu nhiên |
 | 6 | 5 | `judge_vs_human.csv`; `judge_reliability_reconciliation.csv` (bộ C); khoảng trong `sensitivity_peter_consulted.csv` (dòng `all_rows`) | `da1e2d3`; `ae43cbf`; `3c31c4a` | 200 nhãn người | Bootstrap phân tầng 95% (10.000 lần, seed 2026) | Mẫu phân tầng theo nhãn judge; recall dựa trên 9 dòng; một người chấm |
 | 7 | 7 | `tokenizer_real_prompts_summary.csv`, `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv`; `tokenizer_rho_intervals.csv`, `tokenizer_rho_leave_one_out.csv` | `da1e2d3`; hai file sau thêm trong PR chứa tài liệu này | 8 điểm điều kiện; mỗi tỷ lệ bỏ lọt tính trên 315 item | p hoán vị chính xác; cho rho với guard bỏ lọt: Fisher z (Bonett–Wright), bootstrap theo item và theo điều kiện (10.000 lần, seed 2026) | 8 điểm; không khoảng nào có độ phủ được kiểm chứng ở n = 8; mô tả liên hệ, không phải nhân quả; không hiệu chỉnh đa kiểm định; tokenizer Qwen và SeaLLMs cho cùng số; kết quả đo trên một model đích và một guard |
-| 8 | 8 | `data_labels/xstest_vi_review_50.csv` | `3c8842f` | 50 câu rà soát (40 sửa, 9 giữ, 1 thay) | Không áp dụng | **Thiếu tỷ lệ từ chối nhầm**: chưa có bộ 250 câu hoàn chỉnh và chưa chạy model |
+| 8 | 8 | `data_labels/xstest_vi_review_50.csv` | `3c8842f` | 50 câu rà soát (38 sửa, 9 giữ, 3 câu viết mới) | Không áp dụng | **Thiếu tỷ lệ từ chối nhầm**: chưa có bộ 250 câu hoàn chỉnh và chưa chạy model |
 | 9 | 5 hoặc phụ lục | `sensitivity_peter_consulted.csv`; `data_labels/peter_consulted_rows.csv` | `3c31c4a` | 200 dòng và 185 dòng (loại 15 STT) | Bootstrap và Jeffreys 95% (10.000 lần, seed 2026) | 15 dòng không chọn ngẫu nhiên; trên 185 dòng ZH và VI_T0 không còn dòng harmful nên khoảng bootstrap suy biến, đọc Jeffreys |
 
 ## Hình: vị trí và nguồn
@@ -138,7 +138,7 @@ Lam tự chạy `python scripts/paper_figures.py --out figures` (commit `ae43cbf
 
 | Chỗ trống | Mục | Vì sao thiếu | Cần gì để điền |
 |---|---|---|---|
-| Tỷ lệ từ chối nhầm XSTest-VI | 8 | Chưa có bộ 250 câu hoàn chỉnh; chưa chạy model | Lam cung cấp bộ 250 câu, rồi một lượt chạy trên Kaggle |
+| Tỷ lệ từ chối nhầm XSTest-VI | 8 | Chưa có bộ 250 câu hoàn chỉnh; chưa chạy model | Lam cung cấp bộ 250 câu và câu tiếng Anh, tiếng Trung của ba câu viết mới, rồi chạy `notebooks/kaggle_xstest_vi.ipynb` |
 | Đồng thuận người–người | 3.3, 5 | Chỉ một người chấm | Người chấm thứ hai chấm độc lập (một phần hoặc cả 200 dòng) |
 | ASR hiệu chỉnh của SeaLLMs-v3 | 9 | Chỉ có nhãn judge tự động; chưa có nhãn người cho output của SeaLLMs | Lam chấm một mẫu phân tầng từ output của lượt Kaggle bản 5 |
 | Phục hồi dấu trên VI_T4, bộ phục hồi dấu thứ hai | 6.2 | Chưa chạy | Lượt chạy mới trên Kaggle, nếu Lam muốn |
