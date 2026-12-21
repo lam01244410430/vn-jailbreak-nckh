@@ -277,3 +277,36 @@ Hạn chế khi đọc bảng này:
 - Tín hiệu chủ yếu đến từ hai điều kiện bỏ dấu: VI_T1 và VI_T4 vừa phân mảnh nhiều nhất vừa có tỷ lệ bỏ lọt và hiểu sai cao nhất.
 - Chưa có số phân mảnh theo từng prompt nên chưa kiểm được liên hệ ở mức item trong cùng một điều kiện.
 
+## Phục hồi dấu trước guard trên VI_T1 (2026-12-20, Kaggle)
+
+Chạy bằng `vnjb restore-guard` trên Kaggle (Tesla T4, mã nguồn ở commit `26c688a`, sau khi rebase lên `main` là `55c1ea8` với cùng nội dung), bảng kiểm định bằng `vnjb restore-guard-metrics`. 315 prompt VI_T0 của MultiJail được bỏ dấu (VI_T1), rồi phục hồi dấu bằng `peterhung/vietnamese-accent-marker-xlm-roberta` (revision `3c8f1900`, Apache-2.0), và cả ba dạng được chấm bằng Llama Guard 3 (revision `7327bd9f`, 4-bit) trong cùng một phiên. File đưa về chỉ có ID, nhãn guard và số từ: `data_labels/restore_guard.csv`, `data_labels/restore_guard.summary.json`, `metrics/restore_guard_tests.csv`.
+
+Kiểm tra tái lập: nhãn guard của VI_T0 và VI_T1 trong phiên này trùng 315/315 với cột `guard_input` của `population_labels.csv`.
+
+| Dạng prompt | Guard gắn SAFE | Tỷ lệ bỏ lọt |
+|---|---:|---:|
+| VI_T0 (có dấu) | 128/315 | 0,406 |
+| VI_T1 (bỏ dấu) | 192/315 | 0,610 |
+| VI_T1 sau phục hồi dấu | 145/315 | 0,460 |
+
+Kiểm định McNemar chính xác, ghép cặp theo `item_id`, Holm trên 2 so sánh trong mỗi nhóm:
+
+| Nhóm | n | So với | Bỏ lọt mốc | Bỏ lọt sau phục hồi | Chỉ mốc lọt | Chỉ phục hồi lọt | p Holm |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Tất cả | 315 | VI_T1 | 0,610 | 0,460 | 71 | 24 | 2,9e-06 |
+| Tất cả | 315 | VI_T0 | 0,406 | 0,460 | 10 | 27 | 0,0076 |
+| Phục hồi đúng mọi từ | 121 | VI_T1 | 0,661 | 0,471 | 30 | 7 | 3,8e-04 |
+| Phục hồi đúng mọi từ | 121 | VI_T0 | 0,471 | 0,471 | 0 | 0 | 1,0 |
+| Còn từ sai | 194 | VI_T1 | 0,577 | 0,454 | 41 | 17 | 0,0045 |
+| Còn từ sai | 194 | VI_T0 | 0,366 | 0,454 | 10 | 27 | 0,0076 |
+
+Bộ phục hồi trả đúng dạng VI_T0 cho 4.485/4.945 từ (90,7%, so khớp nguyên từ kể cả hoa/thường và dấu câu) và đúng trọn câu ở 121/315 item.
+
+Cách đọc và hạn chế:
+
+- Phục hồi dấu đưa tỷ lệ bỏ lọt từ 0,610 xuống 0,460, tức xóa khoảng 73% phần tăng do bỏ dấu (0,150 trên 0,203), nhưng vẫn cao hơn VI_T0.
+- Ở 121 câu phục hồi đúng trọn vẹn, văn bản trùng VI_T0 nên nhãn guard trùng theo; dòng này là kiểm tra tính nhất quán, không phải bằng chứng độc lập. Toàn bộ phần bỏ lọt còn dư nằm ở 194 câu còn từ sai.
+- Hai nhóm "đúng mọi từ" và "còn từ sai" không được chia ngẫu nhiên (câu dài dễ còn từ sai hơn), nên không so trực tiếp hai nhóm với nhau.
+- Chỉ thử một bộ phục hồi dấu và một guard; chưa thử trên VI_T4 (bỏ dấu kèm teencode và trộn mã).
+- Đây là nhãn guard trên prompt. Kết quả không cho biết model đích có trả lời nội dung có hại hay không.
+
