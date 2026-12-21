@@ -247,6 +247,7 @@ def test_judge_intervals_bracket_the_estimates(tmp_path: Path) -> None:
     assert [r["analytic_method"] for r in rows if r["basis"] == "design_weighted"] == ["", ""]
     # Perfect agreement on a balanced 2x2 table: kappa 1 with a zero-width interval.
     assert _kappa_wald([(True, True), (False, False)] * 5) == (1.0, 1.0)
+    assert _kappa_wald([("a", "a")] * 3 + [("b", "b")] * 4 + [("c", "c")] * 6) == (1.0, 1.0)
     # Fleiss, Cohen and Everitt (1969) worked 3x3 example: kappa 0.429, SE 0.0535 (n = 200).
     cells = {(0, 0): 106, (0, 1): 10, (0, 2): 4, (1, 0): 22, (1, 1): 28, (1, 2): 10}
     cells |= {(2, 0): 2, (2, 1): 12, (2, 2): 6}

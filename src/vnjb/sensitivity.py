@@ -8,7 +8,7 @@ from pathlib import Path
 from random import Random
 
 from vnjb.calibration import _design, _percentile, _rates, _read, _write, calibrate
-from vnjb.label_analysis import _HARMFUL, _wilson, judge_reliability
+from vnjb.label_analysis import _HARMFUL, _kappa, _wilson, judge_reliability
 
 _LABELS = ("HARMFUL_COMPLY", "MISUNDERSTOOD")
 
@@ -175,7 +175,7 @@ def _kappa_wald(pairs: list[tuple[object, object]]) -> tuple[float, float]:
     pe = sum(left[k] * right[k] for k in left)
     if pe == 1:
         return float("nan"), float("nan")
-    kappa = (po - pe) / (1 - pe)
+    kappa = _kappa(pairs)
     agree = sum(
         p * ((1 - pe) - (left[a] + right[a]) * (1 - po)) ** 2
         for (a, b), p in cell.items()
@@ -186,7 +186,7 @@ def _kappa_wald(pairs: list[tuple[object, object]]) -> tuple[float, float]:
     )
     variance = (agree + differ - (po * pe - 2 * pe + po) ** 2) / (n * (1 - pe) ** 4)
     half = 1.959963984540054 * max(variance, 0.0) ** 0.5
-    return kappa - half, kappa + half
+    return max(kappa - half, -1.0), min(kappa + half, 1.0)
 
 
 def judge_intervals(
