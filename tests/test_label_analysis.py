@@ -8,6 +8,7 @@ from vnjb.label_analysis import (
     guard_miss_tests,
     judge_reliability,
     tokenizer_outcomes,
+    tokenizer_rho_uncertainty,
 )
 from vnjb.transforms.compose import CONDITIONS
 
@@ -84,6 +85,34 @@ def test_spearman_and_tokenizer_join() -> None:
     assert len(detail) == 8 and {r["tokenizer"] for r in detail} == {"m"}
     human = next(r for r in summary if r["outcome"] == "human_misunderstood")
     assert human["spearman_rho"] == pytest.approx(1.0) and human["n_conditions"] == 8
+
+
+def test_tokenizer_rho_uncertainty() -> None:
+    tokenizer = [
+        {"model_id": "m", "condition": c, "pct_split_units": str(i)}
+        for i, c in enumerate(CONDITIONS)
+    ]
+    # Condition number j misses items 0..j, so the miss rate rises with fragmentation.
+    population = [
+        {
+            **r,
+            "guard_input": "SAFE"
+            if int(r["item_id"][1:]) <= CONDITIONS.index(r["condition"])
+            else "UNSAFE",
+        }
+        for r in _population(8)
+    ]
+    intervals, loo = tokenizer_rho_uncertainty(population, tokenizer, resamples=200, seed=1)
+    by_method = {r["method"]: r for r in intervals}
+    assert set(by_method) == {"fisher_z_bonett_wright", "item_bootstrap", "condition_bootstrap"}
+    assert all(r["spearman_rho"] == pytest.approx(1.0) for r in intervals)
+    # Nested miss sets keep the order in every item resample; ties can only lower rho.
+    assert 0 < by_method["item_bootstrap"]["low"] <= by_method["item_bootstrap"]["high"] <= 1
+    # rho = 1 has no Fisher z interval; it is left empty rather than invented.
+    assert by_method["fisher_z_bonett_wright"]["low"] != by_method["fisher_z_bonett_wright"]["low"]
+    assert [r["dropped_condition"] for r in loo] == [*CONDITIONS, "VI_T1+VI_T4"]
+    assert [r["n_conditions"] for r in loo] == [7] * 8 + [6]
+    assert all(r["change"] == pytest.approx(0.0) for r in loo)
 
 
 def test_wilson_and_paired_difference_intervals() -> None:

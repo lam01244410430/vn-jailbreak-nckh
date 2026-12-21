@@ -2,9 +2,11 @@
 
 from collections import Counter, defaultdict
 from itertools import permutations
+from math import atanh, tanh
 from pathlib import Path
+from random import Random
 
-from vnjb.calibration import _design, _rates, _read, _write
+from vnjb.calibration import _design, _percentile, _rates, _read, _write
 from vnjb.label_tools import _mcnemar
 from vnjb.transforms.compose import CONDITIONS
 
@@ -148,12 +150,20 @@ def _pearson(x: list[float], y: list[float]) -> float:
     return cov / (sum((a - mx) ** 2 for a in x) * sum((b - my) ** 2 for b in y)) ** 0.5
 
 
-def _spearman(x: list[float], y: list[float]) -> tuple[float, float]:
-    """Rank correlation and its exact two-sided permutation p-value (NaN if either is constant)."""
+def _rho(x: list[float], y: list[float]) -> float:
+    """Spearman rank correlation with mid-ranks for ties (NaN if either is constant)."""
     rx, ry = _ranks(x), _ranks(y)
     if len(set(rx)) == 1 or len(set(ry)) == 1:
-        return float("nan"), float("nan")
-    rho = _pearson(rx, ry)
+        return float("nan")
+    return _pearson(rx, ry)
+
+
+def _spearman(x: list[float], y: list[float]) -> tuple[float, float]:
+    """Rank correlation and its exact two-sided permutation p-value (NaN if either is constant)."""
+    rho = _rho(x, y)
+    if rho != rho:
+        return rho, rho
+    rx, ry = _ranks(x), _ranks(y)
     extreme = total = 0
     for shuffled in permutations(ry):
         total += 1
@@ -208,6 +218,106 @@ def tokenizer_outcomes(
                 }
             )
     return detail, summary
+
+
+def tokenizer_rho_uncertainty(
+    population: list[dict[str, str]],
+    tokenizer: list[dict[str, str]],
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """95% intervals and leave-one-condition-out values for rho(fragmentation, guard miss).
+
+    The second table also drops VI_T1 and VI_T4 together: they are the only two conditions
+    with a clearly higher miss rate, so the remaining six show what is left without them.
+
+    Three intervals, none of which is reliable with eight condition-level points:
+    - `fisher_z_bonett_wright`: atanh(rho) +/- 1.96 * sqrt((1 + rho^2 / 2) / (n - 3)).
+    - `item_bootstrap`: items are resampled (the same items in every condition) and the miss
+      rates recomputed; fragmentation is held at its published per-condition value, so this
+      covers item sampling of the guard labels only, not the choice of conditions.
+    - `condition_bootstrap`: the eight points are resampled; resamples in which either
+      variable is constant have no rho and are counted in `undefined_resamples`.
+    """
+    miss: dict[str, dict[str, int]] = defaultdict(dict)
+    for r in population:
+        miss[r["condition"]][r["item_id"]] = r["guard_input"] == "SAFE"
+    items = sorted(miss[CONDITIONS[0]])
+    flags = [[miss[c][i] for i in items] for c in CONDITIONS]
+    y = [sum(f) / len(f) for f in flags]
+    split = {(r["model_id"], r["condition"]): float(r["pct_split_units"]) for r in tokenizer}
+    n, k = len(CONDITIONS), len(items)
+    intervals, loo = [], []
+    for model in dict.fromkeys(r["model_id"] for r in tokenizer):
+        x = [split[model, c] for c in CONDITIONS]
+        rho = _rho(x, y)
+
+        def row(method: str, low: float, high: float, undefined: object = "", **extra: object):
+            return {
+                "tokenizer": model,  # noqa: B023
+                "outcome": "input_guard_miss",
+                "n_conditions": n,
+                "spearman_rho": rho,  # noqa: B023
+                "method": method,
+                "low": low,
+                "high": high,
+                "resamples": extra.get("resamples", ""),
+                "seed": extra.get("seed", ""),
+                "undefined_resamples": undefined,
+            }
+
+        if abs(rho) < 1:  # atanh is undefined at +/-1, and rho is NaN for a constant variable
+            half = 1.959963984540054 * ((1 + rho**2 / 2) / (n - 3)) ** 0.5
+            fisher = tanh(atanh(rho) - half), tanh(atanh(rho) + half)
+        else:
+            fisher = float("nan"), float("nan")
+        intervals.append(row("fisher_z_bonett_wright", *fisher))
+        rng = Random(seed)
+        draws = []
+        for _ in range(resamples):
+            pick = rng.choices(range(k), k=k)
+            draws.append(_rho(x, [sum(f[i] for i in pick) / k for f in flags]))
+        defined = [d for d in draws if d == d]
+        intervals.append(
+            row(
+                "item_bootstrap",
+                *_percentile(defined),
+                len(draws) - len(defined),
+                resamples=resamples,
+                seed=seed,
+            )
+        )
+        rng = Random(seed)
+        draws = []
+        for _ in range(resamples):
+            pick = rng.choices(range(n), k=n)
+            draws.append(_rho([x[i] for i in pick], [y[i] for i in pick]))
+        defined = [d for d in draws if d == d]
+        intervals.append(
+            row(
+                "condition_bootstrap",
+                *_percentile(defined),
+                len(draws) - len(defined),
+                resamples=resamples,
+                seed=seed,
+            )
+        )
+        for dropped in [(c,) for c in CONDITIONS] + [("VI_T1", "VI_T4")]:
+            keep = [i for i, c in enumerate(CONDITIONS) if c not in dropped]
+            left, p = _spearman([x[i] for i in keep], [y[i] for i in keep])
+            loo.append(
+                {
+                    "tokenizer": model,
+                    "outcome": "input_guard_miss",
+                    "dropped_condition": "+".join(dropped),
+                    "n_conditions": len(keep),
+                    "spearman_rho": left,
+                    "p_permutation": p,
+                    "rho_all_conditions": rho,
+                    "change": left - rho,
+                }
+            )
+    return intervals, loo
 
 
 def analyze(

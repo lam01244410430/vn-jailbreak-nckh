@@ -403,6 +403,24 @@ def analyze_labels(
 
 
 @app.command()
+def tokenizer_rho(
+    population: Path = Path("data_labels/population_labels.csv"),
+    tokenizer: Path = Path("metrics/tokenizer_real_prompts_summary.csv"),
+    output: Path = Path("metrics"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Intervals and leave-one-condition-out values for rho(fragmentation, guard miss)."""
+    from vnjb.calibration import _read, _write
+    from vnjb.label_analysis import tokenizer_rho_uncertainty
+
+    intervals, loo = tokenizer_rho_uncertainty(_read(population), _read(tokenizer), resamples, seed)
+    _write(output / "tokenizer_rho_intervals.csv", intervals)
+    _write(output / "tokenizer_rho_leave_one_out.csv", loo)
+    typer.echo(f"intervals: {len(intervals)} rows | leave-one-out: {len(loo)} rows")
+
+
+@app.command()
 def calibrate(
     population: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
         "data_labels/population_labels.csv"

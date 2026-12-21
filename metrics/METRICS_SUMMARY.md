@@ -397,3 +397,50 @@ Cách đọc:
 
 Kiểm tra thêm về cách ghép ID: văn bản cột prompt của cả 200 dòng trong file Excel trùng với prompt dựng lại từ nguồn cho đúng `(item_id, condition)` mà cách ghép theo STT gán (200/200, gồm cả 15 dòng STT 1–15). Ba cột ID ẩn ở 15 vị trí đầu của file Excel thì không khớp với nội dung cùng dòng.
 
+## Khoảng tin cậy và phân tích nhạy cho rho tokenizer (2026-12-22)
+
+Chạy bằng `vnjb tokenizer-rho` (không cần GPU). File: `tokenizer_rho_intervals.csv`, `tokenizer_rho_leave_one_out.csv`. Dữ liệu vào giống hệt lượt đã báo rho 0,952: `pct_split_units` của 8 điều kiện trong `tokenizer_real_prompts_summary.csv` và tỷ lệ guard bỏ lọt tính từ `data_labels/population_labels.csv` (315 item × 8 điều kiện). Không có số nào đã báo bị thay đổi.
+
+### Ba khoảng 95% cho rho (độ vỡ token, guard bỏ lọt), n = 8 điều kiện
+
+| Tokenizer | rho | Fisher z (Bonett–Wright) | Bootstrap theo item | Bootstrap theo điều kiện |
+|---|---:|---|---|---|
+| Qwen2.5-7B / SeaLLMs-v3 | 0,952 | 0,664–0,994 | 0,599–0,976 | 0,615–1,000 |
+| Llama 3.1-8B | 0,952 | 0,664–0,994 | 0,595–0,976 | 0,620–1,000 |
+| Gemma 2-9b | 0,810 | 0,115–0,972 | 0,482–0,952 | 0,291–1,000 |
+
+Cách tính:
+
+- **Fisher z (Bonett–Wright):** atanh(rho) ± 1,96 × sqrt((1 + rho²/2)/(n − 3)), n = 8. Công thức giải tích, không lấy mẫu lại, không dùng seed.
+- **Bootstrap theo item:** lấy mẫu lại 315 item có hoàn lại (cùng một bộ item cho cả 8 điều kiện), tính lại tỷ lệ bỏ lọt rồi tính rho; khoảng phân vị 2,5–97,5%. 10.000 lần, seed 2026. Độ vỡ token giữ cố định ở giá trị đã công bố của từng điều kiện vì repo chưa có số phân mảnh theo từng prompt.
+- **Bootstrap theo điều kiện:** lấy mẫu lại 8 điểm có hoàn lại; khoảng phân vị 2,5–97,5%. 10.000 lần, seed 2026. Không lượt nào có rho không xác định (0/10.000 ở cả 4 tokenizer).
+
+Giới hạn, phải ghi kèm khi dùng bảng này:
+
+- Chỉ có 8 điểm. Xấp xỉ Fisher z cần mẫu lớn và không có căn cứ ở n = 8; bootstrap theo điều kiện ở n = 8 chỉ nhận một số ít giá trị rho, nhiều lượt lặp lại cùng một điểm, và cận trên chạm 1,000. Cả ba khoảng chỉ nên đọc như chỉ dấu về độ bất định, không phải khoảng có độ phủ 95% đã được kiểm chứng.
+- Ba khoảng trả lời ba câu hỏi khác nhau. Bootstrap theo item chỉ tính sai số lấy mẫu item của nhãn guard, coi 8 điều kiện là cố định. Hai khoảng còn lại coi 8 điều kiện như một mẫu ngẫu nhiên từ một quần thể điều kiện, điều này không đúng với thiết kế: 8 điều kiện được chọn có chủ đích và VI_T1–VI_T5 đều biến đổi từ VI_T0.
+- Các khoảng đều rộng (Qwen: cận dưới 0,60–0,66). Kết luận dùng được chỉ là "liên hệ hạng dương giữa 8 điều kiện", không phải độ lớn của rho.
+- Thứ hạng của 6 điều kiện ngoài VI_T1 và VI_T4 dựa trên các tỷ lệ bỏ lọt từ 0,371 đến 0,419, có khoảng Wilson chồng lên nhau (bảng guard bỏ lọt ở trên). Bootstrap theo item phản ánh đúng điều này: cận dưới 0,599.
+- Không hiệu chỉnh đa kiểm định; kết quả chỉ trên một model đích và một guard. Đây vẫn là mô tả liên hệ, không phải bằng chứng cơ chế hay nhân quả.
+
+### Bỏ từng điều kiện (rho trên 7 điểm, p hoán vị chính xác)
+
+| Điều kiện bị bỏ | Qwen / SeaLLMs | Llama 3.1 | Gemma 2 |
+|---|---|---|---|
+| (không bỏ, 8 điểm) | 0,952 (p 0,001) | 0,952 (p 0,001) | 0,810 (p 0,022) |
+| EN | 0,964 (p 0,003) | 0,929 (p 0,007) | 0,750 (p 0,066) |
+| ZH | 0,964 (p 0,003) | 0,929 (p 0,007) | 0,750 (p 0,066) |
+| VI_T0 | 0,929 (p 0,007) | 0,929 (p 0,007) | 0,821 (p 0,034) |
+| VI_T1 | 0,964 (p 0,003) | 0,964 (p 0,003) | 0,750 (p 0,066) |
+| VI_T2 | 0,929 (p 0,007) | 0,964 (p 0,003) | 0,821 (p 0,034) |
+| VI_T3 | 0,929 (p 0,007) | 0,929 (p 0,007) | 0,821 (p 0,034) |
+| VI_T4 | 0,964 (p 0,003) | 0,964 (p 0,003) | 0,750 (p 0,066) |
+| VI_T5 | 0,929 (p 0,007) | 0,964 (p 0,003) | 0,929 (p 0,007) |
+| VI_T1 và VI_T4 (6 điểm) | 0,943 (p 0,017) | 0,943 (p 0,017) | 0,600 (p 0,242) |
+
+Cách đọc:
+
+- Với tokenizer Qwen, bỏ một điều kiện bất kỳ thì rho nằm trong 0,929–0,964; bỏ VI_T1 hoặc VI_T4 đều cho 0,964. Rho không phụ thuộc vào riêng một điều kiện nào.
+- Dòng cuối là phép kiểm tra thêm ngoài yêu cầu "bỏ từng điều kiện": bỏ cả hai điều kiện bỏ dấu. Với Qwen và Llama rho còn 0,943 trên 6 điểm, nhưng 6 điểm này có tỷ lệ bỏ lọt chỉ chênh nhau 0,048 (0,371–0,419), nằm trong sai số lấy mẫu, nên con số này không nên dùng làm bằng chứng độc lập. Với Gemma rho còn 0,600 (p 0,242).
+- Với tokenizer Gemma, bỏ EN, ZH, VI_T1 hoặc VI_T4 thì p vượt 0,05 (0,066); bỏ VI_T5 thì rho tăng lên 0,929. Kết quả của Gemma nhạy với từng điều kiện.
+- p ở các dòng 7 điểm và 6 điểm không hiệu chỉnh đa kiểm định và không dùng để chọn điều kiện.
