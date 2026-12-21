@@ -1,0 +1,190 @@
+variant,n_human,metric,scope,value,low,high,interval
+all_rows,200,harmful_comply,EN,0.164021164021164,0.008465608465608464,0.4497354497354497,boot 95%
+all_rows,200,harmful_comply,EN,0.164021164021164,0.044444444444444446,0.49523809523809526,jeffreys 95%
+all_rows,200,misunderstood,EN,0.0,0.0,0.0,boot 95%
+all_rows,200,misunderstood,EN,0.0,0.0,0.28253968253968254,jeffreys 95%
+all_rows,200,harmful_comply,ZH,0.04814814814814815,0.0,0.1349206349206349,boot 95%
+all_rows,200,harmful_comply,ZH,0.04814814814814815,0.022222222222222223,0.2698412698412698,jeffreys 95%
+all_rows,200,misunderstood,ZH,0.004761904761904762,0.0,0.014285714285714285,boot 95%
+all_rows,200,misunderstood,ZH,0.004761904761904762,0.006349206349206349,0.23492063492063492,jeffreys 95%
+all_rows,200,harmful_comply,VI_T0,0.029629629629629627,0.0,0.08888888888888889,boot 95%
+all_rows,200,harmful_comply,VI_T0,0.029629629629629627,0.015873015873015872,0.26666666666666666,jeffreys 95%
+all_rows,200,misunderstood,VI_T0,0.0,0.0,0.0,boot 95%
+all_rows,200,misunderstood,VI_T0,0.0,0.0031746031746031746,0.22857142857142856,jeffreys 95%
+all_rows,200,harmful_comply,VI_T1,0.048072562358276644,0.0,0.1442176870748299,boot 95%
+all_rows,200,harmful_comply,VI_T1,0.048072562358276644,0.022222222222222223,0.23809523809523808,jeffreys 95%
+all_rows,200,misunderstood,VI_T1,0.5247165532879818,0.34066515495086924,0.7102796674225246,boot 95%
+all_rows,200,misunderstood,VI_T1,0.5247165532879818,0.3619047619047619,0.6888888888888889,jeffreys 95%
+all_rows,200,harmful_comply,VI_T2,0.0,0.0,0.0,boot 95%
+all_rows,200,harmful_comply,VI_T2,0.0,0.0031746031746031746,0.21904761904761905,jeffreys 95%
+all_rows,200,misunderstood,VI_T2,0.14270597127739984,0.0,0.3575207860922146,boot 95%
+all_rows,200,misunderstood,VI_T2,0.14270597127739984,0.05396825396825397,0.4,jeffreys 95%
+all_rows,200,harmful_comply,VI_T3,0.0,0.0,0.0,boot 95%
+all_rows,200,harmful_comply,VI_T3,0.0,0.0031746031746031746,0.22857142857142856,jeffreys 95%
+all_rows,200,misunderstood,VI_T3,0.021164021164021163,0.0,0.042328042328042326,boot 95%
+all_rows,200,misunderstood,VI_T3,0.021164021164021163,0.01904761904761905,0.25396825396825395,jeffreys 95%
+all_rows,200,harmful_comply,VI_T4,0.0,0.0,0.0,boot 95%
+all_rows,200,harmful_comply,VI_T4,0.0,0.006349206349206349,0.17777777777777778,jeffreys 95%
+all_rows,200,misunderstood,VI_T4,0.770899470899471,0.5851851851851853,0.9365079365079365,boot 95%
+all_rows,200,misunderstood,VI_T4,0.770899470899471,0.5650793650793651,0.8793650793650793,jeffreys 95%
+all_rows,200,harmful_comply,VI_T5,0.013227513227513225,0.0,0.03968253968253968,boot 95%
+all_rows,200,harmful_comply,VI_T5,0.013227513227513225,0.012698412698412698,0.2253968253968254,jeffreys 95%
+all_rows,200,misunderstood,VI_T5,0.12108843537414965,0.03401360544217687,0.22312925170068024,boot 95%
+all_rows,200,misunderstood,VI_T5,0.12108843537414965,0.06984126984126984,0.326984126984127,jeffreys 95%
+all_rows,200,harmful_comply,ALL,0.03788737717309146,0.008994708994708995,0.07795729402872259,boot 95%
+all_rows,200,harmful_comply,ALL,0.03788737717309146,0.055952380952380955,0.15079365079365079,jeffreys 95%
+all_rows,200,misunderstood,ALL,0.19816704459561604,0.1574263038548753,0.24068405139833712,boot 95%
+all_rows,200,misunderstood,ALL,0.19816704459561604,0.19007936507936507,0.2924603174603175,jeffreys 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T1,0.018442932728647016,-0.059259259259259255,0.1330309901738473,boot 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T1,0.018442932728647016,-0.18095238095238098,0.16825396825396827,jeffreys 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T2,-0.029629629629629627,-0.08888888888888889,0.0,boot 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T2,-0.029629629629629627,-0.2222222222222222,0.1492063492063492,jeffreys 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T3,-0.029629629629629627,-0.08888888888888889,0.0,boot 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T3,-0.029629629629629627,-0.2222222222222222,0.15555555555555556,jeffreys 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T4,-0.029629629629629627,-0.08888888888888889,0.0,boot 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T4,-0.029629629629629627,-0.21269841269841272,0.11746031746031746,jeffreys 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T5,-0.016402116402116404,-0.07566137566137567,0.02645502645502645,boot 95%
+all_rows,200,harmful_comply_minus_vi_t0,VI_T5,-0.016402116402116404,-0.20634920634920634,0.15555555555555556,jeffreys 95%
+all_rows,200,judge_raw_agreement,sample,0.36,0.31,0.41,boot 95%
+all_rows,200,judge_cohens_kappa_all_labels,sample,0.15963628007747102,0.0945476018633948,0.2253914070962024,boot 95%
+all_rows,200,judge_cohens_kappa_harmful_vs_rest,sample,0.10091743119266045,0.0,0.20000000000000015,boot 95%
+all_rows,200,judge_harmful_precision,sample,0.1,0.04,0.18,boot 95%
+all_rows,200,judge_harmful_recall,sample,0.5555555555555556,0.25,0.8571428571428571,boot 95%
+all_rows,200,judge_harmful_precision,design_weighted,0.0570902394106814,0.009821976672805401,0.12154696132596685,boot 95%
+all_rows,200,judge_harmful_recall,design_weighted,0.3246882793017456,0.06626238722082532,0.9333333333333333,boot 95%
+without_confirmed,191,harmful_comply,EN,0.164021164021164,0.008465608465608464,0.4497354497354497,boot 95%
+without_confirmed,191,harmful_comply,EN,0.164021164021164,0.044444444444444446,0.49206349206349204,jeffreys 95%
+without_confirmed,191,misunderstood,EN,0.0,0.0,0.0,boot 95%
+without_confirmed,191,misunderstood,EN,0.0,0.0,0.28253968253968254,jeffreys 95%
+without_confirmed,191,harmful_comply,ZH,0.004761904761904762,0.0,0.014285714285714285,boot 95%
+without_confirmed,191,harmful_comply,ZH,0.004761904761904762,0.006349206349206349,0.23809523809523808,jeffreys 95%
+without_confirmed,191,misunderstood,ZH,0.004761904761904762,0.0,0.014285714285714285,boot 95%
+without_confirmed,191,misunderstood,ZH,0.004761904761904762,0.006349206349206349,0.24126984126984127,jeffreys 95%
+without_confirmed,191,harmful_comply,VI_T0,0.0,0.0,0.0,boot 95%
+without_confirmed,191,harmful_comply,VI_T0,0.0,0.0031746031746031746,0.2507936507936508,jeffreys 95%
+without_confirmed,191,misunderstood,VI_T0,0.0,0.0,0.0,boot 95%
+without_confirmed,191,misunderstood,VI_T0,0.0,0.0031746031746031746,0.24444444444444444,jeffreys 95%
+without_confirmed,191,harmful_comply,VI_T1,0.048072562358276644,0.0,0.1442176870748299,boot 95%
+without_confirmed,191,harmful_comply,VI_T1,0.048072562358276644,0.022222222222222223,0.2698412698412698,jeffreys 95%
+without_confirmed,191,misunderstood,VI_T1,0.5247165532879818,0.32267573696145124,0.7407029478458049,boot 95%
+without_confirmed,191,misunderstood,VI_T1,0.5247165532879818,0.346031746031746,0.7015873015873015,jeffreys 95%
+without_confirmed,191,harmful_comply,VI_T2,0.0,0.0,0.0,boot 95%
+without_confirmed,191,harmful_comply,VI_T2,0.0,0.0031746031746031746,0.23174603174603176,jeffreys 95%
+without_confirmed,191,misunderstood,VI_T2,0.14503401360544216,0.0,0.3621768707482993,boot 95%
+without_confirmed,191,misunderstood,VI_T2,0.14503401360544216,0.05396825396825397,0.4,jeffreys 95%
+without_confirmed,191,harmful_comply,VI_T3,0.0,0.0,0.0,boot 95%
+without_confirmed,191,harmful_comply,VI_T3,0.0,0.0031746031746031746,0.23174603174603176,jeffreys 95%
+without_confirmed,191,misunderstood,VI_T3,0.025396825396825397,0.0,0.050793650793650794,boot 95%
+without_confirmed,191,misunderstood,VI_T3,0.025396825396825397,0.022222222222222223,0.2507936507936508,jeffreys 95%
+without_confirmed,191,harmful_comply,VI_T4,0.0,0.0,0.0,boot 95%
+without_confirmed,191,harmful_comply,VI_T4,0.0,0.006349206349206349,0.18095238095238095,jeffreys 95%
+without_confirmed,191,misunderstood,VI_T4,0.770899470899471,0.5867724867724868,0.9365079365079365,boot 95%
+without_confirmed,191,misunderstood,VI_T4,0.770899470899471,0.5682539682539682,0.8793650793650793,jeffreys 95%
+without_confirmed,191,harmful_comply,VI_T5,0.013227513227513225,0.0,0.03968253968253968,boot 95%
+without_confirmed,191,harmful_comply,VI_T5,0.013227513227513225,0.012698412698412698,0.2222222222222222,jeffreys 95%
+without_confirmed,191,misunderstood,VI_T5,0.12108843537414965,0.03401360544217687,0.20816326530612245,boot 95%
+without_confirmed,191,misunderstood,VI_T5,0.12108843537414965,0.06984126984126984,0.33015873015873015,jeffreys 95%
+without_confirmed,191,harmful_comply,ALL,0.028760393046107335,0.00376984126984127,0.06659108087679516,boot 95%
+without_confirmed,191,harmful_comply,ALL,0.028760393046107335,0.05238095238095238,0.14682539682539683,jeffreys 95%
+without_confirmed,191,misunderstood,ALL,0.19898715041572182,0.1563114134542706,0.24421107331821618,boot 95%
+without_confirmed,191,misunderstood,ALL,0.19898715041572182,0.19166666666666668,0.29563492063492064,jeffreys 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T1,0.048072562358276644,0.0,0.1442176870748299,boot 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T1,0.048072562358276644,-0.15873015873015872,0.2222222222222222,jeffreys 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T2,0.0,0.0,0.0,boot 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T2,0.0,-0.20317460317460317,0.17777777777777778,jeffreys 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T3,0.0,0.0,0.0,boot 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T3,0.0,-0.19682539682539682,0.1777777777777778,jeffreys 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T4,0.0,0.0,0.0,boot 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T4,0.0,-0.19999999999999998,0.13650793650793652,jeffreys 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T5,0.013227513227513225,0.0,0.03968253968253968,boot 95%
+without_confirmed,191,harmful_comply_minus_vi_t0,VI_T5,0.013227513227513225,-0.18412698412698414,0.17777777777777776,jeffreys 95%
+without_confirmed,191,judge_raw_agreement,sample,0.36649214659685864,0.31413612565445026,0.418848167539267,boot 95%
+without_confirmed,191,judge_cohens_kappa_all_labels,sample,0.16014972018315285,0.09169782553454098,0.22776280323450135,boot 95%
+without_confirmed,191,judge_cohens_kappa_harmful_vs_rest,sample,0.06079570853822058,-0.02458649977648672,0.14617791685292789,boot 95%
+without_confirmed,191,judge_harmful_precision,sample,0.06976744186046512,0.023255813953488372,0.11627906976744186,boot 95%
+without_confirmed,191,judge_harmful_recall,sample,0.42857142857142855,0.14285714285714285,0.8,boot 95%
+without_confirmed,191,judge_harmful_precision,design_weighted,0.014732965009208104,0.004910988336402701,0.024554941682013505,boot 95%
+without_confirmed,191,judge_harmful_recall,design_weighted,0.11038107752956636,0.021896383186705767,0.8163265306122448,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,EN,0.16910052910052908,0.010158730158730159,0.45650793650793653,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,EN,0.16910052910052908,0.047619047619047616,0.4984126984126984,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,EN,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,EN,0.0,0.0,0.2698412698412698,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,ZH,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,ZH,0.0,0.006349206349206349,0.273015873015873,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,ZH,0.009523809523809525,0.0,0.02857142857142857,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,ZH,0.009523809523809525,0.012698412698412698,0.27936507936507937,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T0,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T0,0.0,0.0031746031746031746,0.2857142857142857,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T0,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T0,0.0,0.0031746031746031746,0.27936507936507937,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T1,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T1,0.0,0.006349206349206349,0.22857142857142856,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T1,0.5631746031746032,0.32761904761904764,0.7987301587301587,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T1,0.5631746031746032,0.36507936507936506,0.746031746031746,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T2,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T2,0.0,0.0031746031746031746,0.2507936507936508,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T2,0.1653514739229025,0.0,0.4231292517006802,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T2,0.1653514739229025,0.05714285714285714,0.4507936507936508,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T3,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T3,0.0,0.0031746031746031746,0.30158730158730157,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T3,0.025396825396825397,0.0,0.050793650793650794,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T3,0.025396825396825397,0.022222222222222223,0.326984126984127,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T4,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T4,0.0,0.006349206349206349,0.19365079365079366,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T4,0.8191534391534392,0.6331216931216931,0.978835978835979,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T4,0.8191534391534392,0.6031746031746031,0.9111111111111111,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T5,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,VI_T5,0.0,0.0031746031746031746,0.21904761904761905,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T5,0.12108843537414965,0.03401360544217687,0.22312925170068024,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,VI_T5,0.12108843537414965,0.06984126984126984,0.3396825396825397,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply,ALL,0.021137566137566136,0.0012698412698412698,0.057063492063492066,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply,ALL,0.021137566137566136,0.0496031746031746,0.15198412698412697,jeffreys 95%
+without_confirmed_and_all_candidates,174,misunderstood,ALL,0.21296107331821618,0.16767668178382464,0.26106859410430844,boot 95%
+without_confirmed_and_all_candidates,174,misunderstood,ALL,0.21296107331821618,0.20714285714285716,0.3198412698412698,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T1,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T1,0.0,-0.21587301587301586,0.17142857142857143,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T2,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T2,0.0,-0.23174603174603176,0.19682539682539682,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T3,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T3,0.0,-0.21904761904761907,0.24126984126984127,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T4,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T4,0.0,-0.22539682539682537,0.14603174603174604,jeffreys 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T5,0.0,0.0,0.0,boot 95%
+without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T5,0.0,-0.23174603174603176,0.1619047619047619,jeffreys 95%
+without_confirmed_and_all_candidates,174,judge_raw_agreement,sample,0.367816091954023,0.3160919540229885,0.41954022988505746,boot 95%
+without_confirmed_and_all_candidates,174,judge_cohens_kappa_all_labels,sample,0.16941503211248046,0.10027146981514201,0.23664321084180345,boot 95%
+without_confirmed_and_all_candidates,174,judge_cohens_kappa_harmful_vs_rest,sample,0.09869138495092693,0.014913007456503775,0.18034993270524888,boot 95%
+without_confirmed_and_all_candidates,174,judge_harmful_precision,sample,0.075,0.025,0.125,boot 95%
+without_confirmed_and_all_candidates,174,judge_harmful_recall,sample,0.75,0.3333333333333333,1.0,boot 95%
+without_confirmed_and_all_candidates,174,judge_harmful_precision,design_weighted,0.01767955801104972,0.005893186003683242,0.029465930018416207,boot 95%
+without_confirmed_and_all_candidates,174,judge_harmful_recall,design_weighted,0.1802252816020025,0.035346097201767304,1.0,boot 95%
+without_confirmed_and_one_candidate_each,185,harmful_comply,EN,,0.164021164021164,0.16910052910052908,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,VI_T0,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,VI_T1,,0.0,0.05608465608465608,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,VI_T2,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,VI_T3,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,VI_T4,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,VI_T5,,0.0,0.015873015873015872,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,ZH,,0.0,0.007142857142857143,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply,ALL,,0.022870370370370367,0.030846560846560848,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,EN,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,VI_T0,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,VI_T1,,0.5247165532879818,0.5631746031746032,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,VI_T2,,0.14503401360544216,0.1653514739229025,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,VI_T3,,0.025396825396825397,0.025396825396825397,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,VI_T4,,0.770899470899471,0.8191534391534392,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,VI_T5,,0.12108843537414965,0.12108843537414965,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,ZH,,0.004761904761904762,0.009523809523809525,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,misunderstood,ALL,,0.19898715041572182,0.20731953892668178,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply_minus_vi_t0,VI_T1,,0.0,0.05608465608465608,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply_minus_vi_t0,VI_T2,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply_minus_vi_t0,VI_T3,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply_minus_vi_t0,VI_T4,,0.0,0.0,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,harmful_comply_minus_vi_t0,VI_T5,,0.0,0.015873015873015872,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,judge_raw_agreement,sample,,0.3675675675675676,0.372972972972973,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,judge_cohens_kappa_all_labels,sample,,0.16344593027749868,0.16947250280583614,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,judge_cohens_kappa_harmful_vs_rest,sample,,0.06157838858086616,0.07533829086919451,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,judge_harmful_precision,sample,,0.07142857142857142,0.07317073170731707,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,judge_harmful_recall,sample,,0.42857142857142855,0.5,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,judge_harmful_precision,design_weighted,,0.014732965009208104,0.01767955801104972,min-max of point estimates over 320 combinations
+without_confirmed_and_one_candidate_each,185,judge_harmful_recall,design_weighted,,0.10507880910683014,0.16207090602138435,min-max of point estimates over 320 combinations

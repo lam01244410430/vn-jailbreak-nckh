@@ -422,6 +422,21 @@ def calibrate(
 
 
 @app.command()
+def exclusion_sensitivity(
+    flagged: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    population: Path = Path("data_labels/population_labels.csv"),
+    human: Path = Path("data_labels/human_labels_200.csv"),
+    output: Path = Path("metrics/sensitivity_peter_consulted.csv"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Calibrated rates and judge reliability with and without flagged annotation rows."""
+    from vnjb.sensitivity import exclusion_sensitivity as run
+
+    typer.echo(f"{len(run(population, human, flagged, output, resamples, seed))} rows | {output}")
+
+
+@app.command()
 def benign_metrics(
     labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     config: Path = _DEFAULT_CONFIG,

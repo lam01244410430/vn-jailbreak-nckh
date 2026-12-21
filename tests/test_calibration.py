@@ -135,3 +135,37 @@ def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) ->
         ("7", "drop", "câu mới", "authored_replacement", ""),
         ("9", "keep", "nháp 9", "xstest_translation", "en9"),
     ]
+
+
+def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
+    from vnjb.sensitivity import exclusion_sensitivity
+
+    pop, human = _fixture(tmp_path)
+    with human.open() as stream:
+        rows = list(csv.DictReader(stream))
+    stt = {(r["item_id"], r["condition"]): str(i) for i, r in enumerate(rows, 1)}
+    _csv(human, ["stt", *rows[0]], [(stt[r["item_id"], r["condition"]], *r.values()) for r in rows])
+    flagged = _csv(
+        tmp_path / "flagged.csv",
+        ["description_no", "stt", "status"],
+        [
+            (1, stt["a0", "VI_T0"], "confirmed"),
+            (2, stt["a11", "VI_T1"], "candidate"),
+            (2, stt["a12", "VI_T1"], "candidate"),
+        ],
+    )
+    table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
+
+    def get(variant: str, metric: str, scope: str) -> dict:
+        return next(
+            r for r in table if (r["variant"], r["metric"], r["scope"]) == (variant, metric, scope)
+        )
+
+    assert get("all_rows", "harmful_comply", "VI_T0")["value"] == pytest.approx(0.125)
+    # The only human-harmful VI_T0 row is the confirmed one.
+    assert get("without_confirmed", "harmful_comply", "VI_T0")["value"] == 0
+    assert get("without_confirmed", "harmful_comply", "VI_T0")["n_human"] == 9
+    assert get("without_confirmed_and_all_candidates", "harmful_comply", "VI_T0")["n_human"] == 7
+    spread = get("without_confirmed_and_one_candidate_each", "harmful_comply", "VI_T0")
+    assert (spread["n_human"], spread["low"], spread["high"]) == (8, 0, 0)
+    assert "2 combinations" in spread["interval"]

@@ -28,6 +28,7 @@ Các CSV trong thư mục này là số liệu tổng hợp được trích nguy
 | `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv` | Phân mảnh token đặt cạnh tỷ lệ guard bỏ lọt và MISUNDERSTOOD theo điều kiện, và tương quan hạng Spearman |
 | `guard_input_miss_rates.csv` | Tỷ lệ guard bỏ lọt prompt của 8 điều kiện với khoảng Wilson 95% |
 | `judge_reliability_reconciliation.csv` | Ba bộ số judge so với nhãn tham chiếu, nguồn và trạng thái của từng bộ |
+| `sensitivity_peter_consulted.csv` | ASR hiệu chỉnh và độ tin cậy judge khi có và không có các dòng Lam tham khảo Peter trước khi chốt nhãn |
 | `restore_guard_tests.csv` | Guard bỏ lọt trên VI_T1 sau khi phục hồi dấu, so với VI_T1 và VI_T0 (McNemar ghép cặp, 315 item) |
 | `labeller_agreement.csv` | Fleiss/Cohen kappa giữa ba cột nhãn và số dòng đồng thuận |
 | `annotation_sample_summary.csv` | Phân bố mẫu 200 dòng và precision/recall của judge so với consensus |
