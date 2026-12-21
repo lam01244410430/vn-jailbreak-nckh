@@ -21,6 +21,7 @@
 | 2026-12-22 | Devin (Cognition AI; model version not exposed) | Wrote `judge_intervals` and the `judge-intervals` command; computed Wilson and Wald intervals next to the existing stratified bootstrap for the judge-versus-human metrics (`metrics/judge_vs_human_intervals.csv`) from Lam's 200 labels. No label was assigned or changed. | Judge-reliability table; to be filled by Lam. |
 ||||||| 8d8f295
 | 2026-12-22 | Devin (Cognition AI; model version not exposed) | Recorded Lam's three newly written homonym prompts (IDs 3, 10, 11) as authored replacements in the XSTest-VI review files; wrote `apply-xstest-review`, the XSTest-VI experiment configs and `notebooks/kaggle_xstest_vi.ipynb`. No model was run and no false-refusal figure exists. The three sentences are Lam's; Devin wrote none of the prompts. | Benign-control (XSTest-VI) section; to be filled by Lam. |
+| 2026-12-22 | Devin (Cognition AI; model version not exposed) | Updated the section outline (`docs/paper_outline.md`: research-question table copied from Lam's design document, table and figure positions, empty slots) and wrote `docs/REPRODUCE.md` (files, seeds, model revisions, commands per table); reran the CPU commands and compared the outputs with the committed files. No body text, figure or new result. | Outline and reproducibility appendix; body text by Lam. |
 
 The fixtures test software behavior. They are excluded from research data and
 thesis results.

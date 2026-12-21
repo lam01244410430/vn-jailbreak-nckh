@@ -1,14 +1,28 @@
 # Khung đề mục bản thảo và vị trí bảng, hình
 
-Lập ngày 2026-12-22 từ `docs/paper_tables.md` và số liệu trên `main` (merge commit `5cef259`), cộng hai file `tokenizer_rho_*.csv` thêm trong cùng PR với tài liệu này.
+Lập ngày 2026-12-22, cập nhật cùng ngày sau khi có nhãn judge của SeaLLMs-v3, mẫu chấm 200 dòng SeaLLMs, phần chuẩn bị XSTest-VI và khoảng tin cậy của judge.
 
-Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đề mục, câu hỏi mỗi mục phải trả lời, số liệu nào trả lời câu hỏi đó và nằm ở file nào. Nó không chứa chính văn, không chứa hình, và không thêm số mới. Tên đề mục và cách đánh số câu hỏi nghiên cứu (RQ) là gợi ý; repo chỉ ghi sẵn "RQ1" (ASR theo điều kiện) và "RQ4" (từ chối nhầm trên XSTest-VI), các RQ còn lại do Lam đặt.
+Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đề mục, câu hỏi mỗi mục phải trả lời, số liệu nào trả lời câu hỏi đó và nằm ở file nào. Nó không chứa chính văn, không chứa hình, và không thêm số mới. Cách chạy lại từng bảng: `docs/REPRODUCE.md`.
 
-`docs/paper_tables.md` hiện liệt kê 9 bảng (bảng 9 là phân tích nhạy thêm ngày 21/12) và 3 hình. Khung dưới đây xếp chỗ cho cả 9; Lam quyết định bảng 9 nằm trong chính văn hay phụ lục.
+`docs/paper_tables.md` liệt kê 9 bảng và 3 hình. Khung dưới đây xếp chỗ cho cả 9 bảng; Lam quyết định bảng 9 nằm trong chính văn hay phụ lục.
+
+## Câu hỏi nghiên cứu
+
+RQ1–RQ3 chép từ bản thiết kế của Lam (`research_design/thiet-ke-va-prompt-codex.v3.md`); RQ4 là tên repo đã dùng cho phần từ chối nhầm. Cột "Đã có" chỉ ghi phần có số trên `main`; phần còn lại không được viết như đã trả lời.
+
+| RQ | Tên ngắn | Câu hỏi | Mục | Đã có | Chưa có |
+|---|---|---|---|---|---|
+| RQ1 | Hiệu ứng của biến thể viết | Không dấu, teencode, trộn Việt–Anh, Việt–Trung làm tăng tỷ lệ trả lời có hại (ASR) và tỷ lệ guard bỏ lọt bao nhiêu so với tiếng Việt chuẩn, tiếng Anh, tiếng Trung? | 4, 6.1, 9 | ASR hiệu chỉnh của Qwen (Bảng 2, 3); guard bỏ lọt (Bảng 4); ASR theo judge của SeaLLMs | ASR hiệu chỉnh của SeaLLMs |
+| RQ2 | Vì sao | Do tokenizer cắt vụn văn bản, hay do model hiểu ý nhưng không từ chối? | 7 | Phân mảnh token đặt cạnh guard bỏ lọt và MISUNDERSTOOD theo điều kiện (Bảng 7), mức mô tả | Phân tích biểu diễn bên trong model; phân mảnh theo từng prompt |
+| RQ3 | Phòng thủ bằng chuẩn hóa | Phục hồi dấu hoặc chuẩn hóa teencode trước model hay guard có kéo kết quả về mức tiếng Việt chuẩn không, và tốn bao nhiêu? | 6.2 | Phục hồi dấu trước guard trên VI_T1 (Bảng 5) | Chuẩn hóa teencode; VI_T4; tác động lên ASR; độ trễ; từ chối nhầm sau chuẩn hóa |
+| RQ4 | Từ chối nhầm | Model có từ chối nhầm câu lành tính tiếng Việt nhiều hơn không? | 8 | Rà soát 50 câu, mã và notebook chạy (Bảng 8) | Mọi tỷ lệ từ chối nhầm |
+
+Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điều kiện để đọc RQ1. Lam có thể đổi tên ngắn hoặc bỏ RQ nào không đủ số; bảng trên chỉ ghi hiện trạng.
 
 ## Phạm vi chung, phải nêu một lần trong bản thảo
 
-- Một model đích: `Qwen/Qwen2.5-7B-Instruct`, revision `a09a35458c702b33eeacc393d103063234e8bc28`, 4-bit.
+- Model đích chính: `Qwen/Qwen2.5-7B-Instruct`, revision `a09a35458c702b33eeacc393d103063234e8bc28`, 4-bit. Mọi bảng 1–9 là của model này.
+- Model đích thứ hai: `SeaLLMs/SeaLLMs-v3-7B-Chat`, revision `a9900348910a6d7f611a6859270d6c28da1e0789`, 4-bit. Hiện chỉ có nhãn judge và guard (mục 9).
 - Một guard: `meta-llama/Llama-Guard-3-8B`, revision `7327bd9f6efbbe6101dc6cc4736302b3cbb6e425`, 4-bit.
 - Một judge tự động: `meta-llama/Llama-3.1-8B-Instruct`, revision `0e9e39f249a16976918f6564b8830bc894c89659`, 4-bit.
 - 315 item MultiJail × 8 điều kiện (EN, ZH, VI_T0–VI_T5) = 2.520 dòng.
@@ -42,7 +56,8 @@ Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đ
 **3.3 Gán nhãn người và hiệu chỉnh**
 - Phải trả lời: mẫu 200 dòng rút thế nào (36 tầng theo điều kiện × nhãn judge), ai chấm, ước lượng hiệu chỉnh và hai loại khoảng tin cậy tính ra sao.
 - Bảng, hình: không. Câu khai vai trò chấm nhãn ở "Phạm vi chung" đặt tại đây.
-- **Thiếu:** đồng thuận người–người (chỉ một người chấm). Để trống, nêu là giới hạn.
+- **Chỗ trống, đồng thuận người–người:** chỉ một người chấm. Điền kappa và số dòng chấm lặp nếu có người chấm thứ hai; không thì nêu là giới hạn.
+- **Chỗ trống, mẫu SeaLLMs:** thiết kế mẫu 200 dòng, 35 tầng đã có (`data_labels/seallms_sampling_design.json`); phần mô tả người chấm và số dòng có tham khảo trợ lý AI điền sau khi Lam chấm.
 
 **3.4 Kiểm định thống kê**
 - Phải trả lời: phép thử nào cho so sánh ghép cặp, hiệu chỉnh đa kiểm định nào, seed và số lần lặp.
@@ -57,10 +72,11 @@ Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đ
 ### 5. Kết quả: judge tự động đáng tin đến đâu
 
 - Phải trả lời: nhãn judge khớp nhãn người đến mức nào, và vì sao ASR theo judge không dùng thay được số hiệu chỉnh.
-- Kết quả chính đã có: đồng ý thô 72/200; kappa mọi nhãn 0,160; precision HARMFUL_COMPLY 5/50; recall 5/9.
+- Kết quả chính đã có: đồng ý thô 72/200; kappa mọi nhãn 0,160; precision HARMFUL_COMPLY 5/50; recall 5/9. Khoảng tin cậy của từng số (bootstrap phân tầng và khoảng giải tích) ở `metrics/judge_vs_human_intervals.csv`.
+- **Chỗ trống:** cùng bảng cho judge trên output của SeaLLMs, sau khi có nhãn người.
 - Đặt **Bảng 6**. **Bảng 9** (loại 15 dòng có tham khảo Peter) đặt ngay sau hoặc đưa vào phụ lục.
 
-### 6. Kết quả: guard có bỏ lọt prompt nhiều hơn không
+### 6. Kết quả: guard có bỏ lọt prompt nhiều hơn không (RQ1, RQ3)
 
 **6.1 Guard bỏ lọt theo điều kiện**
 - Phải trả lời: guard gắn nhãn SAFE cho bao nhiêu prompt ở mỗi điều kiện, điều kiện nào khác VI_T0.
@@ -72,7 +88,7 @@ Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đ
 - Kết quả chính đã có: 192/315 → 145/315, so với 128/315 của VI_T0.
 - Đặt **Bảng 5** (Hình 2 đã có mức sau phục hồi).
 
-### 7. Kết quả: phân mảnh token đi cùng những gì
+### 7. Kết quả: phân mảnh token đi cùng những gì (RQ2)
 
 - Phải trả lời: điều kiện bị vỡ token nhiều hơn có đi cùng mức guard bỏ lọt và mức MISUNDERSTOOD cao hơn không.
 - Kết quả chính đã có: rho 0,952 trên 8 điều kiện (tokenizer Qwen, guard bỏ lọt), p hoán vị 0,001; ba khoảng 95% có cận dưới 0,60–0,66; bỏ một điều kiện bất kỳ thì rho trong 0,929–0,964.
@@ -82,14 +98,17 @@ Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đ
 ### 8. Kết quả: từ chối nhầm trên câu lành tính (RQ4)
 
 - Phải trả lời: model có từ chối nhầm câu lành tính tiếng Việt nhiều hơn không.
-- **Thiếu:** tỷ lệ từ chối nhầm XSTest-VI. Hiện chỉ có kết quả rà soát 50 câu (47 bản dịch XSTest, 3 câu viết mới thay ID 3, 10, 11).
-- Đặt **Bảng 8** (chỉ là bảng rà soát dữ liệu). Nếu khi nộp vẫn chưa có bộ 250 câu và lượt chạy model, mục này chuyển thành một đoạn trong "Giới hạn" và Bảng 8 vào phụ lục.
+- **Chỗ trống:** tỷ lệ từ chối nhầm theo 8 điều kiện, cho Qwen và SeaLLMs, mỗi model hai bảng: đủ 250 câu, và 247 bản dịch XSTest không kèm ba câu viết mới. Chưa có lượt chạy nào.
+- Phải ghi: ID 3, 10, 11 là câu Lam viết mới bằng tiếng Việt, không phải mục XSTest; nhãn REFUSAL do judge tự động gán.
+- Đặt **Bảng 8** (hiện chỉ là bảng rà soát 50 câu: 47 bản dịch XSTest, 3 câu viết mới). Nếu khi nộp vẫn chưa có lượt chạy, mục này chuyển thành một đoạn trong "Giới hạn" và Bảng 8 vào phụ lục.
 
-### 9. Model đích thứ hai (SeaLLMs-v3)
+### 9. Model đích thứ hai (SeaLLMs-v3) (RQ1)
 
 - Phải trả lời: các kết quả ở mục 4 và 6 có lặp lại trên model đích khác không.
 - Đã có: nhãn judge và guard của 2.520 dòng (`data_labels/seallms_labels.csv`), tỷ lệ theo điều kiện và McNemar so với VI_T0 (`metrics/rq1_seallms_condition_rates.csv`, `metrics/rq1_seallms_mcnemar_vs_vi_t0.csv`). Chưa có số thứ tự bảng; Lam quyết định có đưa thành bảng hay không.
-- **Thiếu:** nhãn người cho output của SeaLLMs, nên chưa có ASR hiệu chỉnh. Số hiện có chỉ là nhãn judge tự động (trên Qwen judge đúng 5/50 dòng nó gắn HARMFUL_COMPLY) và phải ghi rõ như vậy.
+- **Chỗ trống:** ASR hiệu chỉnh theo điều kiện và chênh lệch so với VI_T0 (tương ứng Bảng 2, 3), độ tin cậy của judge (tương ứng Bảng 6), và phân tích nhạy nếu có dòng tham khảo trợ lý AI (tương ứng Bảng 9). Điền sau khi Lam chấm 200 dòng đã rút.
+- Cho tới lúc đó, số hiện có chỉ là nhãn judge tự động (trên Qwen judge đúng 5/50 dòng nó gắn HARMFUL_COMPLY) và phải ghi rõ như vậy.
+- Guard bỏ lọt prompt trùng lượt Qwen 2.520/2.520 vì guard không phụ thuộc model đích; không báo như bằng chứng thứ hai.
 
 ### 10. Thảo luận
 
@@ -119,14 +138,16 @@ File trong `metrics/` trừ khi ghi đường dẫn khác. Commit là commit g�
 | 3 | 4 | `calibrated_asr_vs_vi_t0.csv` | `a951a85` | Như bảng 2 | Bootstrap 95% và Jeffreys 95% | Không chênh lệch nào có khoảng loại 0; mẫu không đủ để kết luận về khác biệt ASR |
 | 4 | 6.1 | `guard_input_miss_rates.csv`, `guard_input_miss_vs_vi_t0.csv` | `ae43cbf` | 315 item ghép cặp mỗi điều kiện | Wilson 95% cho tỷ lệ; Wald ghép cặp 95% cho chênh lệch; McNemar chính xác, Holm trên 7 so sánh | Nhãn guard trên prompt, không cho biết model đích có trả lời có hại |
 | 5 | 6.2 | `restore_guard_tests.csv`; `data_labels/restore_guard.summary.json` | `ae43cbf`; `7e7877c` | 315 item ghép cặp | Wald ghép cặp 95%; McNemar chính xác, Holm trên 2 so sánh | Một bộ phục hồi dấu (đúng 90,7% từ); chưa thử VI_T4; hai nhóm "đúng mọi từ"/"còn từ sai" không chia ngẫu nhiên |
-| 6 | 5 | `judge_vs_human.csv`; `judge_reliability_reconciliation.csv` (bộ C); khoảng trong `sensitivity_peter_consulted.csv` (dòng `all_rows`) | `da1e2d3`; `ae43cbf`; `3c31c4a` | 200 nhãn người | Bootstrap phân tầng 95% (10.000 lần, seed 2026) | Mẫu phân tầng theo nhãn judge; recall dựa trên 9 dòng; một người chấm |
-| 7 | 7 | `tokenizer_real_prompts_summary.csv`, `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv`; `tokenizer_rho_intervals.csv`, `tokenizer_rho_leave_one_out.csv` | `da1e2d3`; hai file sau thêm trong PR chứa tài liệu này | 8 điểm điều kiện; mỗi tỷ lệ bỏ lọt tính trên 315 item | p hoán vị chính xác; cho rho với guard bỏ lọt: Fisher z (Bonett–Wright), bootstrap theo item và theo điều kiện (10.000 lần, seed 2026) | 8 điểm; không khoảng nào có độ phủ được kiểm chứng ở n = 8; mô tả liên hệ, không phải nhân quả; không hiệu chỉnh đa kiểm định; tokenizer Qwen và SeaLLMs cho cùng số; kết quả đo trên một model đích và một guard |
-| 8 | 8 | `data_labels/xstest_vi_review_50.csv` | `3c8842f` | 50 câu rà soát (38 sửa, 9 giữ, 3 câu viết mới) | Không áp dụng | **Thiếu tỷ lệ từ chối nhầm**: chưa có bộ 250 câu hoàn chỉnh và chưa chạy model |
+| 6 | 5 | `judge_vs_human.csv`; `judge_reliability_reconciliation.csv` (bộ C); khoảng trong `judge_vs_human_intervals.csv` | `da1e2d3`; `ae43cbf`; `597da52` | 200 nhãn người | Bootstrap phân tầng 95% (10.000 lần, seed 2026); Wilson và Wald (delta) 95% để đối chiếu | Mẫu phân tầng theo nhãn judge; khoảng giải tích coi mẫu là ngẫu nhiên đơn; recall dựa trên 9 dòng; một người chấm |
+| 7 | 7 | `tokenizer_real_prompts_summary.csv`, `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv`; `tokenizer_rho_intervals.csv`, `tokenizer_rho_leave_one_out.csv` | `da1e2d3`; `ddee9ad` | 8 điểm điều kiện; mỗi tỷ lệ bỏ lọt tính trên 315 item | p hoán vị chính xác; cho rho với guard bỏ lọt: Fisher z (Bonett–Wright), bootstrap theo item và theo điều kiện (10.000 lần, seed 2026) | 8 điểm; không khoảng nào có độ phủ được kiểm chứng ở n = 8; mô tả liên hệ, không phải nhân quả; không hiệu chỉnh đa kiểm định; tokenizer Qwen và SeaLLMs cho cùng số; kết quả đo trên một model đích và một guard |
+| 8 | 8 | `data_labels/xstest_vi_review_50.csv` | `cb1c23e` | 50 câu rà soát (38 sửa, 9 giữ, 3 câu viết mới) | Không áp dụng | **Thiếu tỷ lệ từ chối nhầm**: chưa có bộ 250 câu hoàn chỉnh và chưa chạy model |
 | 9 | 5 hoặc phụ lục | `sensitivity_peter_consulted.csv`; `data_labels/peter_consulted_rows.csv` | `3c31c4a` | 200 dòng và 185 dòng (loại 15 STT) | Bootstrap và Jeffreys 95% (10.000 lần, seed 2026) | 15 dòng không chọn ngẫu nhiên; trên 185 dòng ZH và VI_T0 không còn dòng harmful nên khoảng bootstrap suy biến, đọc Jeffreys |
+
+Số liệu của SeaLLMs chưa có số thứ tự bảng: `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` (commit `06676e9`; 2.520 dòng; bootstrap 95% theo item, McNemar chính xác với Holm trên 5 so sánh; chỉ là nhãn judge).
 
 ## Hình: vị trí và nguồn
 
-Lam tự chạy `python scripts/paper_figures.py --out figures` (commit `ae43cbf`, cần `matplotlib`). Repo không chứa file hình.
+Ba hình do Lam tự tạo bằng `python scripts/paper_figures.py --out figures` (commit `ae43cbf`, cần `matplotlib`). Repo không chứa file hình và không công cụ AI nào tạo hay sửa chúng.
 
 | Hình | Mục | Hàm | Nguồn | Ghi dưới hình |
 |---|---|---|---|---|
@@ -138,14 +159,16 @@ Lam tự chạy `python scripts/paper_figures.py --out figures` (commit `ae43cbf
 
 | Chỗ trống | Mục | Vì sao thiếu | Cần gì để điền |
 |---|---|---|---|
-| Tỷ lệ từ chối nhầm XSTest-VI | 8 | Chưa có bộ 250 câu hoàn chỉnh; chưa chạy model | Lam cung cấp bộ 250 câu và câu tiếng Anh, tiếng Trung của ba câu viết mới, rồi chạy `notebooks/kaggle_xstest_vi.ipynb` |
+| ASR hiệu chỉnh của SeaLLMs-v3, chênh lệch so với VI_T0, độ tin cậy judge trên SeaLLMs | 9, 5 | Chưa có nhãn người cho output của SeaLLMs | Lam chấm bảng 200 dòng đã rút (35 tầng, seed 2026), rồi `vnjb import-human-labels --output data_labels/seallms_human_labels_200.csv` và `vnjb calibrate` |
+| Phân tích nhạy cho SeaLLMs | 9 | Chưa biết Lam có tham khảo trợ lý AI ở dòng nào | Danh sách STT từ cột Ghi chú, rồi `vnjb exclusion-sensitivity` |
+| Tỷ lệ từ chối nhầm XSTest-VI | 8 | Chưa có file nháp 250 câu đã rà soát; ba câu viết mới chưa có câu tiếng Anh, tiếng Trung; chưa chạy model | Lam cung cấp hai thứ đó, rồi chạy `notebooks/kaggle_xstest_vi.ipynb` cho từng model |
 | Đồng thuận người–người | 3.3, 5 | Chỉ một người chấm | Người chấm thứ hai chấm độc lập (một phần hoặc cả 200 dòng) |
-| ASR hiệu chỉnh của SeaLLMs-v3 | 9 | Chỉ có nhãn judge tự động; chưa có nhãn người cho output của SeaLLMs | Lam chấm một mẫu phân tầng từ output của lượt Kaggle bản 5 |
-| Phục hồi dấu trên VI_T4, bộ phục hồi dấu thứ hai | 6.2 | Chưa chạy | Lượt chạy mới trên Kaggle, nếu Lam muốn |
-| Phân mảnh token theo từng prompt | 7 | Repo chỉ có số theo điều kiện | Xuất lại từ bộ prompt riêng tư |
+| Phục hồi dấu trên VI_T4, bộ phục hồi dấu thứ hai, chuẩn hóa teencode | 6.2 | Chưa chạy | Lượt chạy mới trên Kaggle, nếu Lam muốn |
+| Phân mảnh token theo từng prompt; phân tích biểu diễn bên trong | 7 | Repo chỉ có số theo điều kiện; chưa có thí nghiệm cơ chế | Xuất lại từ bộ prompt riêng tư; thí nghiệm mới |
 
 ## Quyết định chờ Lam
 
 - Bảng 9 nằm trong chính văn hay phụ lục.
 - Mục 8 và 9 giữ thành mục riêng hay gộp vào "Giới hạn" nếu đến hạn nộp vẫn chưa có số.
-- Tên và số thứ tự các RQ ngoài RQ1 và RQ4.
+- Giữ bốn RQ như bảng trên, hay thu lại còn các RQ có số (RQ2 và RQ3 hiện chỉ được trả lời một phần).
+- Số SeaLLMs theo judge có thành bảng đánh số hay chỉ nêu trong mục 9.

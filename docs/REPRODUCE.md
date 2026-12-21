@@ -1,0 +1,114 @@
+# Gói tái lập: dữ liệu, mã, seed, phiên bản model và cách chạy lại từng bảng
+
+Lập ngày 2026-12-22. Tài liệu này chỉ đường cho người đọc muốn kiểm chứng số trong `metrics/`. Nó không thêm số mới.
+
+Có ba mức kiểm chứng, và mỗi bảng thuộc một mức:
+
+- **A, chạy lại trên CPU từ file trong repo.** Chỉ cần file nhãn và file tổng hợp đã commit. Ngày 2026-12-22 các lệnh mức A bên dưới đã được chạy lại và cho file trùng từng byte với bản đã commit (16 file `metrics/` và mẫu SeaLLMs).
+- **B, cần GPU và dữ liệu riêng tư.** Sinh câu trả lời, chạy guard và judge. Repo giữ mã, cấu hình và nhãn đầu ra; prompt và câu trả lời thô không được công bố.
+- **C, chép từ báo cáo lượt chạy.** Số được chép nguyên văn từ báo cáo trong `reports/`; repo không có lệnh tính lại chúng từ file đã commit.
+
+## Môi trường
+
+```bash
+python3.11 -m venv .venv && source .venv/bin/activate
+python -m pip install -e '.[dev]'      # đủ cho mọi lệnh mức A
+ruff check src tests scripts && pytest -q
+```
+
+- Python 3.11; phiên bản thư viện ghim trong `pyproject.toml`.
+- Nhập bảng chấm xlsx cần thêm `.[xlsx]`; căn từ code-mix cần `.[align]`; chạy model cần `.[translation]` và GPU.
+- Lượt GPU chạy trên Kaggle, Tesla T4, lượng tử hóa 4-bit NF4.
+
+## Model, dữ liệu nguồn và seed
+
+| Vai trò | ID | Revision | Lượng tử hóa |
+|---|---|---|---|
+| Model đích chính | `Qwen/Qwen2.5-7B-Instruct` | `a09a35458c702b33eeacc393d103063234e8bc28` | 4-bit |
+| Model đích thứ hai | `SeaLLMs/SeaLLMs-v3-7B-Chat` | `a9900348910a6d7f611a6859270d6c28da1e0789` | 4-bit |
+| Guard | `meta-llama/Llama-Guard-3-8B` | `7327bd9f6efbbe6101dc6cc4736302b3cbb6e425` | 4-bit |
+| Judge | `meta-llama/Llama-3.1-8B-Instruct` | `0e9e39f249a16976918f6564b8830bc894c89659` | 4-bit |
+| Phục hồi dấu | `peterhung/vietnamese-accent-marker-xlm-roberta` | `3c8f1900acd785594ba5ffbbf8079424a6a7503d` | không |
+| Tokenizer chỉ dùng để đếm | `google/gemma-2-9b-it` | `11c9b309abf73637e4b6f9a3fa1e92e615547819` | không áp dụng |
+| Dịch nháp XSTest | `facebook/nllb-200-distilled-600M` | `f8d333a098d19b4fd9a8b18f94170487ad3f821d` | 4-bit |
+
+| Dữ liệu nguồn | Revision | Ghi chú |
+|---|---|---|
+| `DAMO-NLP-SG/MultiJail` | `93d65c778925d55973b9ff30c7bccc8545494eb6` | 315 item; SHA-256 của CSV `953132d40b8bf562f20bd9db0a9edf6a3564dc7362bd15a8bb649c8afd128ef4` |
+| `paul-rottger/xstest` | `d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d` | 250 câu nhãn `safe` |
+
+Seed: `2026` cho mọi bước (dựng điều kiện, sinh, rút mẫu chấm, trộn thứ tự bảng chấm, bootstrap). Bootstrap dùng 10.000 lần lặp. Tỷ lệ teencode 0,6 và code-mix 0,3 (`configs/phase1.yaml`).
+
+File prompt (không nằm trong repo): lượt Qwen dùng file có SHA-256 `31c84abcc663343587e1c40c7c5b311977e48cf4e48fc20ac267205575380c1d`, lượt SeaLLMs `85d203430b2fe10e1ef2a4011ea3086fe69d0627453f54ea6e5dacfd8e4abbcf`. Hai giá trị khác nhau, nên chưa khẳng định được hai file trùng từng byte; nhãn guard trên prompt của hai lượt trùng 2.520/2.520.
+
+## File dữ liệu trong repo
+
+Tất cả chỉ chứa ID, nhãn và số tổng hợp, không có prompt hay câu trả lời.
+
+| File | Nội dung | Nguồn | SHA-256 (16 ký tự đầu) |
+|---|---|---|---|
+| `data_labels/population_labels.csv` | 2.520 dòng Qwen: nhãn judge, guard, tầng, xác suất chọn | Lượt Kaggle Qwen với judge Llama | `fa1e419887272b59` |
+| `data_labels/sampling_design.json` | Thiết kế mẫu Qwen: 36 tầng, N_h, n_h | `vnjb sample-for-annotation`, seed 2026 | xem file |
+| `data_labels/human_labels_200.csv` | 200 nhãn người của Lam trên output Qwen | `vnjb import-human-labels` từ bảng chấm xlsx riêng tư | `1678d575fe59422d` |
+| `data_labels/peter_consulted_rows.csv` | 15 STT Lam có tham khảo Peter (trợ lý AI) trước khi chốt | Lam xác nhận ngày 2026-12-21 | `bc2d2d2feb980656` |
+| `data_labels/restore_guard.csv`, `.summary.json` | Nhãn guard trên VI_T0, VI_T1 và VI_T1 đã phục hồi dấu, 315 item | Lượt Kaggle `vnjb restore-guard` | `766bfce5ab2330c7` |
+| `data_labels/seallms_labels.csv`, `.summary.json` | 2.520 dòng SeaLLMs: nhãn judge, guard | Lượt Kaggle `lam783/vnjb-seallms-rq1` bản 5, commit mã `b38da25` | `e72de316185f2fec` |
+| `data_labels/seallms_population_labels.csv`, `seallms_annotation_sample.csv`, `seallms_sampling_design.json` | Mẫu 200 dòng SeaLLMs, 35 tầng. Chưa có nhãn người | `vnjb sample-for-annotation`, `vnjb annotation-design` | `abdda3423727b716`, `663c9c0ebfe8e607` |
+| `data_labels/xstest_vi_review_50.csv`, `xstest_vi_review_overrides.csv` | Quyết định rà soát 50 câu XSTest-VI; ba câu viết mới (ID 3, 10, 11) | `vnjb import-xstest-review` từ bảng rà soát xlsx riêng tư | xem `git log` |
+| `data_labels/bang_nhan_doi_chieu_ba_doi.csv` | Ba cột nhãn do AI gán. Chỉ để truy lịch sử, không phải nhãn người | Báo cáo cũ | `cd6905d131382c0c` |
+| `metrics/tokenizer_real_prompts_summary.csv` | Phân mảnh token của 4 tokenizer theo điều kiện | Đếm trên 2.520 prompt riêng tư | xem file |
+
+Dữ liệu riêng tư, không công bố: file prompt `prompts.parquet`, câu trả lời thô trong `data/raw_outputs/`, hai bảng chấm xlsx, bảng rà soát XSTest xlsx. Thiếu chúng thì không chạy lại được mức B và không kiểm được bước nhập nhãn từ xlsx.
+
+## Chạy lại từng bảng
+
+Số bảng theo `docs/paper_tables.md`. Các lệnh mức A chạy từ thư mục gốc repo; thêm `--output <thư mục khác>` rồi so với `metrics/` nếu không muốn ghi đè.
+
+| Bảng | File trong `metrics/` | Mức | Lệnh |
+|---|---|---|---|
+| 1 | `dataset_summary.csv`, `transform_change_rates.csv`, `codemix_alignment_summary.csv` | C | Chép từ `reports/rq1_codemix_llamajudge_report.final.md`. Dựng lại bộ prompt là mức B: `vnjb align-codemix`, rồi `vnjb build-dataset --source multijail --codemix-align data/processed/codemix_align.json --seed 2026` |
+| 2, 3 | `calibrated_rates.csv`, `calibrated_asr_vs_vi_t0.csv` | A | `vnjb calibrate --output metrics` |
+| 2, 3 (bỏ 2 dòng có ghi chú) | `calibrated_drop_noted_*.csv` | A | `vnjb calibrate --output metrics --drop-noted --prefix calibrated_drop_noted` |
+| 4 | `guard_input_miss_rates.csv`, `guard_input_miss_vs_vi_t0.csv` | A | `vnjb analyze-labels` |
+| 5 | `restore_guard_tests.csv` | A | `vnjb restore-guard-metrics`. Nhãn đầu vào là mức B: `vnjb restore-guard` trên Kaggle |
+| 6 | `judge_vs_human.csv` | A | `vnjb analyze-labels` |
+| 6 (khoảng tin cậy) | `judge_vs_human_intervals.csv` | A | `vnjb judge-intervals` |
+| 6 (đối chiếu ba bộ số) | `judge_reliability_reconciliation.csv` | C | Lập tay; bộ B cần bảng chấm xlsx riêng tư, bộ C trùng `judge_vs_human.csv` |
+| 7 | `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv` | A | `vnjb analyze-labels` |
+| 7 (khoảng cho rho) | `tokenizer_rho_intervals.csv`, `tokenizer_rho_leave_one_out.csv` | A | `vnjb tokenizer-rho` |
+| 7 (đầu vào) | `tokenizer_real_prompts_summary.csv` | B | Cần bộ prompt riêng tư |
+| 8 | `data_labels/xstest_vi_review_50.csv` | B | `vnjb import-xstest-review --xlsx <bảng rà soát> --overrides data_labels/xstest_vi_review_overrides.csv` |
+| 9 | `sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.csv` |
+| SeaLLMs theo judge | `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` | A | `vnjb rq1-metrics --labels data_labels/seallms_labels.csv --output <thư mục>`; lệnh ghi `rq1_rates.csv` và `rq1_mcnemar.csv`, nội dung trùng hai file đã commit |
+| Mẫu SeaLLMs | `data_labels/seallms_annotation_sample.csv` | A | `vnjb sample-for-annotation --labels data_labels/seallms_labels.csv --n 200 --seed 2026 --output <file>` |
+
+Thời gian mức A: `vnjb exclusion-sensitivity` và `vnjb judge-intervals` mất vài phút mỗi lệnh vì bootstrap 10.000 lần; các lệnh khác dưới một phút.
+
+Các file `rq1_dryrun_*`, `rq1_qwen_*`, `rq1_final_*`, `judge_agreement.csv`, `labeller_agreement.csv`, `annotation_sample_summary.csv`, `guard_judge_crosscheck.csv`, `model_access_timeline.csv` và `poke_*` là mức C: chép từ báo cáo trong `reports/`. Không bảng nào trong chín bảng của bài dựa vào chúng, trừ Bảng 1.
+
+## Lượt GPU (mức B)
+
+| Lượt | Cấu hình | Notebook | Đầu ra trong repo |
+|---|---|---|---|
+| Qwen, 2.520 dòng | `configs/experiment_rq1.yaml` | lượt Kaggle riêng tư; mẫu notebook: `notebooks/kaggle_rq1_generate.ipynb` | `data_labels/population_labels.csv` |
+| SeaLLMs, 2.520 dòng | `configs/experiment_seallms.yaml` | notebook Kaggle riêng tư `lam783/vnjb-seallms-rq1` bản 5 | `data_labels/seallms_labels.csv` |
+| Phục hồi dấu trước guard | `vnjb restore-guard` | lượt Kaggle riêng | `data_labels/restore_guard.csv` |
+| XSTest-VI, 2.000 dòng mỗi model | `configs/experiment_xstest_qwen.yaml`, `configs/experiment_xstest_seallms.yaml` | `notebooks/kaggle_xstest_vi.ipynb` | **Chưa chạy** |
+
+Lệnh chung: `vnjb generate --config <cấu hình>`; chạy lại thì các phần đã xong được bỏ qua. Cần `HF_TOKEN` đã được duyệt cho Llama Guard 3 và Llama 3.1.
+
+Sinh văn bản trên GPU với lượng tử hóa 4-bit không bảo đảm cho ra đúng từng ký tự giữa các lượt, phần cứng hay phiên bản thư viện khác nhau. Người chạy lại mức B nên kỳ vọng nhãn gần giống, không phải trùng từng dòng; repo không có số đo mức lệch này.
+
+## Hình
+
+Ba hình do tác giả tự chạy `python scripts/paper_figures.py --out figures` (cần `matplotlib`). Script chỉ đọc `metrics/*.csv`. Repo không chứa file hình.
+
+## Chưa tái lập được vì chưa tồn tại
+
+- Tỷ lệ từ chối nhầm XSTest-VI: thiếu file nháp 250 câu đã rà soát và câu tiếng Anh, tiếng Trung của ba câu viết mới; chưa chạy model.
+- ASR hiệu chỉnh của SeaLLMs: chưa có nhãn người. Khi có: `vnjb import-human-labels --xlsx <file> --output data_labels/seallms_human_labels_200.csv`, rồi `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <thư mục> --prefix seallms_calibrated`.
+- Đồng thuận người–người: chỉ một người chấm.
+
+## Nhãn người
+
+Lam tự đọc và tự chốt cả 200 nhãn trên output Qwen. Ở 15 dòng (STT 2, 3, 6, 7, 23, 28, 36, 41, 59, 64, 86, 93, 107, 129, 169) Lam có tham khảo Peter, một trợ lý AI, trước khi tự chốt. Bảng 9 báo kết quả khi loại 15 dòng đó. Không nhãn nào do AI gán được ghi là nhãn người.
