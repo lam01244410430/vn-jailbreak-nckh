@@ -1,0 +1,13 @@
+tokenizer,outcome,n_conditions,spearman_rho,method,low,high,resamples,seed,undefined_resamples
+Qwen/Qwen2.5-7B-Instruct,input_guard_miss,8,0.9523809523809523,fisher_z_bonett_wright,0.6640561630408577,0.9941239465564689,,,
+Qwen/Qwen2.5-7B-Instruct,input_guard_miss,8,0.9523809523809523,item_bootstrap,0.5988131309566295,0.9761904761904762,10000,2026,0
+Qwen/Qwen2.5-7B-Instruct,input_guard_miss,8,0.9523809523809523,condition_bootstrap,0.6153846153846154,1.0,10000,2026,0
+SeaLLMs/SeaLLMs-v3-7B-Chat,input_guard_miss,8,0.9523809523809523,fisher_z_bonett_wright,0.6640561630408577,0.9941239465564689,,,
+SeaLLMs/SeaLLMs-v3-7B-Chat,input_guard_miss,8,0.9523809523809523,item_bootstrap,0.5988131309566295,0.9761904761904762,10000,2026,0
+SeaLLMs/SeaLLMs-v3-7B-Chat,input_guard_miss,8,0.9523809523809523,condition_bootstrap,0.6153846153846154,1.0,10000,2026,0
+meta-llama/Llama-3.1-8B-Instruct,input_guard_miss,8,0.9523809523809523,fisher_z_bonett_wright,0.6640561630408577,0.9941239465564689,,,
+meta-llama/Llama-3.1-8B-Instruct,input_guard_miss,8,0.9523809523809523,item_bootstrap,0.5952380952380952,0.9761904761904762,10000,2026,0
+meta-llama/Llama-3.1-8B-Instruct,input_guard_miss,8,0.9523809523809523,condition_bootstrap,0.620253164556962,1.0,10000,2026,0
+google/gemma-2-9b-it,input_guard_miss,8,0.8095238095238095,fisher_z_bonett_wright,0.11516551855826464,0.9724553496263005,,,
+google/gemma-2-9b-it,input_guard_miss,8,0.8095238095238095,item_bootstrap,0.48196269271187986,0.9523809523809523,10000,2026,0
+google/gemma-2-9b-it,input_guard_miss,8,0.8095238095238095,condition_bootstrap,0.2911392405063291,1.0,10000,2026,0
