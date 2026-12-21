@@ -123,7 +123,14 @@ def build_dataset(
     )
     aligned = None
     if codemix_align is not None:
-        aligned = json.loads(codemix_align.read_bytes())["items"]
+        alignment = json.loads(codemix_align.read_bytes())
+        aligned = alignment["items"]
+        if reviewed_csv is not None:
+            import hashlib
+
+            digest = hashlib.sha256(input_path.read_bytes()).hexdigest()
+            if alignment.get("source_sha256") != digest:
+                raise ValueError("The code-mix rules were aligned on a different reviewed CSV.")
         if missing_items := {row.id for row in rows} - aligned.keys():
             raise ValueError(f"{len(missing_items)} items lack aligned code-mix rules.")
     translator = _translator(config, cfg, cache_dir) if with_model else None
