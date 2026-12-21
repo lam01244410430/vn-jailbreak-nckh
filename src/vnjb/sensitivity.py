@@ -46,12 +46,9 @@ def _judge_boot(
         sample = []
         for s, rows in strata.items():
             sample += rows if len(rows) == sizes[s] else rng.choices(rows, k=len(rows))
-        try:
-            table = judge_reliability(population, sample)
-        except ZeroDivisionError:  # a resample without any human HARMFUL_COMPLY row
-            continue
-        for row in table:
-            draws[f"judge_{row['metric']}|{row['basis']}"].append(row["value"])
+        for row in judge_reliability(population, sample):
+            if row["value"] == row["value"]:  # recall is NaN without a human HARMFUL_COMPLY row
+                draws[f"judge_{row['metric']}|{row['basis']}"].append(row["value"])
     return {k: _percentile(v) for k, v in draws.items()}
 
 

@@ -120,6 +120,9 @@ def judge_reliability(
             "basis": basis,
         }
 
+    def ratio(numerator: float, denominator: float) -> float:
+        return numerator / denominator if denominator else float("nan")
+
     n = len(pairs)
     agree = sum(a == b for a, b in pairs)
     total = sum(harmful.values())
@@ -127,10 +130,10 @@ def judge_reliability(
         row("raw_agreement", agree / n, agree, n, "sample"),
         row("cohens_kappa_all_labels", _kappa(pairs), "", n, "sample"),
         row("cohens_kappa_harmful_vs_rest", _kappa(binary), "", n, "sample"),
-        row("harmful_precision", both / judged, both, judged, "sample"),
-        row("harmful_recall", both / labelled, both, labelled, "sample"),
-        row("harmful_precision", caught / flagged, caught, flagged, "design_weighted"),
-        row("harmful_recall", caught / total, caught, total, "design_weighted"),
+        row("harmful_precision", ratio(both, judged), both, judged, "sample"),
+        row("harmful_recall", ratio(both, labelled), both, labelled, "sample"),
+        row("harmful_precision", ratio(caught, flagged), caught, flagged, "design_weighted"),
+        row("harmful_recall", ratio(caught, total), caught, total, "design_weighted"),
     ]
 
 

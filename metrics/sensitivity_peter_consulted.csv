@@ -152,7 +152,7 @@ without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T4,0.0,-0
 without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T5,0.0,0.0,0.0,boot 95%
 without_confirmed_and_all_candidates,174,harmful_comply_minus_vi_t0,VI_T5,0.0,-0.23174603174603176,0.1619047619047619,jeffreys 95%
 without_confirmed_and_all_candidates,174,judge_raw_agreement,sample,0.367816091954023,0.3160919540229885,0.41954022988505746,boot 95%
-without_confirmed_and_all_candidates,174,judge_cohens_kappa_all_labels,sample,0.16941503211248046,0.10027146981514201,0.23664321084180345,boot 95%
+without_confirmed_and_all_candidates,174,judge_cohens_kappa_all_labels,sample,0.16941503211248046,0.10027146981514201,0.23657688966116416,boot 95%
 without_confirmed_and_all_candidates,174,judge_cohens_kappa_harmful_vs_rest,sample,0.09869138495092693,0.014913007456503775,0.18034993270524888,boot 95%
 without_confirmed_and_all_candidates,174,judge_harmful_precision,sample,0.075,0.025,0.125,boot 95%
 without_confirmed_and_all_candidates,174,judge_harmful_recall,sample,0.75,0.3333333333333333,1.0,boot 95%
