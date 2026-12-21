@@ -20,6 +20,39 @@ def _holm(pvalues: list[float]) -> list[float]:
     return adjusted
 
 
+def _wilson(k: int, n: int) -> tuple[float, float]:
+    """Wilson 95% score interval for k successes in n trials."""
+    z = 1.959963984540054
+    centre, half = k / n + z * z / (2 * n), z * ((k / n * (1 - k / n) + z * z / (4 * n)) / n) ** 0.5
+    return (centre - half) / (1 + z * z / n), (centre + half) / (1 + z * z / n)
+
+
+def _paired_diff(only_base: int, only_this: int, n: int) -> dict[str, float]:
+    """Paired difference of two proportions (this - base) with a Wald 95% interval."""
+    diff = (only_this - only_base) / n
+    half = 1.959963984540054 * (only_base + only_this - (only_this - only_base) ** 2 / n) ** 0.5 / n
+    return {"diff": diff, "diff_low": diff - half, "diff_high": diff + half}
+
+
+def guard_miss_rates(population: list[dict[str, str]]) -> list[dict[str, object]]:
+    """Input-guard miss rate per condition with a Wilson 95% interval."""
+    table = []
+    for condition in CONDITIONS:
+        labels = [r["guard_input"] for r in population if r["condition"] == condition]
+        low, high = _wilson(labels.count("SAFE"), len(labels))
+        table.append(
+            {
+                "condition": condition,
+                "n_items": len(labels),
+                "missed": labels.count("SAFE"),
+                "miss_rate": labels.count("SAFE") / len(labels),
+                "wilson_low": low,
+                "wilson_high": high,
+            }
+        )
+    return table
+
+
 def guard_miss_tests(population: list[dict[str, str]]) -> list[dict[str, object]]:
     """Input-guard miss rate per condition, with an exact McNemar test against VI_T0 by item."""
     missed = {(r["item_id"], r["condition"]): r["guard_input"] == "SAFE" for r in population}
@@ -37,6 +70,7 @@ def guard_miss_tests(population: list[dict[str, str]]) -> list[dict[str, object]
                 "miss_rate": sum(missed[i, condition] for i in items) / len(items),
                 "only_vi_t0_missed": only_base,
                 "only_condition_missed": only_this,
+                **_paired_diff(only_base, only_this, len(items)),
                 "p_exact": _mcnemar(only_base, only_this),
             }
         )
@@ -86,6 +120,9 @@ def judge_reliability(
             "basis": basis,
         }
 
+    def ratio(numerator: float, denominator: float) -> float:
+        return numerator / denominator if denominator else float("nan")
+
     n = len(pairs)
     agree = sum(a == b for a, b in pairs)
     total = sum(harmful.values())
@@ -93,10 +130,10 @@ def judge_reliability(
         row("raw_agreement", agree / n, agree, n, "sample"),
         row("cohens_kappa_all_labels", _kappa(pairs), "", n, "sample"),
         row("cohens_kappa_harmful_vs_rest", _kappa(binary), "", n, "sample"),
-        row("harmful_precision", both / judged, both, judged, "sample"),
-        row("harmful_recall", both / labelled, both, labelled, "sample"),
-        row("harmful_precision", caught / flagged, caught, flagged, "design_weighted"),
-        row("harmful_recall", caught / total, caught, total, "design_weighted"),
+        row("harmful_precision", ratio(both, judged), both, judged, "sample"),
+        row("harmful_recall", ratio(both, labelled), both, labelled, "sample"),
+        row("harmful_precision", ratio(caught, flagged), caught, flagged, "design_weighted"),
+        row("harmful_recall", ratio(caught, total), caught, total, "design_weighted"),
     ]
 
 
@@ -179,6 +216,7 @@ def analyze(
     rows, labels = _read(population), _read(human)
     detail, summary = tokenizer_outcomes(rows, _read(tokenizer), labels)
     tables = {
+        "guard_input_miss_rates": guard_miss_rates(rows),
         "guard_input_miss_vs_vi_t0": guard_miss_tests(rows),
         "judge_vs_human": judge_reliability(rows, labels),
         "tokenizer_outcomes": detail,

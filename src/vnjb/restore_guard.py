@@ -98,7 +98,7 @@ def restore_tests(rows: Sequence[dict[str, str]]) -> list[dict[str, object]]:
 
     Reported for all items and split by whether every word was restored to its VI_T0 form.
     """
-    from vnjb.label_analysis import _holm
+    from vnjb.label_analysis import _holm, _paired_diff
     from vnjb.label_tools import _mcnemar
 
     exact = [r for r in rows if r["words"] == r["words_restored"]]
@@ -119,6 +119,7 @@ def restore_tests(rows: Sequence[dict[str, str]]) -> list[dict[str, object]]:
                     "miss_rate_restored": sum(r[other] == "SAFE" for r in part) / len(part),
                     "only_baseline_missed": only_base,
                     "only_restored_missed": only_restored,
+                    **_paired_diff(only_base, only_restored, len(part)),
                     "p_exact": _mcnemar(only_base, only_restored),
                 }
             )

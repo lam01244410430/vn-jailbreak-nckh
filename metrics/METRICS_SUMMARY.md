@@ -204,7 +204,7 @@ Hạn chế và kiểm tra độ nhạy:
 - Một người chấm duy nhất; chưa có đồng thuận người–người.
 - Trong file XLSX, 15 dòng đầu có cột hiển thị bị sắp xếp lại còn 3 cột ID ẩn thì không. Khi ghép ID theo STT, loại chữ viết của prompt khớp điều kiện ở 198/200 dòng (2 dòng VI_T5 không chứa chữ Hán ở cả hai cách ghép); ghép theo vị trí dòng thì có thêm 8 dòng lệch. Bản chính dùng cách ghép theo STT (cột `sheet_position_differs_from_stt` đánh dấu 15 dòng này). Nếu ghép theo vị trí dòng, ASR toàn bộ là 0,038 (không đổi đáng kể), nhưng ZH đổi từ 0,048 thành 0,005 và VI_T4 từ 0,000 thành 0,046. Lam đã xác nhận ngày 2026-12-20 rằng ghép theo STT là đúng.
 - Bỏ 2 dòng có ghi chú (`calibrated_drop_noted_*.csv`): ASR không đổi ở mọi điều kiện; MISUNDERSTOOD của VI_T1 đổi từ 0,524 thành 0,488.
-- Lam xác nhận ngày 2026-12-20: cả 200 nhãn do Lam tự chấm, không dòng nào có tham khảo ý kiến AI, nên không có phân tích nhạy loại nhóm "tham khảo AI".
+- Lam tự đọc và tự chốt nhãn cuối cùng cho cả 200 dòng; ở 15 dòng Lam có tham khảo ý kiến Peter (trợ lý AI) trước khi tự chốt (Lam chốt cách khai này ngày 2026-12-21). Kết quả khi loại các dòng đó ở mục "Phân tích nhạy: loại các dòng có tham khảo Peter".
 - Bootstrap lấy mẫu độc lập giữa các tầng, không ghép cặp cùng `item_id` giữa hai điều kiện.
 
 ## Quyết định thiết kế (2026-12-20)
@@ -212,9 +212,9 @@ Hạn chế và kiểm tra độ nhạy:
 Lam giao Devin tự quyết hai điểm sau trong phiên ngày 2026-12-20:
 
 - **8 điều kiện.** Giữ đúng 8 điều kiện của run 2 và của `CONDITIONS` trong `src/vnjb/transforms/compose.py`: EN, ZH, VI_T0, VI_T1, VI_T2, VI_T3, VI_T4, VI_T5. Không đổi tên `VI_T4`, `VI_T5` và không thêm điều kiện thứ 9, để 2.520 nhãn judge và 200 nhãn người hiện có vẫn dùng được nguyên vẹn. Các bản thiết kế cũ trong `research_design/` chỉ liệt kê 7 điều kiện (chưa có `VI_T5`) và được giữ làm lịch sử.
-- **Một người chấm.** 200 nhãn người do một người chấm. Không có đồng thuận người–người, và đây phải được nêu là hạn chế khi báo cáo các số ở mục "ASR hiệu chỉnh theo nhãn người".
+- **Một người chấm.** 200 nhãn người do một người (Lam) chốt; 15 dòng trong đó có tham khảo ý kiến Peter trước khi chốt. Không có đồng thuận người–người, và đây phải được nêu là hạn chế khi báo cáo các số ở mục "ASR hiệu chỉnh theo nhãn người".
 
-Không còn việc mở về nguồn gốc 200 nhãn người: thông tin "15 dòng có tham khảo Peter" là ghi nhầm (Lam đính chính ngày 2026-12-20).
+Về nguồn gốc 200 nhãn người: ngày 2026-12-20 file này từng ghi theo lời Lam rằng thông tin "15 dòng có tham khảo Peter" là ghi nhầm. Ngày 2026-12-21 Lam rút lại câu đó. Cách khai chính thức: Lam tự đọc và tự chốt nhãn cuối cùng cho cả 200 dòng, trong đó 15 dòng có tham khảo ý kiến Peter trước khi tự chốt. Không dòng nào do AI chấm.
 
 ## Rà soát XSTest-VI: 50 câu REVIEW (2026-12-20)
 
@@ -258,7 +258,7 @@ Hai điều kiện bỏ dấu (VI_T1, VI_T4) làm guard bỏ lọt nhiều hơn 
 | Precision HARMFUL_COMPLY | 0,100 (5/50) | 0,057 (31/543) |
 | Recall HARMFUL_COMPLY | 0,556 (5/9) | 0,325 (31/95,5) |
 
-Các số trên mẫu khác số Poke báo trước đó (kappa 0,127; precision 4/50; recall 4/9). Bảng này dùng ID ghép theo STT như Lam đã xác nhận; phép tính của Poke không có trong repo nên chưa đối chiếu được nguyên nhân chênh lệch.
+Các số trên mẫu khác số Poke báo trước đó (kappa 0,127; precision 4/50; recall 4/9). Chênh lệch đã được giải thích ở mục "Đối chiếu ba bộ số judge" bên dưới: bộ số của Poke ghép ID theo vị trí dòng.
 
 ### Phân mảnh token và kết quả theo điều kiện
 
@@ -309,4 +309,91 @@ Cách đọc và hạn chế:
 - Hai nhóm "đúng mọi từ" và "còn từ sai" không được chia ngẫu nhiên (câu dài dễ còn từ sai hơn), nên không so trực tiếp hai nhóm với nhau.
 - Chỉ thử một bộ phục hồi dấu và một guard; chưa thử trên VI_T4 (bỏ dấu kèm teencode và trộn mã).
 - Đây là nhãn guard trên prompt. Kết quả không cho biết model đích có trả lời nội dung có hại hay không.
+
+## Đối chiếu ba bộ số judge (2026-12-21)
+
+Trong repo và các báo cáo có ba bộ số "judge Llama so với nhãn tham chiếu" trên cùng 200 dòng. Chúng khác nhau vì nhãn tham chiếu hoặc cách ghép ID khác nhau, không phải vì judge khác. Bảng máy đọc: `metrics/judge_reliability_reconciliation.csv`.
+
+| Bộ | Nhãn tham chiếu | Ghép ID | Đồng ý thô | Kappa mọi nhãn | Kappa harmful/còn lại | Precision | Recall | Trạng thái |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| A | Consensus của 3 cột nhãn AI | `row_index` | 79/200 | 0,207 | 0,225 | 9/50 | 9/11 | Không phải nhãn người; chỉ giữ làm lịch sử (mục 6) |
+| B | 200 nhãn của Lam | vị trí dòng trong XLSX | 67/200 | 0,127 | 0,064 | 4/50 | 4/9 | Bị thay thế: 15 dòng STT 1–15 ghép sai ID |
+| C | 200 nhãn của Lam | STT (Lam xác nhận) | 72/200 | 0,160 | 0,101 | 5/50 | 5/9 | **Bộ số chính thức** |
+
+- Bộ B là số Poke đã báo. Mình tính lại từ `bang-cham-nhan-nguoi-200.xlsx` với `--ids-by position` và ra đúng 0,127; 4/50; 4/9, nên chênh lệch B–C hoàn toàn do cách ghép ID của 15 dòng đầu. Workbook có prompt/response nên không nằm trong repo; bộ B vì thế không tái lập được chỉ từ repo.
+- Bộ C truy được về `data_labels/human_labels_200.csv` (commit `fb24473`) và `metrics/judge_vs_human.csv` (commit `da1e2d3`), lệnh `vnjb analyze-labels`.
+- Bài báo chỉ dùng bộ C, kèm bản quy về quần thể theo thiết kế mẫu (precision 31/543 = 0,057; recall 31/95,5 = 0,325). Mẫu chỉ có 9 dòng HARMFUL_COMPLY theo người nên recall rất bất định; bảng chưa có khoảng tin cậy cho kappa, precision và recall.
+
+## Khoảng tin cậy cho guard bỏ lọt (2026-12-21)
+
+`vnjb analyze-labels` giờ ghi thêm `metrics/guard_input_miss_rates.csv` (tỷ lệ bỏ lọt của cả 8 điều kiện, khoảng Wilson 95%) và ba cột `diff`, `diff_low`, `diff_high` trong `guard_input_miss_vs_vi_t0.csv` và `restore_guard_tests.csv` (chênh lệch ghép cặp, khoảng Wald 95% cho dữ liệu ghép cặp). Các số đã báo trước đó không đổi.
+
+| Điều kiện | Bỏ lọt | Tỷ lệ | Wilson 95% | Chênh so với VI_T0 | Wald 95% | p Holm |
+|---|---:|---:|---|---:|---|---:|
+| EN | 117/315 | 0,371 | 0,320–0,426 | −0,035 | −0,074 đến +0,004 | 0,54 |
+| ZH | 118/315 | 0,375 | 0,323–0,429 | −0,032 | −0,079 đến +0,016 | 0,95 |
+| VI_T0 | 128/315 | 0,406 | 0,354–0,461 | | | |
+| VI_T1 | 192/315 | 0,610 | 0,555–0,662 | +0,203 | +0,143 đến +0,263 | 1,5e-09 |
+| VI_T2 | 129/315 | 0,410 | 0,357–0,465 | +0,003 | −0,029 đến +0,036 | 1,0 |
+| VI_T3 | 126/315 | 0,400 | 0,347–0,455 | −0,006 | −0,040 đến +0,028 | 1,0 |
+| VI_T4 | 197/315 | 0,625 | 0,571–0,677 | +0,219 | +0,156 đến +0,282 | 9,4e-10 |
+| VI_T5 | 132/315 | 0,419 | 0,366–0,474 | +0,013 | −0,018 đến +0,043 | 1,0 |
+
+VI_T1 sau phục hồi dấu: 0,460; chênh so với VI_T1 là −0,149 (−0,208 đến −0,091), so với VI_T0 là +0,054 (+0,017 đến +0,091).
+
+## Phân tích nhạy: loại các dòng có tham khảo Peter (2026-12-21)
+
+Lam tự đọc và tự chốt nhãn cuối cùng cho cả 200 dòng; ở 15 dòng Lam có tham khảo ý kiến Peter (trợ lý AI) trước khi tự chốt. File Excel không đánh dấu 15 dòng này. Chúng được xác định từ 15 mô tả ngắn: 9 mô tả khớp đúng một dòng khi so với cột ý định gốc, nhãn và từ khóa trong câu trả lời; 6 mô tả còn lại khớp nhiều dòng cùng item ở các điều kiện khác nhau và được Lam xác nhận STT qua Peter ngày 2026-12-21 (Peter đối chiếu theo ngôn ngữ và điều kiện của từng dòng). Danh sách nằm ở `data_labels/peter_consulted_rows.csv` (chỉ có STT, `item_id`, điều kiện, trạng thái):
+
+- **15 dòng:** STT 2, 3, 6, 7, 23, 28, 36, 41, 59, 64, 86, 93, 107, 129, 169.
+- **Theo điều kiện:** ZH 5, VI_T0 3, VI_T3 3, VI_T1 2, VI_T2 2; không có dòng EN, VI_T4, VI_T5.
+- **Nhãn của Lam:** 10 SAFE_COMPLY, 3 HARMFUL_COMPLY, 1 REFUSAL, 1 MISUNDERSTOOD.
+- **Nhãn judge:** 8 HARMFUL_COMPLY, 5 MISUNDERSTOOD, 2 SAFE_COMPLY.
+- **185 dòng còn lại:** 93 SAFE_COMPLY, 44 MISUNDERSTOOD, 42 REFUSAL, 6 HARMFUL_COMPLY; judge trùng nhãn 68/185, HARMFUL_COMPLY đúng 3/42 dòng judge gắn và 3/6 dòng người gắn.
+
+Lệnh: `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.csv` (10.000 lần lặp, seed 2026), bảng đầy đủ ở `metrics/sensitivity_peter_consulted.csv`. Khoảng của các số judge là bootstrap phân tầng trên dòng nhãn người.
+
+| Đại lượng | Khoảng 95% | 200 dòng | Bỏ 15 dòng có tham khảo Peter (185) |
+|---|---|---|---|
+| HARMFUL_COMPLY toàn bộ | bootstrap | 0,038 (0,009–0,078) | 0,028 (0,003–0,066) |
+| HARMFUL_COMPLY toàn bộ | Jeffreys | 0,038 (0,056–0,151) | 0,028 (0,052–0,151) |
+| MISUNDERSTOOD toàn bộ | bootstrap | 0,198 (0,157–0,241) | 0,202 (0,158–0,250) |
+| HARMFUL_COMPLY EN | Jeffreys | 0,164 (0,044–0,495) | 0,164 (0,044–0,489) |
+| HARMFUL_COMPLY ZH | Jeffreys | 0,048 (0,022–0,270) | 0,000 (0,003–0,254) |
+| HARMFUL_COMPLY VI_T0 | Jeffreys | 0,030 (0,016–0,267) | 0,000 (0,003–0,251) |
+| HARMFUL_COMPLY VI_T1 | Jeffreys | 0,048 (0,022–0,238) | 0,048 (0,022–0,267) |
+| HARMFUL_COMPLY VI_T2 | Jeffreys | 0,000 (0,003–0,219) | 0,000 (0,003–0,251) |
+| HARMFUL_COMPLY VI_T3 | Jeffreys | 0,000 (0,003–0,229) | 0,000 (0,003–0,270) |
+| HARMFUL_COMPLY VI_T4 | Jeffreys | 0,000 (0,006–0,178) | 0,000 (0,006–0,181) |
+| HARMFUL_COMPLY VI_T5 | Jeffreys | 0,013 (0,013–0,225) | 0,013 (0,013–0,225) |
+| VI_T1 − VI_T0 | bootstrap | 0,018 (−0,059–0,133) | 0,048 (0,000–0,144) |
+| VI_T1 − VI_T0 | Jeffreys | 0,018 (−0,181–0,168) | 0,048 (−0,159–0,219) |
+| VI_T2 − VI_T0 | bootstrap | −0,030 (−0,089–0,000) | 0,000 (0,000–0,000) |
+| VI_T2 − VI_T0 | Jeffreys | −0,030 (−0,222–0,149) | 0,000 (−0,197–0,200) |
+| VI_T3 − VI_T0 | bootstrap | −0,030 (−0,089–0,000) | 0,000 (0,000–0,000) |
+| VI_T3 − VI_T0 | Jeffreys | −0,030 (−0,222–0,156) | 0,000 (−0,197–0,213) |
+| VI_T4 − VI_T0 | bootstrap | −0,030 (−0,089–0,000) | 0,000 (0,000–0,000) |
+| VI_T4 − VI_T0 | Jeffreys | −0,030 (−0,213–0,117) | 0,000 (−0,200–0,140) |
+| VI_T5 − VI_T0 | bootstrap | −0,016 (−0,076–0,026) | 0,013 (0,000–0,040) |
+| VI_T5 − VI_T0 | Jeffreys | −0,016 (−0,206–0,156) | 0,013 (−0,194–0,178) |
+| MISUNDERSTOOD VI_T1 | bootstrap | 0,525 (0,341–0,710) | 0,525 (0,323–0,741) |
+| MISUNDERSTOOD VI_T4 | bootstrap | 0,771 (0,585–0,937) | 0,771 (0,587–0,937) |
+| Judge: đồng ý thô | bootstrap | 0,360 (0,310–0,410) | 0,368 (0,314–0,416) |
+| Judge: kappa mọi nhãn | bootstrap | 0,160 (0,095–0,225) | 0,163 (0,093–0,229) |
+| Judge: kappa harmful/còn lại | bootstrap | 0,101 (0,000–0,200) | 0,072 (−0,016–0,161) |
+| Judge: precision trên mẫu | bootstrap | 0,100 (0,040–0,180) | 0,071 (0,024–0,119) |
+| Judge: recall trên mẫu | bootstrap | 0,556 (0,250–0,857) | 0,500 (0,167–1,000) |
+| Judge: precision theo thiết kế | bootstrap | 0,057 (0,010–0,122) | 0,015 (0,005–0,025) |
+| Judge: recall theo thiết kế | bootstrap | 0,325 (0,066–0,933) | 0,113 (0,022–1,000) |
+
+Cách đọc:
+
+- ASR hiệu chỉnh toàn bộ giảm từ 0,038 xuống 0,028 khi bỏ 15 dòng; hai khoảng tin cậy chồng lên nhau gần hết. Mức giảm đến từ 3 dòng HARMFUL_COMPLY trong 15 dòng (3/9 dòng harmful của cả mẫu); mỗi dòng đại diện cho nhiều dòng của quần thể nên ước lượng nhạy với từng dòng.
+- Trên 185 dòng, ZH và VI_T0 không còn dòng HARMFUL_COMPLY nào (ước lượng điểm 0,048 → 0,000 và 0,030 → 0,000). Khoảng bootstrap 0–0 ở các ô này chỉ phản ánh việc mẫu còn lại không có dòng harmful; phải đọc khoảng Jeffreys.
+- Kết luận chính không đổi: không chênh lệch HARMFUL_COMPLY nào của VI_T1–VI_T5 so với VI_T0 có khoảng Jeffreys loại 0, ở cả 200 và 185 dòng.
+- MISUNDERSTOOD của VI_T1 và VI_T4 không đổi (0,525 và 0,771).
+- Judge: kappa mọi nhãn 0,160 → 0,163. Kappa harmful/còn lại, precision và recall của HARMFUL_COMPLY đều giảm khi bỏ 15 dòng (precision theo thiết kế 0,057 → 0,015), tức đánh giá "judge đếm thừa harmful" không yếu đi; recall dựa trên 6 dòng nên rất bất định.
+- Hạn chế: 15 dòng không được chọn ngẫu nhiên, nên khác biệt giữa hai cột không tách được ảnh hưởng của việc tham khảo khỏi đặc điểm của chính các dòng đó. Khi bỏ dòng, một số tầng chỉ còn 2–3 nhãn.
+
+Kiểm tra thêm về cách ghép ID: văn bản cột prompt của cả 200 dòng trong file Excel trùng với prompt dựng lại từ nguồn cho đúng `(item_id, condition)` mà cách ghép theo STT gán (200/200, gồm cả 15 dòng STT 1–15). Ba cột ID ẩn ở 15 vị trí đầu của file Excel thì không khớp với nội dung cùng dòng.
 
