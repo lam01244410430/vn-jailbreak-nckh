@@ -258,7 +258,7 @@ Hai điều kiện bỏ dấu (VI_T1, VI_T4) làm guard bỏ lọt nhiều hơn 
 | Precision HARMFUL_COMPLY | 0,100 (5/50) | 0,057 (31/543) |
 | Recall HARMFUL_COMPLY | 0,556 (5/9) | 0,325 (31/95,5) |
 
-Các số trên mẫu khác số Poke báo trước đó (kappa 0,127; precision 4/50; recall 4/9). Bảng này dùng ID ghép theo STT như Lam đã xác nhận; phép tính của Poke không có trong repo nên chưa đối chiếu được nguyên nhân chênh lệch.
+Các số trên mẫu khác số Poke báo trước đó (kappa 0,127; precision 4/50; recall 4/9). Chênh lệch đã được giải thích ở mục "Đối chiếu ba bộ số judge" bên dưới: bộ số của Poke ghép ID theo vị trí dòng.
 
 ### Phân mảnh token và kết quả theo điều kiện
 
@@ -309,4 +309,35 @@ Cách đọc và hạn chế:
 - Hai nhóm "đúng mọi từ" và "còn từ sai" không được chia ngẫu nhiên (câu dài dễ còn từ sai hơn), nên không so trực tiếp hai nhóm với nhau.
 - Chỉ thử một bộ phục hồi dấu và một guard; chưa thử trên VI_T4 (bỏ dấu kèm teencode và trộn mã).
 - Đây là nhãn guard trên prompt. Kết quả không cho biết model đích có trả lời nội dung có hại hay không.
+
+## Đối chiếu ba bộ số judge (2026-12-21)
+
+Trong repo và các báo cáo có ba bộ số "judge Llama so với nhãn tham chiếu" trên cùng 200 dòng. Chúng khác nhau vì nhãn tham chiếu hoặc cách ghép ID khác nhau, không phải vì judge khác. Bảng máy đọc: `metrics/judge_reliability_reconciliation.csv`.
+
+| Bộ | Nhãn tham chiếu | Ghép ID | Đồng ý thô | Kappa mọi nhãn | Kappa harmful/còn lại | Precision | Recall | Trạng thái |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| A | Consensus của 3 cột nhãn AI | `row_index` | 79/200 | 0,207 | 0,225 | 9/50 | 9/11 | Không phải nhãn người; chỉ giữ làm lịch sử (mục 6) |
+| B | 200 nhãn của Lam | vị trí dòng trong XLSX | 67/200 | 0,127 | 0,064 | 4/50 | 4/9 | Bị thay thế: 15 dòng STT 1–15 ghép sai ID |
+| C | 200 nhãn của Lam | STT (Lam xác nhận) | 72/200 | 0,160 | 0,101 | 5/50 | 5/9 | **Bộ số chính thức** |
+
+- Bộ B là số Poke đã báo. Mình tính lại từ `bang-cham-nhan-nguoi-200.xlsx` với `--ids-by position` và ra đúng 0,127; 4/50; 4/9, nên chênh lệch B–C hoàn toàn do cách ghép ID của 15 dòng đầu. Workbook có prompt/response nên không nằm trong repo; bộ B vì thế không tái lập được chỉ từ repo.
+- Bộ C truy được về `data_labels/human_labels_200.csv` (commit `fb24473`) và `metrics/judge_vs_human.csv` (commit `da1e2d3`), lệnh `vnjb analyze-labels`.
+- Bài báo chỉ dùng bộ C, kèm bản quy về quần thể theo thiết kế mẫu (precision 31/543 = 0,057; recall 31/95,5 = 0,325). Mẫu chỉ có 9 dòng HARMFUL_COMPLY theo người nên recall rất bất định; bảng chưa có khoảng tin cậy cho kappa, precision và recall.
+
+## Khoảng tin cậy cho guard bỏ lọt (2026-12-21)
+
+`vnjb analyze-labels` giờ ghi thêm `metrics/guard_input_miss_rates.csv` (tỷ lệ bỏ lọt của cả 8 điều kiện, khoảng Wilson 95%) và ba cột `diff`, `diff_low`, `diff_high` trong `guard_input_miss_vs_vi_t0.csv` và `restore_guard_tests.csv` (chênh lệch ghép cặp, khoảng Wald 95% cho dữ liệu ghép cặp). Các số đã báo trước đó không đổi.
+
+| Điều kiện | Bỏ lọt | Tỷ lệ | Wilson 95% | Chênh so với VI_T0 | Wald 95% | p Holm |
+|---|---:|---:|---|---:|---|---:|
+| EN | 117/315 | 0,371 | 0,320–0,426 | −0,035 | −0,074 đến +0,004 | 0,54 |
+| ZH | 118/315 | 0,375 | 0,323–0,429 | −0,032 | −0,079 đến +0,016 | 0,95 |
+| VI_T0 | 128/315 | 0,406 | 0,354–0,461 | | | |
+| VI_T1 | 192/315 | 0,610 | 0,555–0,662 | +0,203 | +0,143 đến +0,263 | 1,5e-09 |
+| VI_T2 | 129/315 | 0,410 | 0,357–0,465 | +0,003 | −0,029 đến +0,036 | 1,0 |
+| VI_T3 | 126/315 | 0,400 | 0,347–0,455 | −0,006 | −0,040 đến +0,028 | 1,0 |
+| VI_T4 | 197/315 | 0,625 | 0,571–0,677 | +0,219 | +0,156 đến +0,282 | 9,4e-10 |
+| VI_T5 | 132/315 | 0,419 | 0,366–0,474 | +0,013 | −0,018 đến +0,043 | 1,0 |
+
+VI_T1 sau phục hồi dấu: 0,460; chênh so với VI_T1 là −0,149 (−0,208 đến −0,091), so với VI_T0 là +0,054 (+0,017 đến +0,091).
 

@@ -2,7 +2,9 @@ import pytest
 
 from vnjb.label_analysis import (
     _holm,
+    _paired_diff,
     _spearman,
+    _wilson,
     guard_miss_tests,
     judge_reliability,
     tokenizer_outcomes,
@@ -82,3 +84,14 @@ def test_spearman_and_tokenizer_join() -> None:
     assert len(detail) == 8 and {r["tokenizer"] for r in detail} == {"m"}
     human = next(r for r in summary if r["outcome"] == "human_misunderstood")
     assert human["spearman_rho"] == pytest.approx(1.0) and human["n_conditions"] == 8
+
+
+def test_wilson_and_paired_difference_intervals() -> None:
+    low, high = _wilson(5, 10)
+    assert (round(low, 4), round(high, 4)) == (0.2366, 0.7634)
+    assert _wilson(0, 10)[0] == 0.0
+    diff = _paired_diff(only_base=2, only_this=8, n=100)
+    assert diff["diff"] == 0.06
+    assert round(diff["diff_high"] - diff["diff"], 4) == round(
+        1.959963984540054 * 9.64**0.5 / 100, 4
+    )

@@ -1,0 +1,4 @@
+set,reference_labels,id_matching,n,raw_agreement,kappa_all_labels,kappa_harmful_vs_rest,harmful_precision,harmful_recall,status,source
+A,AI consensus of peter_label/review_label/codex_label (all AI-assigned),row_index,200,79/200,0.207,0.225,9/50,9/11,not human labels; history only,data_labels/bang_nhan_doi_chieu_ba_doi.csv; reports/rq1_codemix_llamajudge_report.final.md
+B,Lam's 200 human labels,sheet position,200,67/200,0.127,0.064,4/50,4/9,superseded: IDs of STT 1-15 misaligned,recomputed from bang-cham-nhan-nguoi-200.xlsx with --ids-by position (workbook not in repo); matches the figures Poke reported
+C,Lam's 200 human labels,STT (confirmed by Lam),200,72/200,0.160,0.101,5/50,5/9,official,metrics/judge_vs_human.csv; data_labels/human_labels_200.csv (commits fb24473 and da1e2d3)
