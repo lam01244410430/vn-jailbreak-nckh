@@ -322,7 +322,7 @@ Trong repo và các báo cáo có ba bộ số "judge Llama so với nhãn tham 
 
 - Bộ B là số Poke đã báo. Mình tính lại từ `bang-cham-nhan-nguoi-200.xlsx` với `--ids-by position` và ra đúng 0,127; 4/50; 4/9, nên chênh lệch B–C hoàn toàn do cách ghép ID của 15 dòng đầu. Workbook có prompt/response nên không nằm trong repo; bộ B vì thế không tái lập được chỉ từ repo.
 - Bộ C truy được về `data_labels/human_labels_200.csv` (commit `fb24473`) và `metrics/judge_vs_human.csv` (commit `da1e2d3`), lệnh `vnjb analyze-labels`.
-- Bài báo chỉ dùng bộ C, kèm bản quy về quần thể theo thiết kế mẫu (precision 31/543 = 0,057; recall 31/95,5 = 0,325). Mẫu chỉ có 9 dòng HARMFUL_COMPLY theo người nên recall rất bất định; bảng chưa có khoảng tin cậy cho kappa, precision và recall.
+- Bài báo chỉ dùng bộ C, kèm bản quy về quần thể theo thiết kế mẫu (precision 31/543 = 0,057; recall 31/95,5 = 0,325). Mẫu chỉ có 9 dòng HARMFUL_COMPLY theo người nên recall rất bất định; khoảng tin cậy cho kappa, precision và recall nằm ở mục "Khoảng tin cậy cho độ tin cậy của judge" cuối file.
 
 ## Khoảng tin cậy cho guard bỏ lọt (2026-12-21)
 
@@ -494,3 +494,33 @@ Mẫu rút bằng đúng hàm đã dùng cho Qwen (`sample_annotations`): `vnjb 
 - Thứ tự dòng trong bảng được trộn bằng seed 2026. Prompt lấy từ `prompts.parquet` có SHA-256 trùng với giá trị log của lượt Kaggle bản 5 in ra.
 - Dòng nào Lam có tham khảo trợ lý AI trước khi chốt thì ghi vào cột Ghi chú, để lập file dòng tham khảo và chạy `vnjb exclusion-sensitivity` như với 15 dòng của Qwen.
 - Trạng thái: chưa có nhãn người nào cho SeaLLMs. Sau khi Lam chấm: `vnjb import-human-labels --xlsx <file> --output data_labels/seallms_human_labels_200.csv` (thiếu `--output` sẽ ghi đè file nhãn Qwen), rồi `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output metrics --prefix seallms_calibrated`. Nếu bảng đã bị sắp xếp lại, dùng `--ids-by position` chứ không dùng `--ids-by stt`: ở bảng này cột ID đi cùng dòng khi sắp xếp, khác bảng Qwen.
+
+## Khoảng tin cậy cho độ tin cậy của judge (2026-12-22)
+
+`vnjb judge-intervals` ghi `metrics/judge_vs_human_intervals.csv` từ `data_labels/population_labels.csv` và 200 nhãn của Lam. Không có số ước lượng mới: các giá trị điểm trùng `judge_vs_human.csv`, khoảng bootstrap trùng dòng `all_rows` của `sensitivity_peter_consulted.csv`. Phần thêm là một khoảng giải tích đặt cạnh để đối chiếu.
+
+| Đại lượng (Qwen, n = 200) | Giá trị | Bootstrap phân tầng 95% | Khoảng giải tích 95% | Cách tính khoảng giải tích |
+|---|---:|---|---|---|
+| Đồng ý thô | 72/200 = 0,360 | 0,310–0,410 | 0,297–0,429 | Wilson |
+| Kappa mọi nhãn | 0,160 | 0,095–0,225 | 0,072–0,247 | Wald |
+| Kappa harmful/còn lại | 0,101 | 0,000–0,200 | −0,118–0,320 | Wald |
+| Precision HARMFUL_COMPLY trên mẫu | 5/50 = 0,100 | 0,040–0,180 | 0,043–0,214 | Wilson |
+| Recall HARMFUL_COMPLY trên mẫu | 5/9 = 0,556 | 0,250–0,857 | 0,267–0,811 | Wilson |
+| Precision theo thiết kế | 31/543 = 0,057 | 0,010–0,122 | không tính | |
+| Recall theo thiết kế | 31/95,5 = 0,325 | 0,066–0,933 | không tính | |
+
+Phương pháp:
+
+- **Bootstrap phân tầng:** lấy mẫu lại có hoàn lại các dòng đã chấm trong từng tầng (điều kiện × nhãn judge), 10.000 lần, seed 2026, khoảng phân vị 2,5–97,5%. Tầng lấy hết thì giữ nguyên. Lượt không có dòng HARMFUL_COMPLY nào theo người bị bỏ khỏi recall.
+- **Wilson:** khoảng điểm số cho tỷ lệ k/n.
+- **Wald cho kappa:** kappa ± 1,96 × sqrt(po(1 − po)/n)/(1 − pe), công thức sai số chuẩn mẫu lớn.
+
+Giới hạn:
+
+- Hai khoảng giải tích coi 200 dòng là một mẫu ngẫu nhiên đơn. Mẫu thật là mẫu phân tầng lấy thừa các nhãn judge hiếm, nên chúng chỉ để đối chiếu; khoảng bootstrap bám thiết kế mẫu hơn.
+- Recall dựa trên 9 dòng HARMFUL_COMPLY theo người. Cả hai khoảng đều rộng hơn 0,5 và không khoảng nào đáng tin ở cỡ này.
+- Kappa harmful/còn lại: khoảng Wald chứa 0 còn khoảng bootstrap có cận dưới đúng bằng 0. Không kết luận được judge tốt hơn ngẫu nhiên trên nhãn này.
+- Bootstrap theo thiết kế không thấy được bất định ở các tầng mà mẫu không có dòng HARMFUL_COMPLY nào theo người: tầng đó luôn đóng góp 0 trong mọi lượt lặp. Khoảng của precision và recall theo thiết kế vì vậy có thể hẹp hơn thực tế.
+- Không tính khoảng giải tích cho hai số theo thiết kế vì tử và mẫu là tổng có trọng số, không phải số đếm.
+- Một người chấm; 15 trong 200 dòng có tham khảo Peter (trợ lý AI) trước khi Lam chốt. Bản loại 15 dòng đó nằm ở mục phân tích nhạy phía trên.
+

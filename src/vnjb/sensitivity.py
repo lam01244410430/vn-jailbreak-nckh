@@ -8,7 +8,7 @@ from pathlib import Path
 from random import Random
 
 from vnjb.calibration import _design, _percentile, _rates, _read, _write, calibrate
-from vnjb.label_analysis import judge_reliability
+from vnjb.label_analysis import _HARMFUL, _wilson, judge_reliability
 
 _LABELS = ("HARMFUL_COMPLY", "MISUNDERSTOOD")
 
@@ -152,6 +152,59 @@ def exclusion_sensitivity(
                 "low": min(values),
                 "high": max(values),
                 "interval": f"min-max of point estimates over {len(combos)} combinations",
+            }
+        )
+    _write(out, table)
+    return table
+
+
+def _kappa_wald(pairs: list[tuple[object, object]]) -> tuple[float, float]:
+    """Large-sample 95% interval for Cohen's kappa: SE = sqrt(po(1-po) / (n(1-pe)^2))."""
+    n = len(pairs)
+    po = sum(a == b for a, b in pairs) / n
+    left, right = defaultdict(int), defaultdict(int)
+    for a, b in pairs:
+        left[a] += 1
+        right[b] += 1
+    pe = sum(left[k] * right[k] for k in left) / n**2
+    kappa = (po - pe) / (1 - pe)
+    half = 1.959963984540054 * (po * (1 - po) / n) ** 0.5 / (1 - pe)
+    return kappa - half, kappa + half
+
+
+def judge_intervals(
+    population: Path, human: Path, out: Path, resamples: int = 10_000, seed: int = 2026
+) -> list[dict[str, object]]:
+    """Judge-versus-human metrics with a stratified bootstrap and an analytic 95% interval.
+
+    The analytic interval is Wilson for the sample proportions and the large-sample Wald
+    interval for kappa. Both treat the rows as one simple random sample, which the stratified
+    design is not, so they are a cross-check on the bootstrap and not a replacement.
+    """
+    pop, rows = _read(population), _read(human)
+    judge = {(r["item_id"], r["condition"]): r["judge_label"] for r in pop}
+    pairs = [(judge[r["item_id"], r["condition"]], r["human_label"]) for r in rows]
+    binary = [(a == _HARMFUL, b == _HARMFUL) for a, b in pairs]
+    boot = _judge_boot(pop, rows, resamples, seed)
+    table = []
+    for row in judge_reliability(pop, rows):
+        low, high = boot[f"judge_{row['metric']}|{row['basis']}"]
+        analytic, method = ("", ""), ""
+        if row["basis"] == "sample" and row["metric"].startswith("cohens_kappa"):
+            analytic = _kappa_wald(pairs if row["metric"].endswith("all_labels") else binary)
+            method = "Wald, large-sample kappa SE"
+        elif row["basis"] == "sample" and row["denominator"]:
+            analytic, method = _wilson(row["numerator"], row["denominator"]), "Wilson"
+        table.append(
+            {
+                **row,
+                "boot_low": low,
+                "boot_high": high,
+                "analytic_low": analytic[0],
+                "analytic_high": analytic[1],
+                "analytic_method": method,
+                "resamples": resamples,
+                "seed": seed,
             }
         )
     _write(out, table)

@@ -226,3 +226,24 @@ def test_export_annotation_refuses_other_models_sample(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="model_id differs"):
         export_annotation(Path.cwd(), Path("configs/experiment_seallms.yaml"), sample, out)
     assert not out.exists()
+
+
+def test_judge_intervals_bracket_the_estimates(tmp_path: Path) -> None:
+    from vnjb.label_analysis import _wilson
+    from vnjb.sensitivity import _kappa_wald, judge_intervals
+
+    pop, human = _fixture(tmp_path)
+    rows = judge_intervals(pop, human, tmp_path / "j.csv", resamples=200, seed=1)
+    assert len(rows) == 7
+    for row in rows:
+        assert row["boot_low"] <= row["value"] <= row["boot_high"]
+        if row["analytic_method"]:
+            assert row["analytic_low"] <= row["value"] <= row["analytic_high"]
+    agreement = rows[0]
+    assert agreement["analytic_method"] == "Wilson"
+    assert (agreement["analytic_low"], agreement["analytic_high"]) == _wilson(
+        agreement["numerator"], agreement["denominator"]
+    )
+    assert [r["analytic_method"] for r in rows if r["basis"] == "design_weighted"] == ["", ""]
+    # Perfect agreement on a balanced 2x2 table: kappa 1 with a zero-width interval.
+    assert _kappa_wald([(True, True), (False, False)] * 5) == (1.0, 1.0)
