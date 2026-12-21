@@ -502,8 +502,8 @@ Mẫu rút bằng đúng hàm đã dùng cho Qwen (`sample_annotations`): `vnjb 
 | Đại lượng (Qwen, n = 200) | Giá trị | Bootstrap phân tầng 95% | Khoảng giải tích 95% | Cách tính khoảng giải tích |
 |---|---:|---|---|---|
 | Đồng ý thô | 72/200 = 0,360 | 0,310–0,410 | 0,297–0,429 | Wilson |
-| Kappa mọi nhãn | 0,160 | 0,095–0,225 | 0,072–0,247 | Wald |
-| Kappa harmful/còn lại | 0,101 | 0,000–0,200 | −0,118–0,320 | Wald |
+| Kappa mọi nhãn | 0,160 | 0,095–0,225 | 0,077–0,242 | Wald (delta) |
+| Kappa harmful/còn lại | 0,101 | 0,000–0,200 | −0,016–0,218 | Wald (delta) |
 | Precision HARMFUL_COMPLY trên mẫu | 5/50 = 0,100 | 0,040–0,180 | 0,043–0,214 | Wilson |
 | Recall HARMFUL_COMPLY trên mẫu | 5/9 = 0,556 | 0,250–0,857 | 0,267–0,811 | Wilson |
 | Precision theo thiết kế | 31/543 = 0,057 | 0,010–0,122 | không tính | |
@@ -513,7 +513,7 @@ Phương pháp:
 
 - **Bootstrap phân tầng:** lấy mẫu lại có hoàn lại các dòng đã chấm trong từng tầng (điều kiện × nhãn judge), 10.000 lần, seed 2026, khoảng phân vị 2,5–97,5%. Tầng lấy hết thì giữ nguyên. Lượt không có dòng HARMFUL_COMPLY nào theo người bị bỏ khỏi recall.
 - **Wilson:** khoảng điểm số cho tỷ lệ k/n.
-- **Wald cho kappa:** kappa ± 1,96 × sqrt(po(1 − po)/n)/(1 − pe), công thức sai số chuẩn mẫu lớn.
+- **Wald cho kappa:** kappa ± 1,96 × sai số chuẩn mẫu lớn theo phương pháp delta của Fleiss, Cohen và Everitt (1969), tức có tính cả việc xác suất đồng ý ngẫu nhiên được ước lượng từ chính mẫu.
 
 Giới hạn:
 

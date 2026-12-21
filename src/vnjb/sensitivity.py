@@ -159,16 +159,33 @@ def exclusion_sensitivity(
 
 
 def _kappa_wald(pairs: list[tuple[object, object]]) -> tuple[float, float]:
-    """Large-sample 95% interval for Cohen's kappa: SE = sqrt(po(1-po) / (n(1-pe)^2))."""
+    """Large-sample 95% interval for Cohen's kappa (Fleiss, Cohen and Everitt 1969).
+
+    The delta-method variance treats the chance agreement as estimated from the same sample.
+    """
     n = len(pairs)
-    po = sum(a == b for a, b in pairs) / n
-    left, right = defaultdict(int), defaultdict(int)
+    cell: dict[tuple[object, object], float] = defaultdict(float)
+    left: dict[object, float] = defaultdict(float)
+    right: dict[object, float] = defaultdict(float)
     for a, b in pairs:
-        left[a] += 1
-        right[b] += 1
-    pe = sum(left[k] * right[k] for k in left) / n**2
+        cell[a, b] += 1 / n
+        left[a] += 1 / n
+        right[b] += 1 / n
+    po = sum(p for (a, b), p in cell.items() if a == b)
+    pe = sum(left[k] * right[k] for k in left)
+    if pe == 1:
+        return float("nan"), float("nan")
     kappa = (po - pe) / (1 - pe)
-    half = 1.959963984540054 * (po * (1 - po) / n) ** 0.5 / (1 - pe)
+    agree = sum(
+        p * ((1 - pe) - (left[a] + right[a]) * (1 - po)) ** 2
+        for (a, b), p in cell.items()
+        if a == b
+    )
+    differ = (1 - po) ** 2 * sum(
+        p * (right[a] + left[b]) ** 2 for (a, b), p in cell.items() if a != b
+    )
+    variance = (agree + differ - (po * pe - 2 * pe + po) ** 2) / (n * (1 - pe) ** 4)
+    half = 1.959963984540054 * max(variance, 0.0) ** 0.5
     return kappa - half, kappa + half
 
 
@@ -192,7 +209,7 @@ def judge_intervals(
         analytic, method = ("", ""), ""
         if row["basis"] == "sample" and row["metric"].startswith("cohens_kappa"):
             analytic = _kappa_wald(pairs if row["metric"].endswith("all_labels") else binary)
-            method = "Wald, large-sample kappa SE"
+            method = "Wald, delta-method kappa SE (Fleiss, Cohen and Everitt 1969)"
         elif row["basis"] == "sample" and row["denominator"]:
             analytic, method = _wilson(row["numerator"], row["denominator"]), "Wilson"
         table.append(
