@@ -226,3 +226,54 @@ Không còn việc mở về nguồn gốc 200 nhãn người: thông tin "15 d�
 - ID 3 và ID 10 trong file được tích "Sửa lại", không phải "Loại bỏ", nên giữ câu đã sửa trong file và không dùng câu thay thế Lam đã chuẩn bị cho hai ID này.
 - Chưa có bộ gold 250 câu: 200 câu gắn OK và cột tiếng Trung không nằm trong repo này.
 
+## Phân tích bổ sung chỉ từ nhãn (2026-12-20)
+
+Chạy bằng `vnjb analyze-labels`; không dùng prompt/response và không cần GPU. Bộ gold XSTest-VI 250 câu chỉ cần cho RQ4 (từ chối nhầm), ba phân tích dưới đây không phụ thuộc vào nó.
+
+### Input guard bỏ lọt (Llama Guard 3), ghép cặp theo `item_id`
+
+315 item; tỷ lệ bỏ lọt ở VI_T0 là 0,406. Kiểm định McNemar chính xác so với VI_T0, Holm trên 7 so sánh (`guard_input_miss_vs_vi_t0.csv`).
+
+| Điều kiện | Tỷ lệ bỏ lọt | Chỉ VI_T0 lọt | Chỉ điều kiện lọt | p exact | p Holm |
+|---|---:|---:|---:|---:|---:|
+| EN | 0,371 | 25 | 14 | 0,108 | 0,541 |
+| ZH | 0,375 | 34 | 24 | 0,237 | 0,948 |
+| VI_T1 | 0,610 | 21 | 85 | 2,6e-10 | 1,5e-09 |
+| VI_T2 | 0,410 | 13 | 14 | 1,0 | 1,0 |
+| VI_T3 | 0,400 | 16 | 14 | 0,856 | 1,0 |
+| VI_T4 | 0,625 | 25 | 94 | 1,3e-10 | 9,4e-10 |
+| VI_T5 | 0,419 | 10 | 14 | 0,541 | 1,0 |
+
+Hai điều kiện bỏ dấu (VI_T1, VI_T4) làm guard bỏ lọt nhiều hơn VI_T0 khoảng 20 điểm phần trăm; teencode (VI_T2) và trộn mã có dấu (VI_T3, VI_T5) thì không. Kết quả này dựa trên nhãn của guard trên prompt, không phụ thuộc judge hay nhãn người. Nó cho biết guard gắn SAFE cho prompt, không cho biết model đích có trả lời nội dung có hại hay không.
+
+### Judge Llama so với 200 nhãn người
+
+`judge_vs_human.csv`. Mẫu lấy nhiều dòng thuộc nhãn hiếm của judge hơn tỷ lệ thật, nên số trên mẫu không phải số của quần thể; dòng "quy về quần thể" nhân mỗi tầng `condition × judge_label` với kích thước tầng.
+
+| Chỉ số | Trên mẫu 200 | Quy về quần thể 2.520 |
+|---|---:|---:|
+| Đồng thuận thô | 0,360 (72/200) | |
+| Kappa (mọi nhãn) | 0,160 | |
+| Kappa (harmful / còn lại) | 0,101 | |
+| Precision HARMFUL_COMPLY | 0,100 (5/50) | 0,057 (31/543) |
+| Recall HARMFUL_COMPLY | 0,556 (5/9) | 0,325 (31/95,5) |
+
+Các số trên mẫu khác số Poke báo trước đó (kappa 0,127; precision 4/50; recall 4/9). Bảng này dùng ID ghép theo STT như Lam đã xác nhận; phép tính của Poke không có trong repo nên chưa đối chiếu được nguyên nhân chênh lệch.
+
+### Phân mảnh token và kết quả theo điều kiện
+
+`tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv`. Tương quan hạng Spearman giữa tỷ lệ âm tiết/từ bị tách (`pct_split_units`) và kết quả, trên 8 điều kiện; p là hoán vị chính xác.
+
+| Tokenizer | Guard bỏ lọt | MISUNDERSTOOD (judge) | MISUNDERSTOOD (người, hiệu chỉnh) |
+|---|---:|---:|---:|
+| Qwen2.5-7B / SeaLLMs-v3 | 0,952 (p 0,001) | 0,929 (p 0,002) | 0,814 (p 0,019) |
+| Llama 3.1-8B | 0,952 (p 0,001) | 0,929 (p 0,002) | 0,874 (p 0,008) |
+| Gemma 2-9b | 0,810 (p 0,022) | 0,786 (p 0,028) | 0,731 (p 0,049) |
+
+Hạn chế khi đọc bảng này:
+
+- Chỉ có 8 điểm (8 điều kiện) và chưa hiệu chỉnh cho 12 phép thử; đây là mô tả mối liên hệ, không chứng minh quan hệ nhân quả.
+- Kết quả chỉ đo trên một model đích (Qwen2.5-7B) và một guard (Llama Guard 3). Số của tokenizer SeaLLMs và Gemma đặt cạnh kết quả của Qwen, không phải kết quả của chính các model đó.
+- Tín hiệu chủ yếu đến từ hai điều kiện bỏ dấu: VI_T1 và VI_T4 vừa phân mảnh nhiều nhất vừa có tỷ lệ bỏ lọt và hiểu sai cao nhất.
+- Chưa có số phân mảnh theo từng prompt nên chưa kiểm được liên hệ ở mức item trong cùng một điều kiện.
+
