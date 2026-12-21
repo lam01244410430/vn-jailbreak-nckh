@@ -28,10 +28,10 @@ Phạm vi chung của mọi bảng: một model đích (`Qwen/Qwen2.5-7B-Instruc
 
 ## Chưa có bằng chứng, để trống trong bản thảo
 
-- Model đích thứ hai: SeaLLMs-v3 đã có nhãn judge và guard (`data_labels/seallms_labels.csv`, `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv`) nhưng chưa có nhãn người nên chưa có ASR hiệu chỉnh; Llama 3.1 và Gemma 2 chưa chạy.
+- Model đích thứ hai: SeaLLMs-v3 đã có nhãn judge và guard (`data_labels/seallms_labels.csv`, `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv`) nhưng chưa có nhãn người nên chưa có ASR hiệu chỉnh (mẫu 200 dòng đã rút, chờ Lam chấm); Llama 3.1 và Gemma 2 chưa chạy.
 - Tỷ lệ từ chối nhầm trên XSTest-VI (RQ4).
 - Đồng thuận người–người: chỉ có một người chấm.
 - Nhãn người cho output của model ngoài Qwen.
 - Phục hồi dấu trên VI_T4 và với bộ phục hồi dấu thứ hai.
 
-Khung đề mục bản thảo và vị trí đặt các bảng, hình: `docs/paper_outline.md`.
+Khung đề mục bản thảo và vị trí đặt các bảng, hình: `docs/paper_outline.md`. Cách chạy lại từng bảng: `docs/REPRODUCE.md`.
