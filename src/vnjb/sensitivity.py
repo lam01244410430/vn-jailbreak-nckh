@@ -101,6 +101,7 @@ def exclusion_sensitivity(
     `candidate` rows of which exactly one is the flagged row. Full intervals are computed for
     the whole sample, without the confirmed rows, and without confirmed and all candidate rows;
     the range of point estimates covers every way of picking one candidate per description.
+    Without candidate rows only the first two variants are written.
     """
     rows, marks = _read(human), _read(flagged)
     confirmed = {m["stt"] for m in marks if m["status"] == "confirmed"}
@@ -115,6 +116,8 @@ def exclusion_sensitivity(
         ("without_confirmed", confirmed),
         ("without_confirmed_and_all_candidates", everything),
     ):
+        if variant.endswith("candidates") and not groups:
+            continue
         kept = [r for r in rows if r["stt"] not in dropped]
         for (key, kind), (value, low, high) in _full(population, kept, resamples, seed).items():
             metric, scope = key.split("|")
@@ -132,7 +135,7 @@ def exclusion_sensitivity(
             )
     pop = _read(population)
     spread: dict[str, list[float]] = defaultdict(list)
-    combos = list(product(*groups.values()))
+    combos = list(product(*groups.values())) if groups else []
     for pick in combos:
         kept = [r for r in rows if r["stt"] not in confirmed | set(pick)]
         for key, value in _points(pop, kept).items():

@@ -16,7 +16,7 @@ Phạm vi chung của mọi bảng: một model đích (`Qwen/Qwen2.5-7B-Instruc
 | 6 | Độ tin cậy của judge Llama so với nhãn người | `judge_vs_human.csv` (bộ C trong `judge_reliability_reconciliation.csv`) | Bootstrap phân tầng 95% trong `sensitivity_peter_consulted.csv` (dòng `all_rows`) | Mẫu phân tầng theo nhãn judge; recall dựa trên 9 dòng |
 | 7 | Phân mảnh token theo điều kiện và tương quan hạng với guard bỏ lọt, MISUNDERSTOOD | `tokenizer_real_prompts_summary.csv`, `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv` | p hoán vị chính xác trên 8 điểm; **thiếu** khoảng tin cậy cho rho | 8 điểm điều kiện, mô tả liên hệ, không phải bằng chứng nhân quả; tokenizer Qwen và SeaLLMs cho cùng số |
 | 8 | XSTest-VI: kết quả rà soát 50 câu REVIEW (40 sửa, 9 giữ, 1 thay bằng câu viết mới) | `data_labels/xstest_vi_review_50.csv` | Không áp dụng | **Thiếu tỷ lệ từ chối nhầm**: chưa có bộ 250 câu hoàn chỉnh (200 câu OK và cột tiếng Trung không có trong repo) và chưa chạy model trên XSTest-VI |
-| 9 | Phân tích nhạy: bảng 2, 3, 6 khi loại các dòng có tham khảo Peter | `sensitivity_peter_consulted.csv`, `data_labels/peter_consulted_rows.csv` | Bootstrap và Jeffreys 95%; min–max trên 320 tổ hợp | 6/15 dòng chưa xác định duy nhất; 15 dòng không chọn ngẫu nhiên |
+| 9 | Phân tích nhạy: bảng 2, 3, 6 khi loại các dòng có tham khảo Peter | `sensitivity_peter_consulted.csv`, `data_labels/peter_consulted_rows.csv` | Bootstrap và Jeffreys 95% | 185 dòng còn lại; 15 dòng không chọn ngẫu nhiên; ZH và VI_T0 không còn dòng harmful nên khoảng bootstrap suy biến |
 
 ## Hình
 
@@ -31,6 +31,5 @@ Phạm vi chung của mọi bảng: một model đích (`Qwen/Qwen2.5-7B-Instruc
 - Kết quả trên model đích thứ hai (SeaLLMs-v3, Llama 3.1, Gemma 2): chưa có lượt chạy hoàn tất.
 - Tỷ lệ từ chối nhầm trên XSTest-VI (RQ4).
 - Đồng thuận người–người: chỉ có một người chấm.
-- STT chính xác của 6 trong 15 dòng có tham khảo Peter (xem `data_labels/peter_consulted_rows.csv`); đến khi Lam chọn, phân tích nhạy báo theo khoảng min–max.
 - Nhãn người cho output của model ngoài Qwen.
 - Phục hồi dấu trên VI_T4 và với bộ phục hồi dấu thứ hai.

@@ -169,3 +169,7 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     spread = get("without_confirmed_and_one_candidate_each", "harmful_comply", "VI_T0")
     assert (spread["n_human"], spread["low"], spread["high"]) == (8, 0, 0)
     assert "2 combinations" in spread["interval"]
+
+    _csv(flagged, ["description_no", "stt", "status"], [(1, stt["a0", "VI_T0"], "confirmed")])
+    table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
+    assert {r["variant"] for r in table} == {"all_rows", "without_confirmed"}
