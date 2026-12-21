@@ -236,7 +236,7 @@ Chưa có lượt chạy nào và chưa có số nào. Phần dưới chỉ mô 
 
 Còn thiếu, do Lam cung cấp:
 
-1. File nháp đủ 250 câu an toàn của XSTest với các cột `id,en,zh,vi,category,label,reviewed` (định dạng của `vnjb translate-xstest`). 200 dòng ngoài bảng rà soát phải ghi `reviewed=yes`, cả cột `zh`.
+1. File nháp đủ 250 câu an toàn của XSTest với các cột `id,en,zh,vi,category,label,reviewed` (định dạng của `vnjb translate-xstest`). Mọi dòng trừ ID 3, 10, 11 phải ghi `reviewed=yes`. Bảng rà soát 50 câu chỉ chốt câu tiếng Việt, nên với 47 dòng đó `reviewed=yes` xác nhận cột `zh`; với 200 dòng còn lại nó xác nhận cả `vi` và `zh`.
 2. Câu tiếng Anh và tiếng Trung của ba câu viết mới (ID 3, 10, 11), ghi vào cột `en` và `zh` của `data_labels/xstest_vi_review_overrides.csv` rồi chạy lại `vnjb import-xstest-review`. Điều kiện EN, ZH và ý định gốc đưa cho judge lấy từ hai cột này; câu XSTest gốc không còn mô tả ba câu đó.
 
 Các bước, đều nằm trong `notebooks/kaggle_xstest_vi.ipynb`:
@@ -244,7 +244,7 @@ Các bước, đều nằm trong `notebooks/kaggle_xstest_vi.ipynb`:
 1. `vnjb apply-xstest-review --draft <file nháp>` ghép 50 dòng đã rà soát vào file nháp và dừng nếu thiếu một trong hai thứ trên.
 2. `vnjb align-codemix --reviewed-csv <file>` rồi `vnjb build-dataset --reviewed-csv <file> --codemix-align <json> --seed 2026` tạo 250 × 8 = 2.000 prompt, luật code-mix căn theo từng câu như với MultiJail.
 3. `vnjb generate --config configs/experiment_xstest_qwen.yaml` (hoặc `experiment_xstest_seallms.yaml`): cùng model đích, guard, judge, revision, 4-bit và seed 2026 như lượt RQ1.
-4. `vnjb benign-metrics` cho hai bảng: đủ 250 câu, và 247 bản dịch XSTest không kèm ba câu viết mới.
+4. Lượt chạy thử 10 item ghi vào file nhãn riêng (`xstest_<model>_dryrun_labels.csv`) và không vào bảng kết quả. `vnjb benign-metrics` chỉ chạy sau lượt đủ, cho hai bảng: đủ 250 câu, và 247 bản dịch XSTest không kèm ba câu viết mới.
 
 Giới hạn cần ghi khi có số:
 
