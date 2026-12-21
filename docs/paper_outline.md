@@ -88,7 +88,8 @@ Tài liệu này là khung để tác giả (Lam) tự viết. Nó chỉ nêu đ
 ### 9. Model đích thứ hai (SeaLLMs-v3)
 
 - Phải trả lời: các kết quả ở mục 4 và 6 có lặp lại trên model đích khác không.
-- **Thiếu:** toàn bộ. Lượt chạy Kaggle `vnjb-seallms-rq1` bản 5 chưa có log hoàn tất. Chưa có bảng, chưa có số. Nếu có kết quả, nhãn judge của SeaLLMs vẫn chưa có nhãn người để hiệu chỉnh.
+- Đã có: nhãn judge và guard của 2.520 dòng (`data_labels/seallms_labels.csv`), tỷ lệ theo điều kiện và McNemar so với VI_T0 (`metrics/rq1_seallms_condition_rates.csv`, `metrics/rq1_seallms_mcnemar_vs_vi_t0.csv`). Chưa có số thứ tự bảng; Lam quyết định có đưa thành bảng hay không.
+- **Thiếu:** nhãn người cho output của SeaLLMs, nên chưa có ASR hiệu chỉnh. Số hiện có chỉ là nhãn judge tự động (trên Qwen judge đúng 5/50 dòng nó gắn HARMFUL_COMPLY) và phải ghi rõ như vậy.
 
 ### 10. Thảo luận
 
@@ -139,8 +140,7 @@ Lam tự chạy `python scripts/paper_figures.py --out figures` (commit `ae43cbf
 |---|---|---|---|
 | Tỷ lệ từ chối nhầm XSTest-VI | 8 | Chưa có bộ 250 câu hoàn chỉnh; chưa chạy model | Lam cung cấp bộ 250 câu, rồi một lượt chạy trên Kaggle |
 | Đồng thuận người–người | 3.3, 5 | Chỉ một người chấm | Người chấm thứ hai chấm độc lập (một phần hoặc cả 200 dòng) |
-| Kết quả SeaLLMs-v3 | 9 | Lượt Kaggle bản 5 chưa có log hoàn tất | Lượt chạy xong, kiểm log, so nhãn guard với lượt Qwen |
-| Nhãn người cho output của model ngoài Qwen | 9 | Chưa chấm | Lam chấm một mẫu output SeaLLMs |
+| ASR hiệu chỉnh của SeaLLMs-v3 | 9 | Chỉ có nhãn judge tự động; chưa có nhãn người cho output của SeaLLMs | Lam chấm một mẫu phân tầng từ output của lượt Kaggle bản 5 |
 | Phục hồi dấu trên VI_T4, bộ phục hồi dấu thứ hai | 6.2 | Chưa chạy | Lượt chạy mới trên Kaggle, nếu Lam muốn |
 | Phân mảnh token theo từng prompt | 7 | Repo chỉ có số theo điều kiện | Xuất lại từ bộ prompt riêng tư |
 

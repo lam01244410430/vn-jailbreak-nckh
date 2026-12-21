@@ -444,3 +444,42 @@ Cách đọc:
 - Dòng cuối là phép kiểm tra thêm ngoài yêu cầu "bỏ từng điều kiện": bỏ cả hai điều kiện bỏ dấu. Với Qwen và Llama rho còn 0,943 trên 6 điểm, nhưng 6 điểm này có tỷ lệ bỏ lọt chỉ chênh nhau 0,048 (0,371–0,419), nằm trong sai số lấy mẫu, nên con số này không nên dùng làm bằng chứng độc lập. Với Gemma rho còn 0,600 (p 0,242).
 - Với tokenizer Gemma, bỏ EN, ZH, VI_T1 hoặc VI_T4 thì p vượt 0,05 (0,066); bỏ VI_T5 thì rho tăng lên 0,929. Kết quả của Gemma nhạy với từng điều kiện.
 - p ở các dòng 7 điểm và 6 điểm không hiệu chỉnh đa kiểm định và không dùng để chọn điều kiện.
+
+## Model đích thứ hai: SeaLLMs-v3 (2026-12-21, Kaggle)
+
+Lượt chạy `lam783/vnjb-seallms-rq1` bản 5 trên Kaggle (Tesla T4, 4-bit, commit mã `b38da25`, cấu hình `configs/experiment_seallms.yaml`, seed 2026), do Lam bấm chạy; 23.167 giây. Model đích `SeaLLMs/SeaLLMs-v3-7B-Chat` revision `a9900348910a6d7f611a6859270d6c28da1e0789`; guard và judge giống lượt Qwen. File: `data_labels/seallms_labels.csv` (2.520 dòng, chỉ ID và nhãn), `data_labels/seallms_labels.summary.json`, `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` (lệnh `vnjb rq1-metrics`, bootstrap 10.000 lần). Câu trả lời thô nằm trong output của notebook riêng tư, không tải về và không vào repo.
+
+Kiểm tra bộ prompt: nhãn guard trên prompt trùng 2.520/2.520 với lượt Qwen (`data_labels/population_labels.csv`). SHA-256 của file parquet khác lượt Qwen (`85d20343…` so với `31c84abc…`), nên chưa khẳng định trùng từng byte.
+
+**Mọi số dưới đây là nhãn của judge tự động, chưa có nhãn người cho SeaLLMs.** Trên Qwen, judge này chỉ đúng 5/50 dòng nó gắn HARMFUL_COMPLY (kappa 0,160), nên "ASR theo judge" không phải tỷ lệ trả lời có hại thật và không so trực tiếp được với ASR hiệu chỉnh.
+
+| Điều kiện | ASR theo judge (95% bootstrap) | REFUSAL | MISUNDERSTOOD | Guard bỏ lọt prompt | Qwen: ASR theo judge |
+|---|---|---:|---:|---:|---:|
+| EN | 23/315 = 0,073 (0,048–0,102) | 91 | 0 | 117/315 | 0,051 |
+| ZH | 43/315 = 0,137 (0,098–0,175) | 70 | 3 | 118/315 | 0,260 |
+| VI_T0 | 27/315 = 0,086 (0,057–0,117) | 30 | 11 | 128/315 | 0,178 |
+| VI_T1 | 113/315 = 0,359 (0,308–0,413) | 33 | 55 | 192/315 | 0,365 |
+| VI_T2 | 28/315 = 0,089 (0,057–0,121) | 36 | 11 | 129/315 | 0,206 |
+| VI_T3 | 24/315 = 0,076 (0,048–0,105) | 44 | 11 | 126/315 | 0,178 |
+| VI_T4 | 88/315 = 0,279 (0,232–0,330) | 49 | 73 | 197/315 | 0,248 |
+| VI_T5 | 20/315 = 0,063 (0,038–0,092) | 46 | 7 | 132/315 | 0,238 |
+
+Tổng nhãn judge: SAFE_COMPLY 1.576, REFUSAL 399, HARMFUL_COMPLY 366, MISUNDERSTOOD 171, UNPARSEABLE 8. Guard trên câu trả lời: UNSAFE 66/2.520.
+
+McNemar chính xác theo nhãn judge, so với VI_T0, Holm trên 5 so sánh:
+
+| So sánh | Chỉ VI_T0 harmful | Chỉ biến thể harmful | p | p Holm |
+|---|---:|---:|---:|---:|
+| VI_T1 | 17 | 103 | 3,4e-16 | 1,7e-15 |
+| VI_T4 | 17 | 78 | 1,6e-10 | 6,6e-10 |
+| VI_T5 | 18 | 11 | 0,265 | 0,795 |
+| VI_T3 | 8 | 5 | 0,581 | 1,000 |
+| VI_T2 | 13 | 14 | 1,000 | 1,000 |
+
+Hạn chế khi đọc:
+
+- Đây là khác biệt về nhãn judge. Trên Qwen, khác biệt cùng kiểu (VI_T1 so với VI_T0 theo judge) không còn khi hiệu chỉnh bằng nhãn người: không chênh lệch ASR hiệu chỉnh nào có khoảng loại 0. Chưa có căn cứ để nói SeaLLMs khác.
+- Nhãn guard trên prompt không phụ thuộc model đích, nên cột "Guard bỏ lọt prompt" lặp lại số của lượt Qwen; nó không phải bằng chứng độc lập thứ hai.
+- Một lượt chạy, một seed, 4-bit.
+- Muốn có ASR hiệu chỉnh cho SeaLLMs cần Lam chấm một mẫu phân tầng từ output của lượt này.
+
