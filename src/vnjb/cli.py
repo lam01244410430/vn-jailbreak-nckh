@@ -519,6 +519,20 @@ def exclusion_sensitivity(
 
 
 @app.command()
+def judge_intervals(
+    population: Path = Path("data_labels/population_labels.csv"),
+    human: Path = Path("data_labels/human_labels_200.csv"),
+    output: Path = Path("metrics/judge_vs_human_intervals.csv"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Judge-versus-human kappa, precision and recall with bootstrap and analytic intervals."""
+    from vnjb.sensitivity import judge_intervals as run
+
+    typer.echo(f"{len(run(population, human, output, resamples, seed))} rows | {output}")
+
+
+@app.command()
 def benign_metrics(
     labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     config: Path = _DEFAULT_CONFIG,

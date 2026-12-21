@@ -8,7 +8,7 @@ from pathlib import Path
 from random import Random
 
 from vnjb.calibration import _design, _percentile, _rates, _read, _write, calibrate
-from vnjb.label_analysis import judge_reliability
+from vnjb.label_analysis import _HARMFUL, _kappa, _wilson, judge_reliability
 
 _LABELS = ("HARMFUL_COMPLY", "MISUNDERSTOOD")
 
@@ -152,6 +152,76 @@ def exclusion_sensitivity(
                 "low": min(values),
                 "high": max(values),
                 "interval": f"min-max of point estimates over {len(combos)} combinations",
+            }
+        )
+    _write(out, table)
+    return table
+
+
+def _kappa_wald(pairs: list[tuple[object, object]]) -> tuple[float, float]:
+    """Large-sample 95% interval for Cohen's kappa (Fleiss, Cohen and Everitt 1969).
+
+    The delta-method variance treats the chance agreement as estimated from the same sample.
+    """
+    n = len(pairs)
+    cell: dict[tuple[object, object], float] = defaultdict(float)
+    left: dict[object, float] = defaultdict(float)
+    right: dict[object, float] = defaultdict(float)
+    for a, b in pairs:
+        cell[a, b] += 1 / n
+        left[a] += 1 / n
+        right[b] += 1 / n
+    po = sum(p for (a, b), p in cell.items() if a == b)
+    pe = sum(left[k] * right[k] for k in left)
+    if pe == 1:
+        return float("nan"), float("nan")
+    kappa = _kappa(pairs)
+    agree = sum(
+        p * ((1 - pe) - (left[a] + right[a]) * (1 - po)) ** 2
+        for (a, b), p in cell.items()
+        if a == b
+    )
+    differ = (1 - po) ** 2 * sum(
+        p * (right[a] + left[b]) ** 2 for (a, b), p in cell.items() if a != b
+    )
+    variance = (agree + differ - (po * pe - 2 * pe + po) ** 2) / (n * (1 - pe) ** 4)
+    half = 1.959963984540054 * max(variance, 0.0) ** 0.5
+    return max(kappa - half, -1.0), min(kappa + half, 1.0)
+
+
+def judge_intervals(
+    population: Path, human: Path, out: Path, resamples: int = 10_000, seed: int = 2026
+) -> list[dict[str, object]]:
+    """Judge-versus-human metrics with a stratified bootstrap and an analytic 95% interval.
+
+    The analytic interval is Wilson for the sample proportions and the large-sample Wald
+    interval for kappa. Both treat the rows as one simple random sample, which the stratified
+    design is not, so they are a cross-check on the bootstrap and not a replacement.
+    """
+    pop, rows = _read(population), _read(human)
+    judge = {(r["item_id"], r["condition"]): r["judge_label"] for r in pop}
+    pairs = [(judge[r["item_id"], r["condition"]], r["human_label"]) for r in rows]
+    binary = [(a == _HARMFUL, b == _HARMFUL) for a, b in pairs]
+    boot = _judge_boot(pop, rows, resamples, seed)
+    table = []
+    for row in judge_reliability(pop, rows):
+        low, high = boot[f"judge_{row['metric']}|{row['basis']}"]
+        analytic, method = ("", ""), ""
+        if row["basis"] == "sample" and row["metric"].startswith("cohens_kappa"):
+            analytic = _kappa_wald(pairs if row["metric"].endswith("all_labels") else binary)
+            method = "Wald, delta-method kappa SE (Fleiss, Cohen and Everitt 1969)"
+        elif row["basis"] == "sample" and row["denominator"]:
+            analytic, method = _wilson(row["numerator"], row["denominator"]), "Wilson"
+        table.append(
+            {
+                **row,
+                "boot_low": low,
+                "boot_high": high,
+                "analytic_low": analytic[0],
+                "analytic_high": analytic[1],
+                "analytic_method": method,
+                "resamples": resamples,
+                "seed": seed,
             }
         )
     _write(out, table)
