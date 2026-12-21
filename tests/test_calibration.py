@@ -215,3 +215,14 @@ def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
     rows = read_human_sheet(path)
     assert sorted(r["item_id"] for r in rows) == ["a0", "a3", "a4"]
     assert sorted(r["row_index"] for r in rows) == [1, 2, 3]
+
+
+def test_export_annotation_refuses_other_models_sample(tmp_path: Path) -> None:
+    from vnjb.rq1 import export_annotation
+
+    sample = tmp_path / "sample.csv"
+    _csv(sample, ["item_id", "condition", "model_id"], [("mj-0", "EN", "other/model")])
+    out = Path.cwd() / "data/raw_outputs/_test_refused.csv"
+    with pytest.raises(ValueError, match="model_id differs"):
+        export_annotation(Path.cwd(), Path("configs/experiment_seallms.yaml"), sample, out)
+    assert not out.exists()
