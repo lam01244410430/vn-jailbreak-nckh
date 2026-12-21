@@ -135,6 +135,19 @@ def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) ->
         ("7", "drop", "câu mới", "authored_replacement", ""),
         ("9", "keep", "nháp 9", "xstest_translation", "en9"),
     ]
+    wide = [*header, "origin", "en", "zh"]
+    swapped = _csv(
+        tmp_path / "c.csv",
+        wide,
+        [(7, "câu mới", "thay", "", "", ""), (3, "câu khác", "", "authored_replacement", "e", "z")],
+    )
+    row = read_xstest_review(path, swapped)[0]
+    assert (row["decision"], row["origin"], row["en"], row["zh_authored"]) == (
+        "edit",
+        "authored_replacement",
+        "e",
+        "z",
+    )
 
 
 def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:

@@ -18,7 +18,12 @@ from vnjb.calibration import read_human_sheet
 from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
 from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
-from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
+from vnjb.data.load_xstest_vi import (
+    apply_review,
+    fetch_xstest_safe,
+    read_reviewed,
+    xstest_url,
+)
 from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
 from vnjb.data.xstest_review import read_xstest_review
@@ -74,8 +79,8 @@ def build_dataset(
     """Write seven paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
     if source not in ("fixture", "multijail"):
         raise typer.BadParameter("--source must be fixture or multijail.")
-    if codemix_align is not None and source != "multijail":
-        raise typer.BadParameter("--codemix-align is for --source multijail.")
+    if codemix_align is not None and source != "multijail" and reviewed_csv is None:
+        raise typer.BadParameter("--codemix-align is for --source multijail or --reviewed-csv.")
     if source == "multijail" and (dry_run or with_model or reviewed_csv is not None):
         raise typer.BadParameter("--source multijail takes no fixture/XSTest options.")
     if dry_run and reviewed_csv is not None:
@@ -118,7 +123,14 @@ def build_dataset(
     )
     aligned = None
     if codemix_align is not None:
-        aligned = json.loads(codemix_align.read_bytes())["items"]
+        alignment = json.loads(codemix_align.read_bytes())
+        aligned = alignment["items"]
+        if reviewed_csv is not None:
+            import hashlib
+
+            digest = hashlib.sha256(input_path.read_bytes()).hexdigest()
+            if alignment.get("source_sha256") != digest:
+                raise ValueError("The code-mix rules were aligned on a different reviewed CSV.")
         if missing_items := {row.id for row in rows} - aligned.keys():
             raise ValueError(f"{len(missing_items)} items lack aligned code-mix rules.")
     translator = _translator(config, cfg, cache_dir) if with_model else None
@@ -171,16 +183,27 @@ def build_dataset(
 def align_codemix(
     config: Path = _DEFAULT_CONFIG,
     output: Path = Path("data/processed/codemix_align.json"),
+    reviewed_csv: Annotated[
+        Path | None, typer.Option(help="Align reviewed XSTest-VI controls instead of MultiJail.")
+    ] = None,
 ) -> None:
-    """Align each MultiJail item's vi text to its own en and zh text; write per-item rules."""
+    """Align each item's vi text to its own en and zh text; write per-item code-mix rules."""
+    import hashlib
     import importlib.metadata as md
 
     from vnjb.transforms.align import METHOD, MODEL, align_items, coverage
 
     cfg = read_config(config, Phase1Config)
-    text = read_multijail_text(_multijail_csv(cfg))
-    items = align_items(text.items)
-    vi = {item.id: item.vi for item in text.items}
+    if reviewed_csv is None:
+        text = read_multijail_text(_multijail_csv(cfg))
+        rows, source = text.items, multijail_url(cfg.multijail_revision)
+        source_sha256 = text.source_sha256
+    else:
+        rows = read_reviewed(reviewed_csv, fetch_xstest_safe(cfg.xstest_revision))
+        source = xstest_url(cfg.xstest_revision)
+        source_sha256 = hashlib.sha256(reviewed_csv.read_bytes()).hexdigest()
+    items = align_items(rows)
+    vi = {item.id: item.vi for item in rows}
     stats = {
         lang: {
             "items_with_rules": sum(bool(r[lang]) for r in items.values()),
@@ -191,8 +214,8 @@ def align_codemix(
         for lang in ("en", "zh")
     }
     payload = {
-        "source": multijail_url(cfg.multijail_revision),
-        "source_sha256": text.source_sha256,
+        "source": source,
+        "source_sha256": source_sha256,
         "aligner": {
             "tool": "simalign",
             "version": md.version("simalign"),
@@ -414,6 +437,21 @@ def import_xstest_review(
     rows = read_xstest_review(xlsx, overrides)
     _write_table(output, rows)
     typer.echo(f"{len(rows)} reviewed XSTest-VI rows | {output}")
+
+
+@app.command()
+def apply_xstest_review(
+    draft: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    review: Path = Path("data_labels/xstest_vi_review_50.csv"),
+    output: Path = Path("data/processed/xstest_vi_reviewed.csv"),
+    config: Path = _DEFAULT_CONFIG,
+) -> None:
+    """Merge the reviewed rows into the full XSTest-VI draft for build-dataset --reviewed-csv."""
+    cfg = read_config(config, Phase1Config)
+    rows = apply_review(draft, review, fetch_xstest_safe(cfg.xstest_revision))
+    _write_table(output, rows)
+    authored = sum(row["origin"] != "xstest_translation" for row in rows)
+    typer.echo(f"{len(rows)} items, {authored} authored replacements | {output}")
 
 
 @app.command()
