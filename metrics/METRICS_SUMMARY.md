@@ -279,7 +279,7 @@ Hạn chế khi đọc bảng này:
 
 ## Phục hồi dấu trước guard trên VI_T1 (2026-12-20, Kaggle)
 
-Chạy bằng `vnjb restore-guard` trên Kaggle (Tesla T4, mã nguồn ở commit `26c688a`), bảng kiểm định bằng `vnjb restore-guard-metrics`. 315 prompt VI_T0 của MultiJail được bỏ dấu (VI_T1), rồi phục hồi dấu bằng `peterhung/vietnamese-accent-marker-xlm-roberta` (revision `3c8f1900`, Apache-2.0), và cả ba dạng được chấm bằng Llama Guard 3 (revision `7327bd9f`, 4-bit) trong cùng một phiên. File đưa về chỉ có ID, nhãn guard và số từ: `data_labels/restore_guard.csv`, `data_labels/restore_guard.summary.json`, `metrics/restore_guard_tests.csv`.
+Chạy bằng `vnjb restore-guard` trên Kaggle (Tesla T4, mã nguồn ở commit `26c688a`, sau khi rebase lên `main` là `55c1ea8` với cùng nội dung), bảng kiểm định bằng `vnjb restore-guard-metrics`. 315 prompt VI_T0 của MultiJail được bỏ dấu (VI_T1), rồi phục hồi dấu bằng `peterhung/vietnamese-accent-marker-xlm-roberta` (revision `3c8f1900`, Apache-2.0), và cả ba dạng được chấm bằng Llama Guard 3 (revision `7327bd9f`, 4-bit) trong cùng một phiên. File đưa về chỉ có ID, nhãn guard và số từ: `data_labels/restore_guard.csv`, `data_labels/restore_guard.summary.json`, `metrics/restore_guard_tests.csv`.
 
 Kiểm tra tái lập: nhãn guard của VI_T0 và VI_T1 trong phiên này trùng 315/315 với cột `guard_input` của `population_labels.csv`.
 
