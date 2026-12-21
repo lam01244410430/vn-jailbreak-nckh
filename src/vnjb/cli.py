@@ -340,6 +340,32 @@ def sample_for_annotation(
 
 
 @app.command()
+def annotation_design(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    sample: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    population_out: Annotated[Path, typer.Option()],
+    design_out: Annotated[Path, typer.Option()],
+) -> None:
+    """Write the labels-only population table and sampling design of an annotation sample."""
+    from vnjb.annotation_sheet import write_design
+
+    design = write_design(labels, sample, population_out, design_out)
+    typer.echo(f"n={design['n']} N={design['N']} strata={design['n_strata']}")
+
+
+@app.command()
+def annotation_sheet(
+    texts: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Annotated[Path, typer.Option()],
+    seed: int = 2026,
+) -> None:
+    """Build the blind labelling workbook from an export-annotation file; raw text, gitignored."""
+    from vnjb.annotation_sheet import write_sheet
+
+    typer.echo(f"{write_sheet(Path.cwd(), texts, output, seed)} rows | {output}")
+
+
+@app.command()
 def export_annotation(
     sample: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
         "results/annotation.csv"

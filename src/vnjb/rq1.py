@@ -463,6 +463,9 @@ def export_annotation(root: Path, config_path: Path, sample: Path, output: Path)
         ("item_id", "condition", "prompt", "intent_en", "response", "judge_label", "human_label")
     )
     for record in picked:
+        for field in ("model_id", "revision", "quantization"):
+            if record.get(field) not in (None, getattr(cfg, field)):
+                raise ValueError(f"The sample's {field} differs from the config's target model.")
         row = by_id[record["item_id"], record["condition"]]
         shard = gen / f"{_key(sig, row)}.json"
         if not shard.is_file():

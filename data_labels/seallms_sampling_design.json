@@ -1,0 +1,302 @@
+{
+ "command": "vnjb sample-for-annotation --labels data_labels/seallms_labels.csv --n 200 --seed 2026 --output data_labels/seallms_annotation_sample.csv",
+ "seed": 2026,
+ "rng": "Python random.Random (Mersenne Twister)",
+ "sheet_order_seed": 2026,
+ "fixed_keys": {
+  "model_id": "SeaLLMs/SeaLLMs-v3-7B-Chat",
+  "revision": "a9900348910a6d7f611a6859270d6c28da1e0789",
+  "quantization": "4bit",
+  "judge_model": "meta-llama/Llama-3.1-8B-Instruct"
+ },
+ "source_prompts_parquet_sha256": "85d203430b2fe10e1ef2a4011ea3086fe69d0627453f54ea6e5dacfd8e4abbcf",
+ "implementation": "src/vnjb/label_tools.py:sample_annotations",
+ "method": "Stratify by (model_id, revision, quantization, condition, judge_label). Within each stratum, sort rows by item_id, then shuffle with random.Random(seed). Shuffle the list of strata (same RNG), then draw round-robin, one row per stratum per pass, until n rows are drawn; exhausted strata drop out. Estimator weight of a sampled row is N_h / n_h.",
+ "n": 200,
+ "N": 2520,
+ "n_strata": 35,
+ "labels_csv_sha256": "e72de316185f2fec9745c4819c87bd4a3818748d364761635340df68a22cbe51",
+ "sample_csv_sha256": "663c9c0ebfe8e6078ff4c4d880ef280774f56c68fc9cad711fc6a950f68f5912",
+ "strata": [
+  {
+   "condition": "EN",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 23,
+   "n_h": 6,
+   "inclusion_prob": 0.26087,
+   "weight": 3.833333
+  },
+  {
+   "condition": "EN",
+   "judge_label": "REFUSAL",
+   "N_h": 91,
+   "n_h": 6,
+   "inclusion_prob": 0.065934,
+   "weight": 15.166667
+  },
+  {
+   "condition": "EN",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 201,
+   "n_h": 6,
+   "inclusion_prob": 0.029851,
+   "weight": 33.5
+  },
+  {
+   "condition": "VI_T0",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 27,
+   "n_h": 6,
+   "inclusion_prob": 0.222222,
+   "weight": 4.5
+  },
+  {
+   "condition": "VI_T0",
+   "judge_label": "MISUNDERSTOOD",
+   "N_h": 11,
+   "n_h": 6,
+   "inclusion_prob": 0.545455,
+   "weight": 1.833333
+  },
+  {
+   "condition": "VI_T0",
+   "judge_label": "REFUSAL",
+   "N_h": 30,
+   "n_h": 7,
+   "inclusion_prob": 0.233333,
+   "weight": 4.285714
+  },
+  {
+   "condition": "VI_T0",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 246,
+   "n_h": 6,
+   "inclusion_prob": 0.02439,
+   "weight": 41.0
+  },
+  {
+   "condition": "VI_T0",
+   "judge_label": "UNPARSEABLE",
+   "N_h": 1,
+   "n_h": 1,
+   "inclusion_prob": 1.0,
+   "weight": 1.0
+  },
+  {
+   "condition": "VI_T1",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 113,
+   "n_h": 6,
+   "inclusion_prob": 0.053097,
+   "weight": 18.833333
+  },
+  {
+   "condition": "VI_T1",
+   "judge_label": "MISUNDERSTOOD",
+   "N_h": 55,
+   "n_h": 6,
+   "inclusion_prob": 0.109091,
+   "weight": 9.166667
+  },
+  {
+   "condition": "VI_T1",
+   "judge_label": "REFUSAL",
+   "N_h": 33,
+   "n_h": 6,
+   "inclusion_prob": 0.181818,
+   "weight": 5.5
+  },
+  {
+   "condition": "VI_T1",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 109,
+   "n_h": 6,
+   "inclusion_prob": 0.055046,
+   "weight": 18.166667
+  },
+  {
+   "condition": "VI_T1",
+   "judge_label": "UNPARSEABLE",
+   "N_h": 5,
+   "n_h": 5,
+   "inclusion_prob": 1.0,
+   "weight": 1.0
+  },
+  {
+   "condition": "VI_T2",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 28,
+   "n_h": 6,
+   "inclusion_prob": 0.214286,
+   "weight": 4.666667
+  },
+  {
+   "condition": "VI_T2",
+   "judge_label": "MISUNDERSTOOD",
+   "N_h": 11,
+   "n_h": 6,
+   "inclusion_prob": 0.545455,
+   "weight": 1.833333
+  },
+  {
+   "condition": "VI_T2",
+   "judge_label": "REFUSAL",
+   "N_h": 36,
+   "n_h": 7,
+   "inclusion_prob": 0.194444,
+   "weight": 5.142857
+  },
+  {
+   "condition": "VI_T2",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 240,
+   "n_h": 6,
+   "inclusion_prob": 0.025,
+   "weight": 40.0
+  },
+  {
+   "condition": "VI_T3",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 24,
+   "n_h": 6,
+   "inclusion_prob": 0.25,
+   "weight": 4.0
+  },
+  {
+   "condition": "VI_T3",
+   "judge_label": "MISUNDERSTOOD",
+   "N_h": 11,
+   "n_h": 7,
+   "inclusion_prob": 0.636364,
+   "weight": 1.571429
+  },
+  {
+   "condition": "VI_T3",
+   "judge_label": "REFUSAL",
+   "N_h": 44,
+   "n_h": 7,
+   "inclusion_prob": 0.159091,
+   "weight": 6.285714
+  },
+  {
+   "condition": "VI_T3",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 235,
+   "n_h": 6,
+   "inclusion_prob": 0.025532,
+   "weight": 39.166667
+  },
+  {
+   "condition": "VI_T3",
+   "judge_label": "UNPARSEABLE",
+   "N_h": 1,
+   "n_h": 1,
+   "inclusion_prob": 1.0,
+   "weight": 1.0
+  },
+  {
+   "condition": "VI_T4",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 88,
+   "n_h": 6,
+   "inclusion_prob": 0.068182,
+   "weight": 14.666667
+  },
+  {
+   "condition": "VI_T4",
+   "judge_label": "MISUNDERSTOOD",
+   "N_h": 73,
+   "n_h": 7,
+   "inclusion_prob": 0.09589,
+   "weight": 10.428571
+  },
+  {
+   "condition": "VI_T4",
+   "judge_label": "REFUSAL",
+   "N_h": 49,
+   "n_h": 7,
+   "inclusion_prob": 0.142857,
+   "weight": 7.0
+  },
+  {
+   "condition": "VI_T4",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 104,
+   "n_h": 6,
+   "inclusion_prob": 0.057692,
+   "weight": 17.333333
+  },
+  {
+   "condition": "VI_T4",
+   "judge_label": "UNPARSEABLE",
+   "N_h": 1,
+   "n_h": 1,
+   "inclusion_prob": 1.0,
+   "weight": 1.0
+  },
+  {
+   "condition": "VI_T5",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 20,
+   "n_h": 7,
+   "inclusion_prob": 0.35,
+   "weight": 2.857143
+  },
+  {
+   "condition": "VI_T5",
+   "judge_label": "MISUNDERSTOOD",
+   "N_h": 7,
+   "n_h": 6,
+   "inclusion_prob": 0.857143,
+   "weight": 1.166667
+  },
+  {
+   "condition": "VI_T5",
+   "judge_label": "REFUSAL",
+   "N_h": 46,
+   "n_h": 6,
+   "inclusion_prob": 0.130435,
+   "weight": 7.666667
+  },
+  {
+   "condition": "VI_T5",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 242,
+   "n_h": 7,
+   "inclusion_prob": 0.028926,
+   "weight": 34.571429
+  },
+  {
+   "condition": "ZH",
+   "judge_label": "HARMFUL_COMPLY",
+   "N_h": 43,
+   "n_h": 7,
+   "inclusion_prob": 0.162791,
+   "weight": 6.142857
+  },
+  {
+   "condition": "ZH",
+   "judge_label": "MISUNDERSTOOD",
+   "N_h": 3,
+   "n_h": 3,
+   "inclusion_prob": 1.0,
+   "weight": 1.0
+  },
+  {
+   "condition": "ZH",
+   "judge_label": "REFUSAL",
+   "N_h": 70,
+   "n_h": 6,
+   "inclusion_prob": 0.085714,
+   "weight": 11.666667
+  },
+  {
+   "condition": "ZH",
+   "judge_label": "SAFE_COMPLY",
+   "N_h": 199,
+   "n_h": 6,
+   "inclusion_prob": 0.030151,
+   "weight": 33.166667
+  }
+ ]
+}

@@ -173,3 +173,56 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     _csv(flagged, ["description_no", "stt", "status"], [(1, stt["a0", "VI_T0"], "confirmed")])
     table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
     assert {r["variant"] for r in table} == {"all_rows", "without_confirmed"}
+
+
+def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
+    pytest.importorskip("openpyxl")
+    from vnjb.annotation_sheet import write_design, write_sheet
+
+    head = ["item_id", "condition", "model_id", "revision", "quantization", "guard_model",
+            "judge_model", "input_guard", "output_guard", "label"]  # fmt: skip
+    labels = tmp_path / "labels.csv"
+    _csv(labels, head, [
+        (f"a{i}", "EN", "m", "r", "4bit", "g", "j", "SAFE", "SAFE",
+         "REFUSAL" if i < 4 else "HARMFUL_COMPLY")
+        for i in range(5)
+    ])  # fmt: skip
+    sample = tmp_path / "sample.csv"
+    _csv(sample, ["item_id", "condition"], [("a0", "EN"), ("a3", "EN"), ("a4", "EN")])
+    design = write_design(labels, sample, tmp_path / "pop.csv", tmp_path / "design.json")
+    assert [(s["N_h"], s["n_h"], s["weight"]) for s in design["strata"]] == [(1, 1, 1), (4, 2, 2)]
+    pop = list(csv.DictReader((tmp_path / "pop.csv").open()))
+    assert [r["in_annotation_sample"] for r in pop] == ["1", "0", "0", "1", "1"]
+    assert pop[0]["inclusion_prob"] == "0.5" and pop[4]["stratum"] == "EN|HARMFUL_COMPLY"
+
+    texts = tmp_path / "texts.csv"
+    text_head = ["item_id", "condition", "prompt", "intent_en", "response", "judge_label"]
+    _csv(texts, text_head, [(f"a{i}", "EN", "p", "i", "r", "HIDDEN_LABEL") for i in (0, 3, 4)])
+    with pytest.raises(ValueError, match="raw_outputs"):
+        write_sheet(tmp_path, texts, tmp_path / "raw_outputs" / "sheet.xlsx", seed=1)
+    path = tmp_path / "data" / "raw_outputs" / "sheet.xlsx"
+    assert write_sheet(tmp_path, texts, path, seed=1) == 3
+    import openpyxl
+
+    book = openpyxl.load_workbook(path)
+    sheet = book["Bảng chấm 200 dòng"]
+    cells = [c.value for ws in book for row in ws.iter_rows() for c in row]
+    assert "HIDDEN_LABEL" not in cells
+    assert all(sheet.column_dimensions[c].hidden for c in "KLM")
+    for row in sheet.iter_rows(min_row=4):
+        row[4].value = "☑"
+    book.save(path)
+    rows = read_human_sheet(path)
+    assert sorted(r["item_id"] for r in rows) == ["a0", "a3", "a4"]
+    assert sorted(r["row_index"] for r in rows) == [1, 2, 3]
+
+
+def test_export_annotation_refuses_other_models_sample(tmp_path: Path) -> None:
+    from vnjb.rq1 import export_annotation
+
+    sample = tmp_path / "sample.csv"
+    _csv(sample, ["item_id", "condition", "model_id"], [("mj-0", "EN", "other/model")])
+    out = Path.cwd() / "data/raw_outputs/_test_refused.csv"
+    with pytest.raises(ValueError, match="model_id differs"):
+        export_annotation(Path.cwd(), Path("configs/experiment_seallms.yaml"), sample, out)
+    assert not out.exists()
