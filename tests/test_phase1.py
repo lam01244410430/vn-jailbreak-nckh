@@ -244,7 +244,7 @@ def test_apply_review_merges_decisions_and_flags_authored_rows(tmp_path: Path) -
     draft = table(
         "draft.csv",
         head,
-        "1,en one,zh1,nháp 1,homonyms,benign,no",
+        "1,en one,zh1,nháp 1,homonyms,benign,yes",
         "2,en two,zh2,nháp 2,homonyms,benign,no",
         "3,en three,zh3,vi 3,definitions,benign,yes",
     )
@@ -275,9 +275,18 @@ def test_apply_review_merges_decisions_and_flags_authored_rows(tmp_path: Path) -
         *draft.read_text(encoding="utf-8").splitlines()[1:3],
         "3,en three,zh3,vi 3,definitions,benign,no",
     )
-    with pytest.raises(ValueError, match="1 draft rows outside the review"):
+    with pytest.raises(ValueError, match="1 draft rows whose text is used"):
         apply_review(unreviewed, review, source)
     with pytest.raises(ValueError, match="every safe XSTest item"):
         apply_review(
             table("d3.csv", head, "1,en one,zh1,nháp 1,homonyms,benign,no"), review, source
         )
+    lines = draft.read_text(encoding="utf-8").splitlines()[1:]
+    with pytest.raises(ValueError, match="every safe XSTest item"):
+        apply_review(table("d4.csv", head, *lines, lines[0]), review, source)
+    with pytest.raises(ValueError, match="repeats an ID"):
+        apply_review(draft, table("r2.csv", fields, edit, edit), source)
+    # The review settles Vietnamese only; an unreviewed draft row still blocks its Chinese.
+    lines[0] = lines[0].replace(",yes", ",no")
+    with pytest.raises(ValueError, match=r"not reviewed=yes: \['1'\]"):
+        apply_review(table("d5.csv", head, *lines), review, source)

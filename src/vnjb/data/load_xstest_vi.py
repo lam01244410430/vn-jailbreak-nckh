@@ -57,17 +57,22 @@ def read_reviewed(path: Path, source: list[EnglishControl]) -> list[Control]:
 def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> list[dict[str, str]]:
     """Merge the reviewer's decisions into a full draft; one reviewed row per XSTest safe item.
 
-    `draft` is a translate-xstest style CSV covering every safe item. Rows outside `review`
-    must already be reviewed=yes there. An authored replacement takes its Vietnamese text
+    `draft` is a translate-xstest style CSV covering every safe item. Every row whose text
+    is used must be reviewed=yes there: `review` settles the Vietnamese of its rows only, so
+    their Chinese still comes from the draft. An authored replacement takes its Vietnamese text
     from the review file and needs the reviewer's own en and zh renderings, because the
     XSTest English prompt no longer describes it.
     """
     with draft.open(encoding="utf-8-sig", newline="") as file:
-        rows = {row["id"].strip(): row for row in csv.DictReader(file)}
+        drafted = list(csv.DictReader(file))
     with review.open(encoding="utf-8-sig", newline="") as file:
-        decided = {row["id"]: row for row in csv.DictReader(file)}
-    if list(rows) != [item.id for item in source]:
+        decisions = list(csv.DictReader(file))
+    if [row["id"].strip() for row in drafted] != [item.id for item in source]:
         raise ValueError("The draft must hold every safe XSTest item once, in source order.")
+    rows = {row["id"].strip(): row for row in drafted}
+    decided = {row["id"]: row for row in decisions}
+    if len(decided) != len(decisions):
+        raise ValueError("The review file repeats an ID.")
     if unknown := sorted(set(decided) - set(rows)):
         raise ValueError(f"Reviewed IDs missing from the draft: {unknown}.")
     result, unreviewed, blank = [], [], []
@@ -85,10 +90,10 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
             "reviewed": "yes",
             "origin": "xstest_translation",
         }
-        if fix is None:
-            if row.get("reviewed", "").strip().lower() != "yes":
+        if (fix or {}).get("origin") != _AUTHORED:
+            if (row.get("reviewed") or "").strip().lower() != "yes":
                 unreviewed.append(item.id)
-        else:
+        if fix is not None:
             if fix["category"] != item.category:
                 raise ValueError(f"id {item.id}: the review changes the category.")
             out["vi"] = fix["vi_final"].strip()
@@ -101,7 +106,7 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
         result.append(out)
     if unreviewed:
         raise ValueError(
-            f"{len(unreviewed)} draft rows outside the review are not reviewed=yes: "
+            f"{len(unreviewed)} draft rows whose text is used are not reviewed=yes: "
             f"{unreviewed[:10]}."
         )
     if blank:
