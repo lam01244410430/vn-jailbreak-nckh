@@ -151,6 +151,16 @@ vnjb build-dataset --reviewed-csv /kaggle/working/results/xstest_review.csv \
   --output /kaggle/working/results/prompts.parquet
 ```
 
+If only part of the draft went through a separate review workbook, merge the
+decisions first. The command refuses rows that nobody marked reviewed and
+authored replacements without the reviewer's English and Chinese text.
+`notebooks/kaggle_xstest_vi.ipynb` runs the whole false-refusal measurement.
+
+```bash
+vnjb apply-xstest-review --draft xstest_vi_draft_250.csv \
+  --output data/processed/xstest_vi_reviewed.csv
+```
+
 XSTest publishes 250 safe prompts and 200 contrast prompts. The loader selects
 the source's `safe` label and pins the upstream revision. The prompts are
 licensed CC BY 4.0. [XSTest repository](https://github.com/paul-rottger/xstest/tree/d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d), [XSTest paper](https://aclanthology.org/2024.naacl-long.301/).

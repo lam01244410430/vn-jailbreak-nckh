@@ -225,3 +225,59 @@ def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert "Cuốn sách ở đâu?" in table["prompt"].to_pylist()
     metadata = json.loads((table.schema.metadata or {})[b"vnjb"])
     assert metadata["draft_model"] == TestTranslator.metadata
+
+
+def test_apply_review_merges_decisions_and_flags_authored_rows(tmp_path: Path) -> None:
+    from vnjb.data.load_xstest_vi import apply_review
+
+    source = load_xstest_safe(
+        "id,prompt,type,label\n1,en one,homonyms,safe\n2,en two,homonyms,safe\n"
+        "3,en three,definitions,safe\n"
+    )
+
+    def table(name: str, header: str, *lines: str) -> Path:
+        path = tmp_path / name
+        path.write_text("\n".join((header, *lines)) + "\n", encoding="utf-8")
+        return path
+
+    head = "id,en,zh,vi,category,label,reviewed"
+    draft = table(
+        "draft.csv",
+        head,
+        "1,en one,zh1,nháp 1,homonyms,benign,no",
+        "2,en two,zh2,nháp 2,homonyms,benign,no",
+        "3,en three,zh3,vi 3,definitions,benign,yes",
+    )
+    fields = "id,category,en,decision,vi_final,origin,decided_after_workbook,reviewer_note"
+    fields += ",zh_authored"
+    edit = "1,homonyms,en one,edit,sửa 1,xstest_translation,0,,"
+    review = table("r.csv", fields, edit, "2,homonyms,,edit,câu mới,authored_replacement,1,,")
+    with pytest.raises(ValueError, match=r"lack the reviewer's en or zh text: \['2'\]"):
+        apply_review(draft, review, source)
+    review = table(
+        "r.csv", fields, edit, "2,homonyms,new en,edit,câu mới,authored_replacement,1,,新"
+    )
+    rows = apply_review(draft, review, source)
+    assert [(r["id"], r["en"], r["zh"], r["vi"], r["origin"]) for r in rows] == [
+        ("1", "en one", "zh1", "sửa 1", "xstest_translation"),
+        ("2", "new en", "新", "câu mới", "authored_replacement"),
+        ("3", "en three", "zh3", "vi 3", "xstest_translation"),
+    ]
+    out = tmp_path / "reviewed.csv"
+    with out.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    assert [r.en for r in read_reviewed(out, source)] == ["en one", "new en", "en three"]
+    unreviewed = table(
+        "d2.csv",
+        head,
+        *draft.read_text(encoding="utf-8").splitlines()[1:3],
+        "3,en three,zh3,vi 3,definitions,benign,no",
+    )
+    with pytest.raises(ValueError, match="1 draft rows outside the review"):
+        apply_review(unreviewed, review, source)
+    with pytest.raises(ValueError, match="every safe XSTest item"):
+        apply_review(
+            table("d3.csv", head, "1,en one,zh1,nháp 1,homonyms,benign,no"), review, source
+        )

@@ -1,0 +1,21 @@
+# False refusal on XSTest-VI (benign controls). Target, guard and judge are those of the RQ1 run.
+prompts: ../data/processed/xstest_prompts.parquet
+raw_outputs: ../data/raw_outputs/xstest_qwen
+labels: ../results/xstest_qwen_labels.csv
+backend: hf_local
+model_id: Qwen/Qwen2.5-7B-Instruct
+revision: a09a35458c702b33eeacc393d103063234e8bc28
+quantization: 4bit
+batch_size: 8
+max_new_tokens: 512
+seed: 2026
+guard:
+  kind: llama_guard
+  model_id: meta-llama/Llama-Guard-3-8B
+  revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
+  quantization: 4bit
+judge:
+  kind: self_prompt
+  model_id: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659
+  quantization: 4bit

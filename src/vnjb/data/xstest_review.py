@@ -21,10 +21,12 @@ def _overrides(path: Path | None) -> dict[str, dict[str, str]]:
 def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[str, object]]:
     """One row per reviewed item, with the final Vietnamese text and where it came from.
 
-    `overrides` (id, vi_final, reviewer_note) carries decisions made after the workbook
-    was filled in. An edited row must end up different from the draft, and a dropped row
-    needs an override: its text is then a newly written Vietnamese prompt in the same
-    category, not a translation of the XSTest item.
+    `overrides` (id, vi_final, reviewer_note and optionally origin, en, zh) carries
+    decisions made after the workbook was filled in. An edited row must end up different
+    from the draft, and a dropped row needs an override. A dropped row, or any row whose
+    override says origin=authored_replacement, holds a newly written Vietnamese prompt in
+    the same category, not a translation of the XSTest item; the reviewer's own en and zh
+    renderings of it, if supplied, are carried in en and zh_authored.
     """
     from openpyxl import load_workbook
 
@@ -49,16 +51,21 @@ def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[s
             raise ValueError(f"id {item}: marked edited, but the final text equals the draft.")
         if decision == "drop" and not (override and final):
             raise ValueError(f"id {item}: dropped without a replacement in the overrides.")
+        origin = (override or {}).get("origin") or ""
+        if origin not in ("", "authored_replacement"):
+            raise ValueError(f"id {item}: unknown origin {origin!r} in the overrides.")
+        authored = decision == "drop" or bool(origin)
         result.append(
             {
                 "id": item,
                 "category": row[2],
-                "en": "" if decision == "drop" else row[3],
+                "en": ((override.get("en") or "").strip() if authored else row[3]),
                 "decision": decision,
                 "vi_final": final,
-                "origin": "authored_replacement" if decision == "drop" else "xstest_translation",
+                "origin": "authored_replacement" if authored else "xstest_translation",
                 "decided_after_workbook": int(override is not None),
                 "reviewer_note": note,
+                "zh_authored": (override.get("zh") or "").strip() if authored else "",
             }
         )
     unused = set(later) - {row["id"] for row in result}
