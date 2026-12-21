@@ -118,15 +118,15 @@ def write_design(labels: Path, sample: Path, population_out: Path, design_out: P
     return design
 
 
-def write_sheet(texts: Path, output: Path, seed: int) -> int:
+def write_sheet(root: Path, texts: Path, output: Path, seed: int) -> int:
     """Build the blind workbook (no judge/guard label, hidden IDs) from the raw-text export."""
     from openpyxl import Workbook
     from openpyxl.formatting.rule import CellIsRule, FormulaRule
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.worksheet.datavalidation import DataValidation
 
-    if "raw_outputs" not in output.resolve().parts:
-        raise ValueError("The workbook holds raw text; keep it under data/raw_outputs.")
+    if not output.resolve().is_relative_to(root.resolve() / "data/raw_outputs"):
+        raise ValueError("The workbook holds raw text; keep it in data/raw_outputs.")
     with texts.open(encoding="utf-8-sig", newline="") as file:
         rows = list(enumerate(csv.DictReader(file), start=1))
     Random(seed).shuffle(rows)

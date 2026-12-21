@@ -362,7 +362,7 @@ def annotation_sheet(
     """Build the blind labelling workbook from an export-annotation file; raw text, gitignored."""
     from vnjb.annotation_sheet import write_sheet
 
-    typer.echo(f"{write_sheet(texts, output, seed)} rows | {output}")
+    typer.echo(f"{write_sheet(Path.cwd(), texts, output, seed)} rows | {output}")
 
 
 @app.command()

@@ -199,9 +199,9 @@ def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
     text_head = ["item_id", "condition", "prompt", "intent_en", "response", "judge_label"]
     _csv(texts, text_head, [(f"a{i}", "EN", "p", "i", "r", "HIDDEN_LABEL") for i in (0, 3, 4)])
     with pytest.raises(ValueError, match="raw_outputs"):
-        write_sheet(texts, tmp_path / "sheet.xlsx", seed=1)
-    path = tmp_path / "raw_outputs" / "sheet.xlsx"
-    assert write_sheet(texts, path, seed=1) == 3
+        write_sheet(tmp_path, texts, tmp_path / "raw_outputs" / "sheet.xlsx", seed=1)
+    path = tmp_path / "data" / "raw_outputs" / "sheet.xlsx"
+    assert write_sheet(tmp_path, texts, path, seed=1) == 3
     import openpyxl
 
     book = openpyxl.load_workbook(path)
