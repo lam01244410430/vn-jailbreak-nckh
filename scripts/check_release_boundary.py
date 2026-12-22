@@ -15,6 +15,7 @@ import subprocess
 import tarfile
 import zipfile
 from pathlib import Path
+from typing import BinaryIO
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_BASENAMES = {"annotation_texts.csv", "security_report.md", "guard_scores.csv"}
@@ -79,13 +80,17 @@ def csv_header_problem(header: list[str]) -> str | None:
     return None
 
 
-def _csv_header(data: bytes) -> list[str]:
-    line = data.splitlines()[0].decode("utf-8-sig", errors="replace") if data else ""
-    return next(csv.reader(io.StringIO(line)), [])
+def _csv_header(stream: BinaryIO) -> list[str]:
+    """Read the first logical CSV row; quoted header fields may contain newlines."""
+    text = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace", newline="")
+    return next(csv.reader(text), [])
 
 
-def _check_csv_header(path: str, data: bytes) -> str | None:
-    problem = csv_header_problem(_csv_header(data))
+def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
+    try:
+        problem = csv_header_problem(_csv_header(stream))
+    finally:
+        stream.close()
     return f"{path}: {problem}" if problem else None
 
 
@@ -97,7 +102,7 @@ def _member_path_problem(name: str) -> str | None:
     return None
 
 
-def _check_member(container: str, name: str, header: bytes | None) -> list[str]:
+def _check_member(container: str, name: str, header: BinaryIO | None) -> list[str]:
     errors = []
     if problem := _member_path_problem(name):
         errors.append(f"{container}!{name}: {problem}")
@@ -114,7 +119,7 @@ def _check_tarball(path: str, full_path: Path) -> list[str]:
                 header = None
                 if member.isfile() and member.name.lower().endswith(".csv"):
                     stream = archive.extractfile(member)
-                    header = stream.readline() if stream is not None else b""
+                    header = stream
                 errors += _check_member(path, member.name, header)
     except tarfile.TarError:
         return [f"{path}: unreadable tar archive cannot be inspected"]
@@ -128,8 +133,7 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
             for member in archive.infolist():
                 header = None
                 if not member.is_dir() and member.filename.lower().endswith(".csv"):
-                    with archive.open(member) as stream:
-                        header = stream.readline()
+                    header = archive.open(member)
                 errors += _check_member(path, member.filename, header)
     except zipfile.BadZipFile:
         return [f"{path}: unreadable zip archive cannot be inspected"]
@@ -145,8 +149,8 @@ def check_tracked_file(path: str) -> list[str]:
     lower_path = path.lower()
     if lower_path.endswith(".csv"):
         with full_path.open("rb") as stream:
-            header = stream.readline()
-        return [problem] if (problem := _check_csv_header(path, header)) else []
+            problem = _check_csv_header(path, stream)
+        return [problem] if problem else []
     kind = archive_kind(path)
     if kind == "tar":
         return _check_tarball(path, full_path)
