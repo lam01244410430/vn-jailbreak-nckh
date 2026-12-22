@@ -29,5 +29,8 @@ jobs:
       - name: Lint
         run: python -m ruff check src tests scripts
 
+      - name: Validate notebook templates
+        run: python scripts/check_notebooks.py
+
       - name: Test
         run: python -m pytest -q
