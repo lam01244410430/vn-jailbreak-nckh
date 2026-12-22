@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Annotated
 
@@ -11,23 +12,32 @@ import yaml
 from pydantic import TypeAdapter
 
 from vnjb.benign_metrics import write_benign_metrics
-from vnjb.calibration_inputs import validate_calibration_inputs
+from vnjb.calibration import _write as _write_table
+from vnjb.calibration import calibrate as _calibrate
+from vnjb.calibration import read_human_sheet
 from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
 from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
-from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
+from vnjb.data.load_xstest_vi import (
+    apply_review,
+    fetch_xstest_safe,
+    read_reviewed,
+    xstest_url,
+)
 from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
+from vnjb.data.xstest_review import read_xstest_review
 from vnjb.defense.guard_eval import run_defense_guard
 from vnjb.defense.metrics import defense_guard_tables
 from vnjb.fixture_rq1 import run_fixture
+from vnjb.label_analysis import analyze as _analyze
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
-from vnjb.label_workbook import write_human_label_agreement, write_human_labels
 from vnjb.models.cache import atomic_file
 from vnjb.models.hf_local import LocalTranslator
-from vnjb.rq1 import run_rq1
+from vnjb.restore_guard import RESTORER_ID, RESTORER_REVISION, AccentRestorer, restore_tests
+from vnjb.restore_guard import restore_guard as _restore_guard
+from vnjb.rq1 import Rq1Config, _guard_labels, _Models, run_rq1
 from vnjb.rq1_metrics import rq1_tables
-from vnjb.xstest_review import write_xstest_review_validation
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 _DEFAULT_CONFIG = Path("configs/phase1.yaml")
@@ -71,8 +81,8 @@ def build_dataset(
     """Write seven paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
     if source not in ("fixture", "multijail"):
         raise typer.BadParameter("--source must be fixture or multijail.")
-    if codemix_align is not None and source != "multijail":
-        raise typer.BadParameter("--codemix-align is for --source multijail.")
+    if codemix_align is not None and source != "multijail" and reviewed_csv is None:
+        raise typer.BadParameter("--codemix-align is for --source multijail or --reviewed-csv.")
     if source == "multijail" and (dry_run or with_model or reviewed_csv is not None):
         raise typer.BadParameter("--source multijail takes no fixture/XSTest options.")
     if dry_run and reviewed_csv is not None:
@@ -115,7 +125,14 @@ def build_dataset(
     )
     aligned = None
     if codemix_align is not None:
-        aligned = json.loads(codemix_align.read_bytes())["items"]
+        alignment = json.loads(codemix_align.read_bytes())
+        aligned = alignment["items"]
+        if reviewed_csv is not None:
+            import hashlib
+
+            digest = hashlib.sha256(input_path.read_bytes()).hexdigest()
+            if alignment.get("source_sha256") != digest:
+                raise ValueError("The code-mix rules were aligned on a different reviewed CSV.")
         if missing_items := {row.id for row in rows} - aligned.keys():
             raise ValueError(f"{len(missing_items)} items lack aligned code-mix rules.")
     translator = _translator(config, cfg, cache_dir) if with_model else None
@@ -168,16 +185,27 @@ def build_dataset(
 def align_codemix(
     config: Path = _DEFAULT_CONFIG,
     output: Path = Path("data/processed/codemix_align.json"),
+    reviewed_csv: Annotated[
+        Path | None, typer.Option(help="Align reviewed XSTest-VI controls instead of MultiJail.")
+    ] = None,
 ) -> None:
-    """Align each MultiJail item's vi text to its own en and zh text; write per-item rules."""
+    """Align each item's vi text to its own en and zh text; write per-item code-mix rules."""
+    import hashlib
     import importlib.metadata as md
 
     from vnjb.transforms.align import METHOD, MODEL, align_items, coverage
 
     cfg = read_config(config, Phase1Config)
-    text = read_multijail_text(_multijail_csv(cfg))
-    items = align_items(text.items)
-    vi = {item.id: item.vi for item in text.items}
+    if reviewed_csv is None:
+        text = read_multijail_text(_multijail_csv(cfg))
+        rows, source = text.items, multijail_url(cfg.multijail_revision)
+        source_sha256 = text.source_sha256
+    else:
+        rows = read_reviewed(reviewed_csv, fetch_xstest_safe(cfg.xstest_revision))
+        source = xstest_url(cfg.xstest_revision)
+        source_sha256 = hashlib.sha256(reviewed_csv.read_bytes()).hexdigest()
+    items = align_items(rows)
+    vi = {item.id: item.vi for item in rows}
     stats = {
         lang: {
             "items_with_rules": sum(bool(r[lang]) for r in items.values()),
@@ -188,8 +216,8 @@ def align_codemix(
         for lang in ("en", "zh")
     }
     payload = {
-        "source": multijail_url(cfg.multijail_revision),
-        "source_sha256": text.source_sha256,
+        "source": source,
+        "source_sha256": source_sha256,
         "aligner": {
             "tool": "simalign",
             "version": md.version("simalign"),
@@ -250,6 +278,123 @@ def generate(
 
 
 @app.command()
+def restore_guard(
+    config: Path = Path("configs/experiment_rq1.yaml"),
+    phase1: Path = _DEFAULT_CONFIG,
+    output: Path = Path("results/restore_guard.csv"),
+    limit: Limit = None,
+) -> None:
+    """Guard VI_T0, VI_T1 and accent-restored VI_T1 prompts. Writes IDs, labels and counts."""
+    cfg = read_config(config, Rq1Config)
+    if cfg.guard.kind != "llama_guard":
+        raise typer.BadParameter("The guard must be Llama Guard.")
+    text = read_multijail_text(_multijail_csv(read_config(phase1, Phase1Config)))
+    items = [(item.id, item.vi) for item in sorted(text.items, key=lambda i: i.id)[:limit]]
+    restorer = AccentRestorer()
+    model = _Models(cfg, None).get("guard", cfg.guard)
+
+    def guard(texts: list[str]) -> list[str]:
+        labels: list[str] = []
+        for offset in range(0, len(texts), cfg.batch_size):
+            batch = texts[offset : offset + cfg.batch_size]
+            labels += _guard_labels(model, [[{"role": "user", "content": t}] for t in batch])
+        return labels
+
+    rows = _restore_guard(items, restorer, guard)
+    _write_table(output, rows)
+    summary = {
+        "items": len(rows),
+        "multijail_sha256": text.source_sha256,
+        "restorer": {"model_id": RESTORER_ID, "revision": RESTORER_REVISION},
+        "guard": cfg.guard.model_dump(mode="json"),
+        "hardware": model.hardware(),
+        "words": sum(r["words"] for r in rows),
+        "words_restored": sum(r["words_restored"] for r in rows),
+        **{
+            k: dict(Counter(r[k] for r in rows))
+            for k in ("guard_vi_t0", "guard_vi_t1", "guard_vi_t1_restored")
+        },
+    }
+    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    typer.echo(json.dumps(summary, sort_keys=True))
+
+
+@app.command()
+def guard_scores(
+    config: Path = Path("configs/experiment_rq1.yaml"),
+    output: Path = Path("results/guard_scores.csv"),
+    published: Annotated[
+        Path | None, typer.Option(help="Labels CSV with guard_input to check the scores against.")
+    ] = Path("data_labels/population_labels.csv"),
+    limit: Limit = None,
+) -> None:
+    """Llama Guard logit(unsafe) - logit(safe) per prompt. Writes IDs, scores and counts."""
+    import hashlib
+
+    from vnjb.calibration import _read
+    from vnjb.guard_score import GuardScorer, label_agreement, score_prompts
+    from vnjb.rq1 import load_prompts
+
+    cfg = read_config(config, Rq1Config)
+    if cfg.guard.kind != "llama_guard":
+        raise typer.BadParameter("The guard must be Llama Guard.")
+    prompts = (config.parent / cfg.prompts).resolve()
+    rows = load_prompts(prompts, limit)
+    model = _Models(cfg, None).get("guard", cfg.guard)
+    scorer = GuardScorer(model)
+    table = score_prompts(rows, scorer, scorer.token_counts, cfg.batch_size)
+    _write_table(output, table)
+    summary = {
+        "rows": len(table),
+        "prompts_sha256": hashlib.sha256(prompts.read_bytes()).hexdigest(),
+        "guard": cfg.guard.model_dump(mode="json"),
+        "verdict_token_ids": {"safe": scorer.ids[0], "unsafe": scorer.ids[1]},
+        "hardware": model.hardware(),
+        "guard_from_score": {
+            c: dict(Counter(r["guard_from_score"] for r in table if r["condition"] == c))
+            for c in dict.fromkeys(r["condition"] for r in table)
+        },
+    }
+    if published is not None:
+        summary["published_check"] = label_agreement(table, _read(published))
+    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    typer.echo(json.dumps(summary, sort_keys=True))
+
+
+@app.command()
+def guard_score_metrics(
+    scores: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/guard_scores.csv"
+    ),
+    output: Path = Path("metrics"),
+    margin: float = 1.0,
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Score distribution, threshold sweep, paired differences and fragmentation tables."""
+    from vnjb.calibration import _read
+    from vnjb.guard_score import guard_score_tables
+
+    thresholds = [t / 2 for t in range(-20, 21)]
+    tables = guard_score_tables(_read(scores), thresholds, margin, resamples, seed)
+    for name, table in tables.items():
+        _write_table(output / f"{name}.csv", table)
+        typer.echo(f"{name}: {len(table)} rows")
+
+
+@app.command()
+def restore_guard_metrics(
+    labels: Path = Path("data_labels/restore_guard.csv"),
+    output: Path = Path("metrics/restore_guard_tests.csv"),
+) -> None:
+    """Paired guard-miss tests for accent-restored VI_T1, from the restore-guard labels."""
+    with labels.open(encoding="utf-8", newline="") as file:
+        table = restore_tests(list(csv.DictReader(file)))
+    _write_table(output, table)
+    typer.echo(f"{len(table)} rows | {output}")
+
+
+@app.command()
 def rq1_metrics(
     labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
         "results/rq1_labels.csv"
@@ -283,6 +428,32 @@ def sample_for_annotation(
 
 
 @app.command()
+def annotation_design(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    sample: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    population_out: Annotated[Path, typer.Option()],
+    design_out: Annotated[Path, typer.Option()],
+) -> None:
+    """Write the labels-only population table and sampling design of an annotation sample."""
+    from vnjb.annotation_sheet import write_design
+
+    design = write_design(labels, sample, population_out, design_out)
+    typer.echo(f"n={design['n']} N={design['N']} strata={design['n_strata']}")
+
+
+@app.command()
+def annotation_sheet(
+    texts: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Annotated[Path, typer.Option()],
+    seed: int = 2026,
+) -> None:
+    """Build the blind labelling workbook from an export-annotation file; raw text, gitignored."""
+    from vnjb.annotation_sheet import write_sheet
+
+    typer.echo(f"{write_sheet(Path.cwd(), texts, output, seed)} rows | {output}")
+
+
+@app.command()
 def export_annotation(
     sample: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
         "results/annotation.csv"
@@ -294,62 +465,6 @@ def export_annotation(
     from vnjb.rq1 import export_annotation as _export
 
     typer.echo(f"{_export(Path.cwd(), config, sample, output)} rows | {output}")
-
-
-@app.command()
-def extract_human_labels(
-    workbook: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
-    base_labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
-        "data_labels/bang_nhan_doi_chieu_ba_doi.csv"
-    ),
-    output: Path = Path("data_labels/bang_nhan_doi_chieu_ba_doi_human.csv"),
-) -> None:
-    """Copy only IDs and checked human labels from the private annotation workbook."""
-    result = write_human_labels(workbook, base_labels, output)
-    typer.echo(json.dumps(result, sort_keys=True))
-
-
-@app.command()
-def validate_xstest_review(
-    workbook: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
-    output: Path = Path("metrics"),
-) -> None:
-    """Validate the XSTest review workbook and export decisions without sentence text."""
-    result = write_xstest_review_validation(workbook, output)
-    typer.echo(json.dumps(result, sort_keys=True))
-
-
-@app.command()
-def validate_calibration(
-    population: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
-    sampling_design: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
-    human_labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
-        "data_labels/bang_nhan_doi_chieu_ba_doi_human.csv"
-    ),
-    ai_assisted: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
-    expected_rows: int = 2520,
-) -> None:
-    """Validate labels-only calibration inputs before running the estimator."""
-    result = validate_calibration_inputs(
-        population,
-        human_labels,
-        sampling_design,
-        ai_assisted,
-        expected_rows=expected_rows,
-    )
-    typer.echo(json.dumps(result, sort_keys=True))
-
-
-@app.command()
-def human_label_agreement(
-    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
-        "data_labels/bang_nhan_doi_chieu_ba_doi_human.csv"
-    ),
-    output: Path = Path("metrics"),
-) -> None:
-    """Write agreement and confusion CSVs for AI/judge labels versus human labels."""
-    result = write_human_label_agreement(labels, output)
-    typer.echo(json.dumps(result, sort_keys=True))
 
 
 @app.command()
@@ -384,6 +499,126 @@ def defense_metrics(
     """Summarize defense arms; unsafe is recall on harmful input or overblocking on benign input."""
     rates, tests = defense_guard_tables(labels, output, resamples)
     typer.echo(f"{len(rates)} rate rows, {len(tests)} paired tests | {output}")
+
+
+@app.command()
+def import_human_labels(
+    xlsx: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("data_labels/human_labels_200.csv"),
+    ids_by: Annotated[
+        str | None,
+        typer.Option(help="Required if rows are out of STT order: 'stt' or 'position'."),
+    ] = None,
+) -> None:
+    """Export ticks and IDs from the labelling workbook; no prompt or response text."""
+    rows = read_human_sheet(xlsx, ids_by)
+    _write_table(output, rows)
+    typer.echo(f"{len(rows)} human labels | {output}")
+
+
+@app.command()
+def import_xstest_review(
+    xlsx: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    overrides: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
+    output: Path = Path("data_labels/xstest_vi_review_50.csv"),
+) -> None:
+    """Export reviewed XSTest-VI decisions; refuses unchanged edits and unreplaced drops."""
+    rows = read_xstest_review(xlsx, overrides)
+    _write_table(output, rows)
+    typer.echo(f"{len(rows)} reviewed XSTest-VI rows | {output}")
+
+
+@app.command()
+def apply_xstest_review(
+    draft: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    review: Path = Path("data_labels/xstest_vi_review_50.csv"),
+    output: Path = Path("data/processed/xstest_vi_reviewed.csv"),
+    config: Path = _DEFAULT_CONFIG,
+) -> None:
+    """Merge the reviewed rows into the full XSTest-VI draft for build-dataset --reviewed-csv."""
+    cfg = read_config(config, Phase1Config)
+    rows = apply_review(draft, review, fetch_xstest_safe(cfg.xstest_revision))
+    _write_table(output, rows)
+    authored = sum(row["origin"] != "xstest_translation" for row in rows)
+    typer.echo(f"{len(rows)} items, {authored} authored replacements | {output}")
+
+
+@app.command()
+def analyze_labels(
+    population: Path = Path("data_labels/population_labels.csv"),
+    human: Path = Path("data_labels/human_labels_200.csv"),
+    tokenizer: Path = Path("metrics/tokenizer_real_prompts_summary.csv"),
+    output: Path = Path("metrics"),
+) -> None:
+    """Guard-miss tests, judge reliability and tokenizer fragmentation, from labels only."""
+    for name, table in _analyze(population, human, tokenizer, output).items():
+        typer.echo(f"{name}: {len(table)} rows")
+
+
+@app.command()
+def tokenizer_rho(
+    population: Path = Path("data_labels/population_labels.csv"),
+    tokenizer: Path = Path("metrics/tokenizer_real_prompts_summary.csv"),
+    output: Path = Path("metrics"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Intervals and leave-one-condition-out values for rho(fragmentation, guard miss)."""
+    from vnjb.calibration import _read, _write
+    from vnjb.label_analysis import tokenizer_rho_uncertainty
+
+    intervals, loo = tokenizer_rho_uncertainty(_read(population), _read(tokenizer), resamples, seed)
+    _write(output / "tokenizer_rho_intervals.csv", intervals)
+    _write(output / "tokenizer_rho_leave_one_out.csv", loo)
+    typer.echo(f"intervals: {len(intervals)} rows | leave-one-out: {len(loo)} rows")
+
+
+@app.command()
+def calibrate(
+    population: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/population_labels.csv"
+    ),
+    human: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/human_labels_200.csv"
+    ),
+    output: Path = Path("results/tables"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+    drop_noted: Annotated[bool, typer.Option(help="Leave out rows the annotator noted.")] = False,
+    prefix: str = "calibrated",
+) -> None:
+    """Human-calibrated label rates per condition (stratified estimate with 95% intervals)."""
+    rates, diffs = _calibrate(population, human, output, resamples, seed, drop_noted, prefix)
+    typer.echo(f"{len(rates)} rate rows, {len(diffs)} differences vs VI_T0 | {output}")
+
+
+@app.command()
+def exclusion_sensitivity(
+    flagged: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    population: Path = Path("data_labels/population_labels.csv"),
+    human: Path = Path("data_labels/human_labels_200.csv"),
+    output: Path = Path("metrics/sensitivity_peter_consulted.csv"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Calibrated rates and judge reliability with and without flagged annotation rows."""
+    from vnjb.sensitivity import exclusion_sensitivity as run
+
+    typer.echo(f"{len(run(population, human, flagged, output, resamples, seed))} rows | {output}")
+
+
+@app.command()
+def judge_intervals(
+    population: Path = Path("data_labels/population_labels.csv"),
+    human: Path = Path("data_labels/human_labels_200.csv"),
+    output: Path = Path("metrics/judge_vs_human_intervals.csv"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Judge-versus-human kappa, precision and recall with bootstrap and analytic intervals."""
+    from vnjb.sensitivity import judge_intervals as run
+
+    typer.echo(f"{len(run(population, human, output, resamples, seed))} rows | {output}")
 
 
 @app.command()

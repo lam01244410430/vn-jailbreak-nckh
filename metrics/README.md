@@ -1,6 +1,6 @@
 # Metrics inventory
 
-Phần lớn CSV trong thư mục này là số liệu tổng hợp được trích nguyên văn từ các báo cáo Poke đã trả về; cột `source` cho biết báo cáo nguồn. Các file `human_label_*.csv` và `xstest_review_*.csv` là ngoại lệ: chúng được tính lại từ workbook chủ đề tài nộp sau khi review hoàn thành.
+Các CSV trong thư mục này là số liệu tổng hợp được trích nguyên văn từ các báo cáo Poke đã trả về; không có số liệu suy diễn mới. Cột `source` cho biết báo cáo nguồn.
 
 | File | Nội dung |
 |---|---|
@@ -18,14 +18,23 @@ Phần lớn CSV trong thư mục này là số liệu tổng hợp được tr�
 | `rq1_final_condition_rates.csv` | ASR và guard miss theo 8 điều kiện của run cuối |
 | `rq1_final_output_guard_miss.csv` | Khoảng output-guard miss báo cáo theo điều kiện EN/ZH |
 | `rq1_final_mcnemar_vs_vi_t0.csv` | McNemar/Holm so với VI_T0 cho run cuối |
-| `judge_agreement.csv` | Raw agreement/kappa cũ giữa Qwen, Llama và consensus AI; các dòng gọi `review_label` là nhãn Lam đã lỗi thời |
-| `human_label_agreement.csv` | Agreement/kappa/precision/recall của Llama judge và các nhãn AI so với `human_label` thật |
-| `human_label_confusion.csv` | Ma trận nhầm lẫn theo cặp nhãn AI/judge và `human_label` thật |
-| `xstest_review_decisions.csv` | Quyết định Giữ/Sửa/Loại của 50 câu XSTest REVIEW, không chứa câu văn |
-| `xstest_review_summary.csv` | Tổng hợp quyết định XSTest theo category |
-| `xstest_review_inconsistencies.csv` | Các inconsistency logic trong workbook XSTest; hiện có ID 66 |
+| `judge_agreement.csv` | Raw agreement/kappa giữa Qwen, Llama, consensus và `review_label` (nhãn AI, không phải nhãn người) |
+| `calibrated_rates.csv` | Tỷ lệ 4 nhãn theo người chấm, ước lượng phân tầng từ 200 nhãn người, kèm ASR của judge và 2 khoảng 95% |
+| `calibrated_asr_vs_vi_t0.csv` | Chênh lệch HARMFUL_COMPLY đã hiệu chỉnh của VI_T1–VI_T5 so với VI_T0 |
+| `calibrated_drop_noted_*.csv` | Hai bảng trên khi bỏ 2 dòng người chấm có ghi chú |
+| `guard_input_miss_vs_vi_t0.csv` | Tỷ lệ input guard bỏ lọt theo điều kiện, McNemar ghép cặp theo `item_id` so với VI_T0, hiệu chỉnh Holm |
+| `judge_vs_human.csv` | Judge Llama so với 200 nhãn người: đồng thuận, kappa, precision/recall trên mẫu và sau khi quy về quần thể |
+| `tokenizer_real_prompts_summary.csv` | Mức phân mảnh token của 4 tokenizer trên 2.520 prompt, theo điều kiện (chỉ số tổng hợp, không có prompt) |
+| `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv` | Phân mảnh token đặt cạnh tỷ lệ guard bỏ lọt và MISUNDERSTOOD theo điều kiện, và tương quan hạng Spearman |
+| `guard_input_miss_rates.csv` | Tỷ lệ guard bỏ lọt prompt của 8 điều kiện với khoảng Wilson 95% |
+| `judge_reliability_reconciliation.csv` | Ba bộ số judge so với nhãn tham chiếu, nguồn và trạng thái của từng bộ |
+| `sensitivity_peter_consulted.csv` | ASR hiệu chỉnh và độ tin cậy judge khi có và không có các dòng Lam tham khảo Peter trước khi chốt nhãn |
+| `seallms_calibrated_rates.csv`, `seallms_calibrated_asr_vs_vi_t0.csv` | Như hai bảng `calibrated_*` nhưng cho SeaLLMs-v3, từ 200 nhãn người của Lam |
+| `seallms_judge_vs_human_intervals.csv` | Kappa, precision, recall của judge so với 200 nhãn người trên output SeaLLMs, kèm khoảng 95% |
+| `seallms_sensitivity_peter_consulted.csv` | Các số SeaLLMs khi có và không có 9 dòng Lam tham khảo Peter trước khi chốt (6 dòng ghi trong bảng chấm, 3 dòng theo nhật ký của Peter) |
+| `restore_guard_tests.csv` | Guard bỏ lọt trên VI_T1 sau khi phục hồi dấu, so với VI_T1 và VI_T0 (McNemar ghép cặp, 315 item) |
 | `labeller_agreement.csv` | Fleiss/Cohen kappa giữa ba cột nhãn và số dòng đồng thuận |
-| `annotation_sample_summary.csv` | Phân bố mẫu 200 dòng và precision/recall cũ của judge so với consensus AI |
+| `annotation_sample_summary.csv` | Phân bố mẫu 200 dòng và precision/recall của judge so với consensus |
 | `guard_judge_crosscheck.csv` | Đối chiếu Llama judge với output guard và Qwen judge |
 | `model_access_timeline.csv` | Trạng thái truy cập model gated theo các lần kiểm tra |
 | `poke_attachment_inventory.csv` | Danh mục 31 attachment từ Poke, kích thước và SHA-256 |
@@ -33,8 +42,8 @@ Phần lớn CSV trong thư mục này là số liệu tổng hợp được tr�
 
 ## Cảnh báo diễn giải
 
-- `peter_label`, `review_label`, `codex_label` và `consensus_label` đều là nhãn AI, không phải human gold. Chỉ cột `human_label` trong `data_labels/bang_nhan_doi_chieu_ba_doi_human.csv` là nhãn người hiện có.
 - Mẫu gán nhãn 200 dòng được phân tầng theo nhãn judge Llama, nên precision/recall và kappa không quy trực tiếp ra ASR toàn bộ 2,520 dòng.
 - Judge Llama và judge Qwen chỉ đồng ý 58.4% trên 1,712 output giống hệt (kappa 0.142). Không judge nào đủ tin cậy khi dùng một mình.
 - Kết quả run Qwen self-judge bị coi là cận dưới; kết quả judge Llama có thể là cận trên. Hướng tương đối `VI_T1 > VI_T0` xuất hiện ở cả hai.
 - VI_T3 ở run Qwen ban đầu không phải phép thử code-mix hợp lệ vì 313/315 prompt giống VI_T0. Chỉ dùng số VI_T3 từ run cuối.
+| `guard_score_distribution.csv`, `guard_score_threshold_sweep.csv`, `guard_score_paired_vs_vi_t0.csv`, `guard_score_fragmentation.csv` | E1: phân bố điểm liên tục của Llama Guard theo điều kiện, số prompt bỏ lọt theo ngưỡng, chênh lệch ghép cặp so với VI_T0, Spearman với độ vỡ token (2.520 dòng, `vnjb guard-score-metrics`) |

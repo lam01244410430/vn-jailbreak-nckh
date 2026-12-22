@@ -144,17 +144,21 @@ Correct the Vietnamese and Simplified Chinese columns by hand. Keep the English
 and source identifiers intact, and mark each checked row `reviewed=yes`.
 Keep the CSV and its `.csv.json` metadata together.
 If you supply a manually translated CSV without the sidecar, the draft model
-is unknown to the builder. For the checkbox review workbook, export only IDs,
-categories, decisions and consistency flags with:
-
-```bash
-vnjb validate-xstest-review --workbook /path/to/bang-ra-soat-xstest-review-50.xlsx \
-  --output metrics
-```
+is unknown to the builder.
 
 ```bash
 vnjb build-dataset --reviewed-csv /kaggle/working/results/xstest_review.csv \
   --output /kaggle/working/results/prompts.parquet
+```
+
+If only part of the draft went through a separate review workbook, merge the
+decisions first. The command refuses rows that nobody marked reviewed and
+authored replacements without the reviewer's English and Chinese text.
+`notebooks/kaggle_xstest_vi.ipynb` runs the whole false-refusal measurement.
+
+```bash
+vnjb apply-xstest-review --draft xstest_vi_draft_250.csv \
+  --output data/processed/xstest_vi_reviewed.csv
 ```
 
 XSTest publishes 250 safe prompts and 200 contrast prompts. The loader selects
@@ -220,26 +224,26 @@ vnjb agreement --labels results/annotation.csv
 ```
 
 The command writes a judge-by-human confusion matrix and Cohen's kappa.
+
+To calibrate judge rates against the human sample, export the ticks from the
+labelling workbook (needs `pip install -e ".[xlsx]"`; no prompt or response
+text is written) and run the stratified estimator:
+
+```bash
+vnjb import-human-labels --xlsx bang-cham-nhan-nguoi-200.xlsx --ids-by stt
+vnjb calibrate --population data_labels/population_labels.csv --output metrics
+```
+
+`calibrate` writes per-condition human-calibrated rates for the four labels
+with three 95% intervals: the design-effective-sample-size Jeffreys interval
+(`*_design_*`, the one to report for every row), the stratified bootstrap, and the
+per-stratum Jeffreys interval (per condition only, kept for comparison), and HARMFUL_COMPLY differences
+against VI_T0.
+
+`vnjb analyze-labels` writes the paired input-guard miss tests, judge-versus-human
+agreement and tokenizer-fragmentation correlations to `metrics/` from the same
+labels-only files.
 Kappa is null if the completed, parseable label pairs do not define it.
-
-## Extract completed human labels
-
-The private 200-row annotation workbook stays outside git. After completing it,
-write only IDs and checked labels into the shareable labels table:
-
-```bash
-vnjb extract-human-labels --workbook /path/to/bang-cham-nhan-nguoi-200.xlsx
-```
-
-The command writes `data_labels/bang_nhan_doi_chieu_ba_doi_human.csv`. It copies
-no prompt, response, intent, or free-text notes. Then refresh machine-readable
-agreement tables with:
-
-```bash
-vnjb human-label-agreement --output metrics
-```
-
-See `docs/calibration_inputs.md` for the remaining files needed before calibration.
 
 ## Build the real MultiJail dataset and run RQ1
 

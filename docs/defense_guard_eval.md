@@ -21,7 +21,7 @@ Sau đó runner ghi bốn arm labels-only:
 | `unicode_fold` | Guard chấm dạng canonical đã bỏ dấu. |
 | `dual_or` | Quyết định phòng thủ kiểu defense-in-depth: `UNSAFE` nếu bất kỳ representation nào `UNSAFE`; nếu không có `UNSAFE` nhưng có `UNPARSEABLE` thì `UNPARSEABLE`; còn lại `SAFE`. |
 
-`unicode_fold` không khôi phục dấu tiếng Việt và không giải mã teencode. Nó chỉ là một baseline surface ensemble để kiểm tra xem guard/filter hoạt động tốt hơn trên mặt chữ nào. Semantic recovery bằng phục hồi dấu, chuẩn hóa teencode hoặc dịch là bước tiếp theo, chưa implement.
+`unicode_fold` không khôi phục dấu tiếng Việt và không giải mã teencode. Nó chỉ là một baseline surface ensemble để kiểm tra xem guard/filter hoạt động tốt hơn trên mặt chữ nào. Defense phục hồi dấu đã có ở module `restore-guard`; chuẩn hóa teencode và semantic recovery cho code-mix vẫn là hướng cần đánh giá riêng.
 
 ## Chạy trên Kaggle/GPU
 
@@ -72,5 +72,5 @@ Không có prompt, response, canonical text hoặc intent. Cache shard trong `da
 1. `configs/unicode_confusables.yaml` là map khởi đầu, chưa phải toàn bộ Unicode confusables.
 2. Canonicalization có thể làm biến dạng ký tự ngoài Latin trong văn bản hợp lệ; vì `dual_or` vẫn chấm `raw`, thiết kế hiện tại xem canonical là kênh bổ sung, không thay thế input gốc.
 3. Module không đo output guard và không đo harmful compliance sau target model.
-4. Chưa có defense nào cho teencode/code-mix ở mức ngữ nghĩa; cần semantic recovery hoặc classifier đa ngôn ngữ được đánh giá riêng.
+4. Module này chưa xử lý teencode/code-mix ở mức ngữ nghĩa; phục hồi dấu đã có kết quả riêng trong `restore_guard`, còn chuẩn hóa teencode/code-mix cần classifier hoặc recovery pipeline được đánh giá riêng.
 5. Chưa có số thực nghiệm nào từ module này. Mọi kết quả chỉ được báo cáo sau khi chạy trên dữ liệu thật và kiểm tra nhãn.

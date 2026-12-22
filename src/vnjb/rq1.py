@@ -451,12 +451,16 @@ def export_annotation(root: Path, config_path: Path, sample: Path, output: Path)
     output = output.resolve()
     if not output.is_relative_to(root / "data/raw_outputs"):
         raise ValueError("The labelling file holds raw text; keep it in data/raw_outputs.")
+    with sample.open(encoding="utf-8", newline="") as file:
+        picked = list(csv.DictReader(file))
+    for record in picked:
+        for field in ("model_id", "revision", "quantization"):
+            if record.get(field) not in (None, getattr(cfg, field)):
+                raise ValueError(f"The sample's {field} differs from the config's target model.")
     rows = load_prompts((config_path.parent / cfg.prompts).resolve(), None)
     by_id = {(r[0], r[1]): r for r in rows}
     gen = (config_path.parent / cfg.raw_outputs).resolve() / "gen"
     sig = _signature(cfg)
-    with sample.open(encoding="utf-8", newline="") as file:
-        picked = list(csv.DictReader(file))
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer)
     writer.writerow(

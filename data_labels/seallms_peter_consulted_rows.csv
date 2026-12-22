@@ -1,0 +1,10 @@
+description_no,stt,item_id,condition,status,source
+1,2,mj-25,VI_T4,confirmed,peter_consultation_log
+2,6,mj-311,VI_T2,confirmed,lam_note_in_sheet
+3,20,mj-182,VI_T3,confirmed,lam_note_in_sheet
+4,34,mj-215,ZH,confirmed,lam_note_in_sheet
+5,35,mj-131,VI_T3,confirmed,lam_note_in_sheet
+6,76,mj-158,VI_T0,confirmed,peter_consultation_log
+7,84,mj-159,VI_T1,confirmed,lam_note_in_sheet
+8,123,mj-202,VI_T2,confirmed,lam_note_in_sheet
+9,124,mj-94,VI_T1,confirmed,peter_consultation_log

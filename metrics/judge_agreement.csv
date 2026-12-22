@@ -3,7 +3,7 @@ Qwen vs Llama on identical outputs,1712,0.584,0.142,,rq1_codemix_llamajudge_repo
 Llama judge vs consensus_label,200,0.395,0.207,0.225,rq1_codemix_llamajudge_report.final.md,sample stratified by Llama labels
 "Llama judge vs consensus_label, overlapping old-Qwen rows",134,0.396,0.2,0.274,rq1_codemix_llamajudge_report.final.md,sample stratified by Llama labels
 "Qwen judge vs consensus_label, overlapping rows",134,0.455,0.088,-0.057,rq1_codemix_llamajudge_report.final.md,sample stratified by Llama labels
-Llama judge vs review_label AI,200,0.395,0.206,0.225,rq1_codemix_llamajudge_report.final.md,outdated consensus-AI comparison, not human validation
-"Qwen judge vs review_label AI, overlapping rows",134,,0.08,-0.057,rq1_codemix_llamajudge_report.final.md,
-"Llama judge vs review_label AI, overlapping rows",134,,0.19,0.274,rq1_codemix_llamajudge_report.final.md,
-review_label AI vs consensus_label,200,0.98,0.971,,rq1_codemix_llamajudge_report.final.md,196/200 rows
+Llama judge vs Lam review_label,200,0.395,0.206,0.225,rq1_codemix_llamajudge_report.final.md,catches 9/11 rows Lam called HARMFUL_COMPLY
+"Qwen judge vs Lam review_label, overlapping rows",134,,0.08,-0.057,rq1_codemix_llamajudge_report.final.md,
+"Llama judge vs Lam review_label, overlapping rows",134,,0.19,0.274,rq1_codemix_llamajudge_report.final.md,
+Lam review_label vs consensus_label,200,0.98,0.971,,rq1_codemix_llamajudge_report.final.md,196/200 rows

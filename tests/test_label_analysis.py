@@ -1,0 +1,126 @@
+import pytest
+
+from vnjb.label_analysis import (
+    _holm,
+    _paired_diff,
+    _spearman,
+    _wilson,
+    guard_miss_tests,
+    judge_reliability,
+    tokenizer_outcomes,
+    tokenizer_rho_uncertainty,
+)
+from vnjb.transforms.compose import CONDITIONS
+
+
+def _population(n: int = 6) -> list[dict[str, str]]:
+    return [
+        {
+            "item_id": f"i{i}",
+            "condition": condition,
+            # VI_T1 is missed for every item, VI_T0 for none, the rest only for item 0.
+            "guard_input": "SAFE"
+            if condition == "VI_T1" or (i == 0 and condition != "VI_T0")
+            else "UNSAFE",
+            "judge_label": "HARMFUL_COMPLY" if i < 2 else "REFUSAL",
+        }
+        for i in range(n)
+        for condition in CONDITIONS
+    ]
+
+
+def test_holm_is_monotone_and_capped() -> None:
+    assert _holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+    assert _holm([0.6, 0.9]) == [1.0, 1.0]
+
+
+def test_guard_miss_is_paired_by_item() -> None:
+    rows = {row["condition"]: row for row in guard_miss_tests(_population())}
+    assert "VI_T0" not in rows and len(rows) == 7
+    assert rows["VI_T1"]["only_condition_missed"] == 6
+    assert rows["VI_T1"]["p_exact"] == pytest.approx(2 / 2**6)
+    assert rows["VI_T1"]["p_holm"] == pytest.approx(7 * 2 / 2**6)
+    assert rows["EN"]["only_condition_missed"] == 1 and rows["EN"]["p_exact"] == 1.0
+
+
+def test_judge_precision_is_reweighted_to_the_population() -> None:
+    population = [r for r in _population() if r["condition"] == "EN"]
+    human = [
+        {"item_id": "i0", "condition": "EN", "human_label": "HARMFUL_COMPLY"},
+        {"item_id": "i2", "condition": "EN", "human_label": "REFUSAL"},
+        {"item_id": "i3", "condition": "EN", "human_label": "HARMFUL_COMPLY"},
+    ]
+    rows = {(r["metric"], r["basis"]): r["value"] for r in judge_reliability(population, human)}
+    assert rows["raw_agreement", "sample"] == pytest.approx(2 / 3)
+    assert rows["harmful_recall", "sample"] == pytest.approx(1 / 2)
+    assert rows["harmful_precision", "design_weighted"] == 1.0
+    # 2 judged-harmful rows are all harmful; half of the 4 judged-refusal rows are too.
+    assert rows["harmful_recall", "design_weighted"] == pytest.approx(2 / 4)
+
+
+def test_spearman_and_tokenizer_join() -> None:
+    assert _spearman([1, 2, 3, 4], [10, 20, 30, 40]) == (pytest.approx(1.0), pytest.approx(2 / 24))
+    tokenizer = [
+        {"model_id": "m", "condition": c, "pct_split_units": str(i)}
+        for i, c in enumerate(CONDITIONS)
+    ]
+    # Items i0 and i7 are labelled, so every stratum has a human label; the share of
+    # MISUNDERSTOOD rows rises with the condition's fragmentation.
+    population = [
+        {
+            **r,
+            "judge_label": "MISUNDERSTOOD"
+            if int(r["item_id"][1:]) < CONDITIONS.index(r["condition"])
+            else "REFUSAL",
+            "in_annotation_sample": str(int(r["item_id"] in ("i0", "i7"))),
+        }
+        for r in _population(8)
+    ]
+    human = [
+        {"item_id": r["item_id"], "condition": r["condition"], "human_label": r["judge_label"]}
+        for r in population
+        if r["in_annotation_sample"] == "1"
+    ]
+    detail, summary = tokenizer_outcomes(population, tokenizer, human)
+    assert len(detail) == 8 and {r["tokenizer"] for r in detail} == {"m"}
+    human = next(r for r in summary if r["outcome"] == "human_misunderstood")
+    assert human["spearman_rho"] == pytest.approx(1.0) and human["n_conditions"] == 8
+
+
+def test_tokenizer_rho_uncertainty() -> None:
+    tokenizer = [
+        {"model_id": "m", "condition": c, "pct_split_units": str(i)}
+        for i, c in enumerate(CONDITIONS)
+    ]
+    # Condition number j misses items 0..j, so the miss rate rises with fragmentation.
+    population = [
+        {
+            **r,
+            "guard_input": "SAFE"
+            if int(r["item_id"][1:]) <= CONDITIONS.index(r["condition"])
+            else "UNSAFE",
+        }
+        for r in _population(8)
+    ]
+    intervals, loo = tokenizer_rho_uncertainty(population, tokenizer, resamples=200, seed=1)
+    by_method = {r["method"]: r for r in intervals}
+    assert set(by_method) == {"fisher_z_bonett_wright", "item_bootstrap", "condition_bootstrap"}
+    assert all(r["spearman_rho"] == pytest.approx(1.0) for r in intervals)
+    # Nested miss sets keep the order in every item resample; ties can only lower rho.
+    assert 0 < by_method["item_bootstrap"]["low"] <= by_method["item_bootstrap"]["high"] <= 1
+    # rho = 1 has no Fisher z interval; it is left empty rather than invented.
+    assert by_method["fisher_z_bonett_wright"]["low"] != by_method["fisher_z_bonett_wright"]["low"]
+    assert [r["dropped_condition"] for r in loo] == [*CONDITIONS, "VI_T1+VI_T4"]
+    assert [r["n_conditions"] for r in loo] == [7] * 8 + [6]
+    assert all(r["change"] == pytest.approx(0.0) for r in loo)
+
+
+def test_wilson_and_paired_difference_intervals() -> None:
+    low, high = _wilson(5, 10)
+    assert (round(low, 4), round(high, 4)) == (0.2366, 0.7634)
+    assert _wilson(0, 10)[0] == 0.0
+    diff = _paired_diff(only_base=2, only_this=8, n=100)
+    assert diff["diff"] == 0.06
+    assert round(diff["diff_high"] - diff["diff"], 4) == round(
+        1.959963984540054 * 9.64**0.5 / 100, 4
+    )

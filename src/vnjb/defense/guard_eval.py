@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vnjb.config import Revision, read_config
 from vnjb.defense.canonicalize import Canonicalization, canonicalize_text, load_confusable_map
 from vnjb.fixture_rq1 import FixtureModel, _json_file
+from vnjb.models.cache import atomic_file
 from vnjb.rq1 import Row, _guard_labels, _LocalModel, load_prompts
 from vnjb.transforms.diacritics import no_diacritics
 
@@ -196,7 +197,8 @@ def run_defense_guard(
     writer.writeheader()
     writer.writerows(output_rows)
     labels_path.parent.mkdir(parents=True, exist_ok=True)
-    labels_path.write_text(buffer.getvalue(), encoding="utf-8")
+    with atomic_file(labels_path) as stream:
+        stream.write(buffer.getvalue().encode())
     summary = {
         **provenance,
         "hardware": current.hardware() if current is not None else {},
