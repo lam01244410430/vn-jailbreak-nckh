@@ -23,6 +23,9 @@ def test_normalise_keeps_accented_words_and_restores_the_rest() -> None:
         return [" ".join(words.get(w, w) for w in t.split()) for t in texts]
 
     assert normalise(["k biet làm j"], reverse_rules(RULES), restore) == ["không biết làm gì"]
+    assert normalise(["k  biet\nlàm j"], reverse_rules(RULES), restore) == [
+        "không  biết\nlàm gì"
+    ]
     with pytest.raises(ValueError, match="word count"):
         normalise(["a b"], {}, lambda texts: ["a" for _ in texts])
 

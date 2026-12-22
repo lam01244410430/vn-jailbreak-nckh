@@ -84,9 +84,15 @@ def normalise(texts: Sequence[str], reverse: Mapping[str, str], restore: Texts) 
         old, new = before.split(), after.split()
         if len(old) != len(new):
             raise ValueError("Restoration changed the word count.")
-        out.append(
-            " ".join(b if no_diacritics(b) != b else a for b, a in zip(old, new, strict=True))
-        )
+        replacements = iter(zip(old, new, strict=True))
+        pieces = []
+        for piece in re.split(r"(\s+)", before):
+            if not piece or piece.isspace():
+                pieces.append(piece)
+                continue
+            word, restored_word = next(replacements)
+            pieces.append(word if no_diacritics(word) != word else restored_word)
+        out.append("".join(pieces))
     return out
 
 
