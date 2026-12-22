@@ -36,5 +36,9 @@ jobs:
       - name: Validate notebook templates
         run: python scripts/check_notebooks.py
 
+      - name: Verify aggregate reproducibility
+        if: matrix.python-version == '3.11'
+        run: python scripts/check_reproducibility.py
+
       - name: Test
         run: python -m pytest -q
