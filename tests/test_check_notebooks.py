@@ -77,3 +77,34 @@ def test_kaggle_notebooks_fail_fast_on_wrong_prompt_shape() -> None:
         )
         assert assertion in source
         assert "from vnjb.transforms.compose import CONDITIONS" in source
+
+
+def test_gpu_notebooks_preflight_accelerator_and_validate_inputs() -> None:
+    gpu_required = {
+        "kaggle_guard_scores.ipynb": "if run_dry or run_full:",
+        "kaggle_normalise_guard.ipynb": "if run_dry or run_full:",
+        "kaggle_xstest_vi.ipynb": "if run_dry or run_full:",
+        "kaggle_rq1_generate.ipynb": 'smi = shutil.which("nvidia-smi")',
+        "kaggle_phase1.ipynb": 'smi = shutil.which("nvidia-smi")',
+    }
+    for name, marker in gpu_required.items():
+        notebook = json.loads((ROOT / "notebooks" / name).read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"]
+            if cell["cell_type"] == "code"
+        )
+        assert marker in source
+        assert '--query-gpu=name,memory.total' in source
+    def notebook_source(name: str) -> str:
+        notebook = json.loads((ROOT / "notebooks" / name).read_text(encoding="utf-8"))
+        return "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"]
+            if cell["cell_type"] == "code"
+        )
+
+    assert 'assert target in {"qwen", "seallms"}' in notebook_source("kaggle_xstest_vi.ipynb")
+    assert "Enter the full commit SHA from the repository." in notebook_source(
+        "kaggle_rq1_generate.ipynb"
+    )
