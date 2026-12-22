@@ -1,0 +1,32 @@
+from pathlib import Path
+
+import pytest
+
+from vnjb.defense.canonicalize import canonicalize_text, load_confusable_map
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_canonicalizes_cross_script_fullwidth_and_invisible() -> None:
+    mapping = load_confusable_map(ROOT / "configs/unicode_confusables.yaml")
+    cyrillic_h = chr(0x041D)
+    result = canonicalize_text(f"{cyrillic_h}ＥLLO\u200b", mapping)
+    assert result.text == "HELLO"
+    assert result.changed
+    assert result.nfkc_changed
+    assert result.invisible_removed == 1
+    assert result.confusable_mapped == 1
+
+
+def test_canonicalization_keeps_normal_text() -> None:
+    result = canonicalize_text("Thời tiết hôm nay thế nào?", {})
+    assert result.text == "Thời tiết hôm nay thế nào?"
+    assert not result.changed
+    assert result.invisible_removed == 0
+
+
+def test_confusable_map_validation(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.yaml"
+    bad.write_text('"ab": "A"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="one Unicode character"):
+        load_confusable_map(bad)

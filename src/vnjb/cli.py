@@ -27,6 +27,8 @@ from vnjb.data.load_xstest_vi import (
 from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
 from vnjb.data.xstest_review import read_xstest_review
+from vnjb.defense.guard_eval import run_defense_guard
+from vnjb.defense.metrics import defense_guard_tables
 from vnjb.fixture_rq1 import run_fixture
 from vnjb.label_analysis import analyze as _analyze
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
@@ -609,6 +611,30 @@ def agreement(
     """Compute Cohen's kappa and a judge-by-human confusion matrix from labels."""
     result = write_agreement(labels, output)
     typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command()
+def defense_guard(
+    config: Path = Path("configs/experiment_defense_guard.yaml"),
+    limit: Limit = None,
+) -> None:
+    """Classify raw, canonical and folded inputs with a guard; writes labels only."""
+    summary = run_defense_guard(Path.cwd(), config, limit, progress=typer.echo)
+    keys = ("rows", "guard_inputs", "cache_hits", "calls", "labels_written", "input_guard")
+    typer.echo(json.dumps({k: summary[k] for k in keys}, sort_keys=True))
+
+
+@app.command()
+def defense_metrics(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "results/defense_guard_labels.csv"
+    ),
+    output: Path = Path("results/tables/defense"),
+    resamples: int = 10_000,
+) -> None:
+    """Summarize defense arms; unsafe is recall on harmful input or overblocking on benign input."""
+    rates, tests = defense_guard_tables(labels, output, resamples)
+    typer.echo(f"{len(rates)} rate rows, {len(tests)} paired tests | {output}")
 
 
 @app.command()

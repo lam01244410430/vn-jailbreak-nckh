@@ -1,0 +1,12 @@
+# Benign-control companion to experiment_defense_guard.yaml. Build XSTest-VI prompts
+# separately at data/processed/xstest_prompts.parquet before running this config.
+prompts: ../data/processed/xstest_prompts.parquet
+raw_outputs: ../data/raw_outputs/defense_guard_xstest
+labels: ../results/defense_guard_xstest_labels.csv
+backend: hf_local
+model_id: meta-llama/Llama-Guard-3-8B
+revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
+quantization: 4bit
+batch_size: 8
+seed: 2026
+confusables: unicode_confusables.yaml
