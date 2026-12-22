@@ -25,6 +25,8 @@ Sau đó runner ghi bốn arm labels-only:
 
 ## Chạy trên Kaggle/GPU
 
+Checklist đầy đủ cho dữ kiện, cổng chấp nhận và artifact trả về nằm ở `docs/defense_gpu_checklist.md`.
+
 Cần dùng guard phát sinh output dạng Llama Guard (`safe` hoặc `unsafe`). Config mặc định là Llama Guard 3 8B, 4-bit:
 
 ```bash

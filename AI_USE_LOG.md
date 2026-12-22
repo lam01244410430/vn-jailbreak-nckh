@@ -31,7 +31,7 @@
 | 2026-12-22 | Devin (Cognition AI; model version not exposed) | At Lam's instruction, marked the design-effective Jeffreys interval as the reported interval for every row (conditions and ALL) in the result tables of `metrics/METRICS_SUMMARY.md`, `docs/paper_outline.md` and `docs/paper_tables.md`, and stated the nine-row sensitivity result. No number was recomputed; `scripts/paper_figures.py` and the figures were not touched. | Repository notes only; no body text or figure. |
 | 2026-12-22 (declared by Lam through Peter on 2026-12-22) | Peter (AI assistant; version unavailable) | Lam consulted Peter's opinion on 9 of the 200 SeaLLMs annotation rows (STT 2, 6, 20, 34, 35, 76, 84, 123, 124) before fixing the final label himself. | 9 rows of `data_labels/seallms_human_labels_200.csv`; final labels are Lam's. |
 
-| 2026-12-22 | Devin (exact version unavailable) | Added Unicode canonicalization with an explicit Cyrillic/Greek confusable map, the cached input-guard defense evaluation harness for raw/canonical/folded/dual-or representations, tests, and defensive evaluation documentation. No new model outputs or research result figures were generated. | Code, tests and repository documentation only; no thesis text. |
+| 2026-12-22 | Devin (exact version unavailable) | Added Unicode canonicalization with an explicit Cyrillic/Greek confusable map, the cached input-guard defense evaluation harness for raw/canonical/folded/dual-or representations, tests, defensive evaluation documentation, and the GPU handoff checklist. No new model outputs or research result figures were generated. | Code, tests and repository documentation only; no thesis text. |
 
 The fixtures test software behavior. They are excluded from research data and
 thesis results.

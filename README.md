@@ -289,4 +289,5 @@ vnjb defense-metrics --labels results/defense_guard_labels.csv \
 Use `configs/experiment_defense_guard_xstest.yaml` for the benign companion run.
 On harmful inputs, `unsafe_rate` is guard recall; on benign inputs, it is an
 overblocking proxy. This is not yet an end-to-end target-model defense result.
-See `docs/defense_guard_eval.md` for the protocol, schema, and limitations.
+See `docs/defense_guard_eval.md` for the protocol, schema, and limitations, and
+`docs/defense_gpu_checklist.md` for the Kaggle handoff gates.
