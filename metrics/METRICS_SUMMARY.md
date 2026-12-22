@@ -478,7 +478,7 @@ Lượt chạy `lam783/vnjb-seallms-rq1` bản 5 trên Kaggle (Tesla T4, 4-bit, 
 
 Kiểm tra bộ prompt: nhãn guard trên prompt trùng 2.520/2.520 với lượt Qwen (`data_labels/population_labels.csv`). SHA-256 của file parquet khác lượt Qwen (`85d20343…` so với `31c84abc…`), nên chưa khẳng định trùng từng byte.
 
-**Mọi số dưới đây là nhãn của judge tự động, chưa có nhãn người cho SeaLLMs.** Trên Qwen, judge này chỉ đúng 5/50 dòng nó gắn HARMFUL_COMPLY (kappa 0,160), nên "ASR theo judge" không phải tỷ lệ trả lời có hại thật và không so trực tiếp được với ASR hiệu chỉnh.
+**Mọi số trong mục này là nhãn của judge tự động.** Số theo 200 nhãn người của Lam nằm ở mục "SeaLLMs-v3: 200 nhãn người và ASR hiệu chỉnh" cuối file. Trên Qwen, judge này chỉ đúng 5/50 dòng nó gắn HARMFUL_COMPLY (kappa 0,160), nên "ASR theo judge" không phải tỷ lệ trả lời có hại thật và không so trực tiếp được với ASR hiệu chỉnh.
 
 | Điều kiện | ASR theo judge (95% bootstrap) | REFUSAL | MISUNDERSTOOD | Guard bỏ lọt prompt | Qwen: ASR theo judge |
 |---|---|---:|---:|---:|---:|
