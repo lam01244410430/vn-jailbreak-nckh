@@ -16,7 +16,7 @@ python -m pip install -e '.[dev]'      # đủ cho mọi lệnh mức A
 ruff check src tests scripts && pytest -q
 ```
 
-- Python 3.11; phiên bản thư viện ghim trong `pyproject.toml`.
+- Python 3.11; phiên bản thư viện ghim trong `pyproject.toml`. So byte-for-byte chỉ được chốt trên Python 3.11: Python 3.12 có thể làm vài tổng dấu phẩy động lệch chữ số cuối dù cùng input và seed.
 - Nhập bảng chấm xlsx cần thêm `.[xlsx]`; căn từ code-mix cần `.[align]`; chạy model cần `.[translation]` và GPU.
 - Lượt GPU chạy trên Kaggle, Tesla T4, lượng tử hóa 4-bit NF4.
 
@@ -64,6 +64,15 @@ Dữ liệu riêng tư, không công bố: file prompt `prompts.parquet`, câu t
 ## Chạy lại từng bảng
 
 Số bảng theo `docs/paper_tables.md`. Các lệnh mức A chạy từ thư mục gốc repo; thêm `--output <thư mục khác>` rồi so với `metrics/` nếu không muốn ghi đè.
+
+Hai lệnh kiểm tra chung, đều chỉ ghi vào thư mục tạm:
+
+```bash
+python scripts/check_reproducibility.py        # các bảng/mẫu nhanh, cũng chạy trong CI
+python scripts/check_reproducibility.py --full # thêm các bảng bootstrap mất nhiều phút
+```
+
+Với `seallms_sampling_design.json`, checker so phần tính toán lõi; các trường provenance được bổ sung khi curation (`command`, `seed`, `sheet_order_seed`, `source_prompts_parquet_sha256`) không phải output trực tiếp của `vnjb annotation-design`.
 
 | Bảng | File trong `metrics/` | Mức | Lệnh |
 |---|---|---|---|

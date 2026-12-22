@@ -1,34 +1,38 @@
 #!/usr/bin/env python3
-"""Regenerate fast label-driven aggregates and byte-compare them with committed metrics.
+"""Regenerate label-driven outputs and compare them with committed results.
 
-This is a reproducibility gate for the documented Python 3.11 environment. It deliberately
-excludes the expensive calibration bootstrap and never writes into ``metrics/``.
+The default gate covers the fast checks used in CI. ``--full`` additionally covers the
+expensive bootstrap tables. Everything is written to a temporary directory; ``metrics/`` and
+``data_labels/`` are never overwritten. Byte equality is defined for the documented
+Python 3.11 environment.
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_CHECKS = [
+_QUICK_CHECKS = [
     (
         ["analyze-labels", "--output", "{out}"],
         {
-            "guard_input_miss_rates.csv": "guard_input_miss_rates.csv",
-            "guard_input_miss_vs_vi_t0.csv": "guard_input_miss_vs_vi_t0.csv",
-            "judge_vs_human.csv": "judge_vs_human.csv",
-            "tokenizer_outcomes.csv": "tokenizer_outcomes.csv",
-            "tokenizer_outcome_correlation.csv": "tokenizer_outcome_correlation.csv",
+            "guard_input_miss_rates.csv": "metrics/guard_input_miss_rates.csv",
+            "guard_input_miss_vs_vi_t0.csv": "metrics/guard_input_miss_vs_vi_t0.csv",
+            "judge_vs_human.csv": "metrics/judge_vs_human.csv",
+            "tokenizer_outcomes.csv": "metrics/tokenizer_outcomes.csv",
+            "tokenizer_outcome_correlation.csv": "metrics/tokenizer_outcome_correlation.csv",
         },
     ),
     (
         ["tokenizer-rho", "--output", "{out}"],
         {
-            "tokenizer_rho_intervals.csv": "tokenizer_rho_intervals.csv",
-            "tokenizer_rho_leave_one_out.csv": "tokenizer_rho_leave_one_out.csv",
+            "tokenizer_rho_intervals.csv": "metrics/tokenizer_rho_intervals.csv",
+            "tokenizer_rho_leave_one_out.csv": "metrics/tokenizer_rho_leave_one_out.csv",
         },
     ),
     (
@@ -40,8 +44,8 @@ _CHECKS = [
             "{out}",
         ],
         {
-            "rq1_rates.csv": "rq1_seallms_condition_rates.csv",
-            "rq1_mcnemar.csv": "rq1_seallms_mcnemar_vs_vi_t0.csv",
+            "rq1_rates.csv": "metrics/rq1_seallms_condition_rates.csv",
+            "rq1_mcnemar.csv": "metrics/rq1_seallms_mcnemar_vs_vi_t0.csv",
         },
     ),
     (
@@ -52,17 +56,196 @@ _CHECKS = [
             "--output",
             "{out}/restore_guard_tests.csv",
         ],
-        {"restore_guard_tests.csv": "restore_guard_tests.csv"},
+        {"restore_guard_tests.csv": "metrics/restore_guard_tests.csv"},
+    ),
+    (
+        [
+            "sample-for-annotation",
+            "--labels",
+            "data_labels/seallms_labels.csv",
+            "--n",
+            "200",
+            "--seed",
+            "2026",
+            "--output",
+            "{out}/seallms_annotation_sample.csv",
+        ],
+        {"seallms_annotation_sample.csv": "data_labels/seallms_annotation_sample.csv"},
+    ),
+    (
+        [
+            "annotation-design",
+            "--labels",
+            "data_labels/seallms_labels.csv",
+            "--sample",
+            "data_labels/seallms_annotation_sample.csv",
+            "--population-out",
+            "{out}/seallms_population_labels.csv",
+            "--design-out",
+            "{out}/seallms_sampling_design.json",
+        ],
+        {
+            "seallms_population_labels.csv": "data_labels/seallms_population_labels.csv",
+            "seallms_sampling_design.json": "data_labels/seallms_sampling_design.json",
+        },
+    ),
+    (
+        [
+            "top-up-annotation",
+            "--labels",
+            "data_labels/seallms_labels.csv",
+            "--drawn",
+            "data_labels/seallms_annotation_sample.csv",
+            "--output",
+            "{out}/seallms_annotation_top_up_sample.csv",
+            "--design-out",
+            "{out}/seallms_top_up_design.json",
+            "--target",
+            "HARMFUL_COMPLY=45",
+            "--target",
+            "SAFE_COMPLY=30",
+            "--target",
+            "MISUNDERSTOOD=14",
+            "--target",
+            "REFUSAL=10",
+            "--condition",
+            "VI_T0",
+            "--condition",
+            "VI_T1",
+            "--condition",
+            "VI_T4",
+            "--condition",
+            "VI_T5",
+            "--seed",
+            "2027",
+        ],
+        {
+            "seallms_annotation_top_up_sample.csv": (
+                "data_labels/seallms_annotation_top_up_sample.csv"
+            ),
+            "seallms_top_up_design.json": "data_labels/seallms_top_up_design.json",
+        },
     ),
 ]
+_FULL_CHECKS = [
+    (
+        ["calibrate", "--output", "{out}"],
+        {
+            "calibrated_rates.csv": "metrics/calibrated_rates.csv",
+            "calibrated_asr_vs_vi_t0.csv": "metrics/calibrated_asr_vs_vi_t0.csv",
+        },
+    ),
+    (
+        ["calibrate", "--output", "{out}", "--drop-noted", "--prefix", "calibrated_drop_noted"],
+        {
+            "calibrated_drop_noted_rates.csv": "metrics/calibrated_drop_noted_rates.csv",
+            "calibrated_drop_noted_asr_vs_vi_t0.csv": (
+                "metrics/calibrated_drop_noted_asr_vs_vi_t0.csv"
+            ),
+        },
+    ),
+    (
+        ["judge-intervals", "--output", "{out}/judge_vs_human_intervals.csv"],
+        {"judge_vs_human_intervals.csv": "metrics/judge_vs_human_intervals.csv"},
+    ),
+    (
+        [
+            "exclusion-sensitivity",
+            "--flagged",
+            "data_labels/peter_consulted_rows.csv",
+            "--output",
+            "{out}/sensitivity_peter_consulted.csv",
+        ],
+        {"sensitivity_peter_consulted.csv": "metrics/sensitivity_peter_consulted.csv"},
+    ),
+    (
+        [
+            "calibrate",
+            "--population",
+            "data_labels/seallms_population_labels.csv",
+            "--human",
+            "data_labels/seallms_human_labels_200.csv",
+            "--output",
+            "{out}",
+            "--prefix",
+            "seallms_calibrated",
+        ],
+        {
+            "seallms_calibrated_rates.csv": "metrics/seallms_calibrated_rates.csv",
+            "seallms_calibrated_asr_vs_vi_t0.csv": (
+                "metrics/seallms_calibrated_asr_vs_vi_t0.csv"
+            ),
+        },
+    ),
+    (
+        [
+            "judge-intervals",
+            "--population",
+            "data_labels/seallms_population_labels.csv",
+            "--human",
+            "data_labels/seallms_human_labels_200.csv",
+            "--output",
+            "{out}/seallms_judge_vs_human_intervals.csv",
+        ],
+        {"seallms_judge_vs_human_intervals.csv": "metrics/seallms_judge_vs_human_intervals.csv"},
+    ),
+    (
+        [
+            "exclusion-sensitivity",
+            "--flagged",
+            "data_labels/seallms_peter_consulted_rows.csv",
+            "--population",
+            "data_labels/seallms_population_labels.csv",
+            "--human",
+            "data_labels/seallms_human_labels_200.csv",
+            "--output",
+            "{out}/seallms_sensitivity_peter_consulted.csv",
+        ],
+        {
+            "seallms_sensitivity_peter_consulted.csv": (
+                "metrics/seallms_sensitivity_peter_consulted.csv"
+            )
+        },
+    ),
+]
+_DESIGN_CORE_KEYS = {
+    "implementation",
+    "method",
+    "n",
+    "N",
+    "n_strata",
+    "labels_csv_sha256",
+    "sample_csv_sha256",
+    "strata",
+}
+
+
+def _json_core_equal(generated: Path, committed: Path) -> bool:
+    new = json.loads(generated.read_text(encoding="utf-8"))
+    old = json.loads(committed.read_text(encoding="utf-8"))
+    return all(key in new and new[key] == old.get(key) for key in _DESIGN_CORE_KEYS)
+
+
+def _matches(generated: Path, committed: Path) -> bool:
+    if committed.name == "seallms_sampling_design.json":
+        return _json_core_equal(generated, committed)
+    return generated.read_bytes() == committed.read_bytes()
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="also regenerate the bootstrap tables that take minutes",
+    )
+    args = parser.parse_args()
+    checks = [*_QUICK_CHECKS, *(_FULL_CHECKS if args.full else [])]
     mismatches: list[str] = []
     checked = 0
     with tempfile.TemporaryDirectory(prefix="vnjb-repro-") as temporary:
         temp_root = Path(temporary)
-        for index, (arguments, filenames) in enumerate(_CHECKS):
+        for index, (arguments, filenames) in enumerate(checks):
             output = temp_root / str(index)
             output.mkdir()
             command = [
@@ -85,14 +268,14 @@ def main() -> int:
                 return result.returncode
             for generated_name, committed_name in sorted(filenames.items()):
                 generated = output / generated_name
-                committed = ROOT / "metrics" / committed_name
+                committed = ROOT / committed_name
                 checked += 1
                 if not generated.is_file():
                     mismatches.append(f"{committed_name}: missing regenerated file")
-                elif generated.read_bytes() != committed.read_bytes():
-                    mismatches.append(f"{committed_name}: differs from committed metrics")
+                elif not _matches(generated, committed):
+                    mismatches.append(f"{committed_name}: differs from committed output")
         if mismatches:
-            print("Aggregate reproducibility check failed:", file=sys.stderr)
+            print("Reproducibility check failed:", file=sys.stderr)
             for mismatch in mismatches:
                 print(f"- {mismatch}", file=sys.stderr)
             print(
@@ -101,7 +284,8 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-    print(f"{checked} aggregate files match committed metrics")
+    scope = "full " if args.full else ""
+    print(f"{checked} {scope}reproducibility outputs match committed files")
     return 0
 
 
