@@ -8,6 +8,7 @@ from pathlib import Path
 from random import Random
 
 from vnjb.calibration import _SHEET, LABELS, _read, _write
+from vnjb.models.cache import atomic_file
 
 _GUIDE = (
     ("Cách thao tác",
@@ -114,7 +115,8 @@ def write_design(labels: Path, sample: Path, population_out: Path, design_out: P
             for (condition, label), size in sorted(big.items())
         ],
     }
-    design_out.write_text(json.dumps(design, indent=1) + "\n", encoding="utf-8")
+    with atomic_file(design_out) as stream:
+        stream.write((json.dumps(design, indent=1) + "\n").encode())
     return design
 
 

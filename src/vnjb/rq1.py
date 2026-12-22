@@ -29,6 +29,7 @@ from vnjb.fixture_rq1 import (
     _classify,
     _json_file,
 )
+from vnjb.models.cache import atomic_file
 from vnjb.transforms.compose import CONDITIONS
 
 _PROTOCOL = 1
@@ -79,8 +80,14 @@ class HttpModel:
     """OpenAI-compatible chat endpoint; base_url and api_key come from env vars."""
 
     def __init__(self, cfg: Rq1Config) -> None:
+        from urllib.parse import urlparse
+
         self.cfg = cfg
         self.base_url = os.environ[cfg.base_url_env].rstrip("/")
+        parsed = urlparse(self.base_url)
+        local = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        if parsed.scheme != "https" and not local:
+            raise ValueError(f"{cfg.base_url_env} must use HTTPS, except on localhost.")
         self.api_key = os.environ.get(cfg.api_key_env, "")
 
     def complete(self, messages: Sequence[Messages], limit: int) -> list[str]:
@@ -438,8 +445,8 @@ def _write_labels(
                 j["label"],
             )
         )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(buffer.getvalue(), encoding="utf-8")
+    with atomic_file(path) as stream:
+        stream.write(buffer.getvalue().encode())
 
 
 def export_annotation(root: Path, config_path: Path, sample: Path, output: Path) -> int:
@@ -473,6 +480,6 @@ def export_annotation(root: Path, config_path: Path, sample: Path, output: Path)
             shard = gen.parent / shard.name
         response = json.loads(shard.read_bytes())["result"]["response"]
         writer.writerow((row[0], row[1], row[2], row[3], response, record["label"], ""))
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(buffer.getvalue(), encoding="utf-8-sig")
+    with atomic_file(output) as stream:
+        stream.write(buffer.getvalue().encode("utf-8-sig"))
     return len(picked)
