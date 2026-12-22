@@ -29,6 +29,11 @@ def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem("labels.csv.bz2")
     assert path_problem("labels.csv.xz")
     assert path_problem("labels.csv.zst")
+    assert path_problem("results.jsonl")
+    assert path_problem("results.NDJSON")
+    assert path_problem("labels.tsv")
+    assert path_problem("tensor.npz")
+    assert path_problem("analysis.sqlite3")
     assert path_problem(".env")
 
 
@@ -73,10 +78,12 @@ def test_release_boundary_checks_zip_tgz_and_nested_archives(tmp_path: Path) -> 
         archive.writestr("snapshot/out.csv", payload)
         archive.writestr("nested/in.zip", b"not a real archive")
         archive.writestr("snapshot/labels.csv.gz", b"opaque compressed csv")
+        archive.writestr("snapshot/results.jsonl", b"opaque line data")
     errors = check_tracked_file(str(zip_path))
     assert any("response_text" in error for error in errors)
     assert any("nested archive" in error for error in errors)
     assert any("compressed files cannot be inspected" in error for error in errors)
+    assert any("data files cannot be inspected" in error for error in errors)
 
     opaque = tmp_path / "artifact.7z"
     opaque.write_bytes(b"opaque")
