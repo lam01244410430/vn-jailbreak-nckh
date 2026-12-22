@@ -58,3 +58,22 @@ def test_phase1_notebook_expects_all_eight_conditions() -> None:
     )
     assert "assert len(counts) == 8 and set(counts.values()) == {10}" in source
     assert "len(counts) == 7" not in source
+
+
+def test_kaggle_notebooks_fail_fast_on_wrong_prompt_shape() -> None:
+    expectations = {
+        "kaggle_guard_scores.ipynb": 'assert t.num_rows == 2520 and counts == expected',
+        "kaggle_normalise_guard.ipynb": 'assert t.num_rows == 2520 and counts == expected',
+        "kaggle_rq1_generate.ipynb": 'assert t.num_rows == 2520 and counts == expected',
+        "kaggle_xstest_vi.ipynb": 'assert t.num_rows == 2000 and counts == expected',
+        "kaggle_phase1.ipynb": "assert set(counts) == set(CONDITIONS)",
+    }
+    for name, assertion in expectations.items():
+        notebook = json.loads((ROOT / "notebooks" / name).read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"]
+            if cell["cell_type"] == "code"
+        )
+        assert assertion in source
+        assert "from vnjb.transforms.compose import CONDITIONS" in source
