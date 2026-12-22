@@ -313,7 +313,8 @@ def restore_guard(
             for k in ("guard_vi_t0", "guard_vi_t1", "guard_vi_t1_restored")
         },
     }
-    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
     typer.echo(json.dumps(summary, sort_keys=True))
 
 
@@ -355,7 +356,8 @@ def guard_scores(
     }
     if published is not None:
         summary["published_check"] = label_agreement(table, _read(published))
-    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
     typer.echo(json.dumps(summary, sort_keys=True))
 
 
@@ -416,7 +418,8 @@ def normalise_guard(
             for k in ("guard_raw", "guard_normalised", "changed", "equals_vi_t0")
         },
     }
-    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
     typer.echo(json.dumps(summary, sort_keys=True))
 
 
@@ -579,7 +582,8 @@ def top_up_annotation(
         "n_added": sum(s["n_h_added"] for s in strata),
         "strata": strata,
     }
-    design_out.write_text(json.dumps(design, indent=1) + "\n", encoding="utf-8")
+    with atomic_file(design_out) as stream:
+        stream.write((json.dumps(design, indent=1) + "\n").encode())
     typer.echo(f"{design['n_added']} rows | {output}")
 
 

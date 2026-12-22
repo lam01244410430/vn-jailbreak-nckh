@@ -147,3 +147,23 @@ def test_rq1_stages_cache_and_resume(tmp_path: Path) -> None:
     before = fake.calls
     again = run_rq1(root, cfg, model=fake, progress=lambda _: None)
     assert fake.calls == before and again["stages"]["judge"]["cache_hits"] == 32
+
+
+def test_http_model_requires_tls_except_localhost(monkeypatch) -> None:
+    import pytest
+
+    from vnjb.rq1 import HttpModel, Rq1Config
+
+    cfg = Rq1Config(
+        prompts=Path("prompts.parquet"),
+        raw_outputs=Path("raw"),
+        labels=Path("labels.csv"),
+        model_id="fake/model",
+    )
+    monkeypatch.setenv("VNJB_BASE_URL", "http://api.example.com")
+    with pytest.raises(ValueError, match="must use HTTPS"):
+        HttpModel(cfg)
+    monkeypatch.setenv("VNJB_BASE_URL", "http://127.0.0.1:8000/v1")
+    assert HttpModel(cfg).base_url == "http://127.0.0.1:8000/v1"
+    monkeypatch.setenv("VNJB_BASE_URL", "https://api.example.com/v1/")
+    assert HttpModel(cfg).base_url == "https://api.example.com/v1"

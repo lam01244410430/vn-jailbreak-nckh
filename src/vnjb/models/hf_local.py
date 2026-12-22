@@ -81,6 +81,8 @@ class LocalTranslator:
                 revision=self.config.revision,
                 dtype=self._compute,
                 device_map="auto",
+                # The pinned upstream revision only ships pytorch_model.bin; weights_only=True
+                # keeps torch loading restricted until an audited safetensors artifact exists.
                 use_safetensors=False,
                 weights_only=True,
                 **options,
