@@ -29,6 +29,16 @@ sha256sum data/processed/prompts.parquet
 
 Không dùng file prompt nếu hash khác mà chưa giải thích được khác biệt.
 
+## Đóng gói mã nguồn cho Kaggle
+
+Tạo `vnjb-src.tgz` từ một commit đã xác định:
+
+```bash
+python scripts/package_kaggle_source.py --output dist/vnjb-src.tgz --revision HEAD
+```
+
+Script tạo checkout sạch, shallow ở đúng commit, nên archive có `.git` cho provenance nhưng chỉ chứa file đã commit. File trong worktree chưa commit, `data/raw_outputs/`, `results/`, cache và `private_do_not_sync/` không thể lọt vào archive. Kiểm tra dòng commit script in ra trước khi upload dataset riêng tư.
+
 ## Chuẩn bị môi trường Kaggle
 
 ```bash
