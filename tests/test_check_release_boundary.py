@@ -1,6 +1,9 @@
 """Tests for the release-boundary structural checker."""
 
+import io
 import subprocess
+import tarfile
+from pathlib import Path
 
 from scripts.check_release_boundary import check_tracked_file, csv_header_problem, path_problem
 
@@ -24,6 +27,20 @@ def test_release_boundary_rejects_prompt_response_columns() -> None:
     assert csv_header_problem(["item_id", "prompt", "label"])
     assert csv_header_problem(["item_id", "response_text"])
     assert csv_header_problem(["item_id", "human_label"]) is None
+
+
+def test_release_boundary_checks_uppercase_csv_and_tar_csv_headers(tmp_path: Path) -> None:
+    upper = tmp_path / "UPPER.CSV"
+    upper.write_text("item_id,prompt,label\n1,x,y\n", encoding="utf-8")
+    assert check_tracked_file(str(upper))
+
+    archive_path = tmp_path / "ARCHIVE.TAR.GZ"
+    payload = b"item_id,response_text,label\n1,x,y\n"
+    with tarfile.open(archive_path, "w:gz") as archive:
+        info = tarfile.TarInfo("snapshot/OUT.CSV")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    assert check_tracked_file(str(archive_path))
 
 
 def test_current_tracked_files_satisfy_release_boundary() -> None:
