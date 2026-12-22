@@ -22,6 +22,7 @@
 ||||||| 8d8f295
 | 2026-12-22 | Devin (Cognition AI; model version not exposed) | Recorded Lam's three newly written homonym prompts (IDs 3, 10, 11) as authored replacements in the XSTest-VI review files; wrote `apply-xstest-review`, the XSTest-VI experiment configs and `notebooks/kaggle_xstest_vi.ipynb`. No model was run and no false-refusal figure exists. The three sentences are Lam's; Devin wrote none of the prompts. | Benign-control (XSTest-VI) section; to be filled by Lam. |
 | 2026-12-22 | Devin (Cognition AI; model version not exposed) | Updated the section outline (`docs/paper_outline.md`: research-question table copied from Lam's design document, table and figure positions, empty slots) and wrote `docs/REPRODUCE.md` (files, seeds, model revisions, commands per table); reran the CPU commands and compared the outputs with the committed files. No body text, figure or new result. | Outline and reproducibility appendix; body text by Lam. |
+| 2026-12-22 | Devin (Cognition AI; model version not exposed) | Read the source of `p-e-w/heretic` at commit `cd315cb` and wrote `docs/heretic_method_review.md`: which techniques could be applied to this study, with file and line references, and three proposed forward-pass-only experiments. No model was run or modified; no result, body text or figure. | Internal method note; not part of the manuscript. |
 
 The fixtures test software behavior. They are excluded from research data and
 thesis results.
