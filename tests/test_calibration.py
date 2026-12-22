@@ -90,7 +90,7 @@ def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
     for _ in range(3):
         sheet.append(["header"])
     # Visible columns were sorted (STT 2 first); the hidden ID columns stayed in STT order.
-    sheet.append([2, "i", "p", "r", "☐", "☑", "☐", "☐", "note", "OK", 7, "mj-1", "EN"])
+    sheet.append([2.0, "i", "p", "r", "☐", "☑", "☐", "☐", "note", "OK", 7.0, "mj-1", "EN"])
     sheet.append([1, "i", "p", "r", "☑", "☐", "☐", "☐", None, "OK", 9, "mj-2", "ZH"])
     path = tmp_path / "sheet.xlsx"
     book.save(path)
@@ -107,6 +107,25 @@ def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
     }  # fmt: skip
     as_filed = read_human_sheet(path, ids_by="position")
     assert [r["item_id"] for r in as_filed] == ["mj-2", "mj-1"]
+
+
+def test_read_sheet_rejects_empty_or_fractional_stt(tmp_path: Path) -> None:
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Bảng chấm 200 dòng"
+    for _ in range(3):
+        sheet.append(["header"])
+    empty = tmp_path / "empty.xlsx"
+    book.save(empty)
+    with pytest.raises(ValueError, match="has no rows"):
+        read_human_sheet(empty)
+
+    sheet.append([1.5, "i", "p", "r", "☑", "☐", "☐", "☐", None, "OK", 7, "mj-1", "EN"])
+    fractional = tmp_path / "fractional.xlsx"
+    book.save(fractional)
+    with pytest.raises(ValueError, match="STT must be a whole number"):
+        read_human_sheet(fractional)
 
 
 def test_fully_labelled_stratum_has_no_bootstrap_error(tmp_path: Path) -> None:

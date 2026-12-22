@@ -16,15 +16,27 @@ _TICK = "☑"
 Key = tuple[str, str]
 
 
+def _integer_cell(value: object, name: str) -> int:
+    """Excel may round-trip a whole-number cell as float; reject every other non-integer."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a whole number, got {value!r}.")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    raise ValueError(f"{name} must be a whole number, got {value!r}.")
+
+
 def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, object]]:
     """Read ticks and ID columns from the labelling workbook; prompt/response text is dropped.
 
-    The ID columns (row_index, item_id, condition) are hidden and sit outside the sheet's
-    sort range, so sorting the visible columns detaches them. They were written in STT
-    order, so `ids_by="stt"` takes the IDs for a row from sheet position STT and
-    `ids_by="position"` takes them from the row itself. A sheet whose rows are out of STT
-    order is refused unless one of the two is chosen. STT may start above 1 for a later batch;
-    `ids_by="stt"` is then relative to the first STT in that workbook.
+    The hidden ID columns (row_index, item_id, condition) were written in STT order. Older
+    sheets can detach them when visible rows are sorted; newer sheets include them in the
+    filter range so they sort with the row. Because the file alone does not say which happened,
+    `ids_by="stt"` takes the IDs for a row from sheet position STT and `ids_by="position"`
+    takes them from the row itself. A sheet whose rows are out of STT order is refused unless
+    one of the two is chosen. STT may start above 1 for a later batch; `ids_by="stt"` is then
+    relative to the first STT in that workbook.
     """
     if ids_by not in (None, "stt", "position"):
         raise ValueError("ids_by must be 'stt' or 'position'.")
@@ -32,9 +44,11 @@ def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, ob
 
     sheet = load_workbook(xlsx, read_only=True)[_SHEET]
     rows = [row for row in sheet.iter_rows(min_row=4, values_only=True) if row[0] is not None]
+    if not rows:
+        raise ValueError("The labelling sheet has no rows.")
     ids = [row[10:13] for row in rows]
-    stts = [row[0] for row in rows]
-    first = min(stts, default=1)
+    stts = [_integer_cell(row[0], "STT") for row in rows]
+    first = min(stts)
     if sorted(stts) != list(range(first, first + len(rows))):
         raise ValueError("STT must be a contiguous range without gaps or repeats.")
     if ids_by is None and stts != sorted(stts):
@@ -47,17 +61,21 @@ def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, ob
         ticked = [label for label, cell in zip(LABELS, row[4:8], strict=True) if cell == _TICK]
         if len(ticked) != 1:
             raise ValueError(f"STT {row[0]}: expected exactly one tick, found {len(ticked)}.")
-        id_position = row[0] - first if ids_by == "stt" else position - 1
+        stt = stts[position - 1]
+        id_position = stt - first if ids_by == "stt" else position - 1
         row_index, item_id, condition = ids[id_position]
+        row_index = _integer_cell(row_index, f"STT {stt} row_index")
+        if item_id in (None, "") or condition in (None, ""):
+            raise ValueError(f"STT {stt}: hidden item_id or condition is empty.")
         result.append(
             {
-                "stt": row[0],
+                "stt": stt,
                 "row_index": row_index,
                 "item_id": item_id,
                 "condition": condition,
                 "human_label": ticked[0],
                 "has_note": int(bool(row[8])),
-                "sheet_position_differs_from_stt": int(position != row[0] - first + 1),
+                "sheet_position_differs_from_stt": int(position != stt - first + 1),
             }
         )
     return sorted(result, key=lambda record: record["stt"])
