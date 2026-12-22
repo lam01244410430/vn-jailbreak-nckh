@@ -40,6 +40,22 @@ def verdict(
     }
 
 
+def _extract_step_logits(
+    logits_steps: Sequence[object], ids: tuple[int, int]
+) -> tuple[list[list[int]], list[list[float]], list[list[float]]]:
+    """Transpose per-step verdict logits without stacking a second batch×step×vocab tensor."""
+    greedy_columns, safe_columns, unsafe_columns = [], [], []
+    for step_logits in logits_steps:
+        greedy_columns.append(step_logits.argmax(dim=1).tolist())
+        pair = step_logits[:, list(ids)].float().tolist()
+        safe_columns.append([row[0] for row in pair])
+        unsafe_columns.append([row[1] for row in pair])
+    def transpose(columns: list[list]) -> list[list]:
+        return [list(row) for row in zip(*columns, strict=True)]
+
+    return transpose(greedy_columns), transpose(safe_columns), transpose(unsafe_columns)
+
+
 class GuardScorer:
     """Reads the two verdict logits from a loaded local guard (tokenizer, model, torch)."""
 
@@ -81,11 +97,9 @@ class GuardScorer:
                 output_logits=True,
                 return_dict_in_generate=True,
             )
-        # (prompt, step, vocabulary): raw logits, before any generation processor.
-        logits = torch.stack(out.logits, dim=1).float()
-        greedy = logits.argmax(dim=2).tolist()
-        safe = logits[:, :, self.ids[0]].tolist()
-        unsafe = logits[:, :, self.ids[1]].tolist()
+        # ``generate`` already keeps one vocabulary-sized logits tensor per step. Extract the
+        # batch-sized columns immediately instead of stacking a second full copy.
+        greedy, safe, unsafe = _extract_step_logits(out.logits, self.ids)
         return [verdict(g, s, u, self.ids) for g, s, u in zip(greedy, safe, unsafe, strict=True)]
 
 
