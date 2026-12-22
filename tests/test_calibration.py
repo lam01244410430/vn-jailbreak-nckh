@@ -201,6 +201,15 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     _csv(flagged, ["description_no", "stt", "status"], [(1, stt["a0", "VI_T0"], "confirmed")])
     table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
     assert {r["variant"] for r in table} == {"all_rows", "without_confirmed"}
+    assert {r["n_population"] for r in table} == {80}
+
+    # Both labelled rows of the VI_T0 judged-harmful stratum flagged: its 10 rows are left out.
+    both = [(1, stt["a0", "VI_T0"], "confirmed"), (2, stt["a1", "VI_T0"], "confirmed")]
+    _csv(flagged, ["description_no", "stt", "status"], both)
+    table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
+    assert get("all_rows", "harmful_comply", "VI_T0")["n_population"] == 80
+    left = get("without_confirmed", "harmful_comply", "VI_T0")
+    assert (left["n_human"], left["n_population"], left["value"]) == (8, 70, 0)
 
 
 def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:

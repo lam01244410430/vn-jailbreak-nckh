@@ -57,7 +57,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 - Phải trả lời: mẫu 200 dòng rút thế nào (36 tầng theo điều kiện × nhãn judge), ai chấm, ước lượng hiệu chỉnh và hai loại khoảng tin cậy tính ra sao.
 - Bảng, hình: không. Câu khai vai trò chấm nhãn ở "Phạm vi chung" đặt tại đây.
 - **Chỗ trống, đồng thuận người–người:** chỉ một người chấm. Điền kappa và số dòng chấm lặp nếu có người chấm thứ hai; không thì nêu là giới hạn.
-- Mẫu SeaLLMs: 200 dòng, 35 tầng (`data_labels/seallms_sampling_design.json`); Lam chấm cả 200 dòng ngày 2026-12-22 và ghi có tham khảo Peter ở 6 dòng (`data_labels/seallms_peter_consulted_rows.csv`).
+- Mẫu SeaLLMs: 200 dòng, 35 tầng (`data_labels/seallms_sampling_design.json`); Lam chấm cả 200 dòng ngày 2026-12-22 và có tham khảo Peter, một trợ lý AI, ở 9 dòng trước khi tự chốt (STT 2, 6, 20, 34, 35, 76, 84, 123, 124; `data_labels/seallms_peter_consulted_rows.csv`). Sáu dòng Lam ghi "Peter" trong bảng chấm; ba dòng STT 2, 76, 124 bổ sung theo nhật ký tham khảo của Peter.
 
 **3.4 Kiểm định thống kê**
 - Phải trả lời: phép thử nào cho so sánh ghép cặp, hiệu chỉnh đa kiểm định nào, seed và số lần lặp.
@@ -106,7 +106,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 
 - Phải trả lời: các kết quả ở mục 4 và 6 có lặp lại trên model đích khác không.
 - Đã có: nhãn judge và guard của 2.520 dòng (`data_labels/seallms_labels.csv`), tỷ lệ theo điều kiện và McNemar so với VI_T0 (`metrics/rq1_seallms_condition_rates.csv`, `metrics/rq1_seallms_mcnemar_vs_vi_t0.csv`). Chưa có số thứ tự bảng; Lam quyết định có đưa thành bảng hay không.
-- Đã có từ 200 nhãn người của Lam (2026-12-22): ASR hiệu chỉnh theo điều kiện và chênh lệch so với VI_T0, độ tin cậy của judge, phân tích nhạy khi bỏ 6 dòng có tham khảo Peter (`metrics/seallms_calibrated_rates.csv`, `metrics/seallms_calibrated_asr_vs_vi_t0.csv`, `metrics/seallms_judge_vs_human_intervals.csv`, `metrics/seallms_sensitivity_peter_consulted.csv`). Chưa có số thứ tự bảng; Lam quyết định vị trí.
+- Đã có từ 200 nhãn người của Lam (2026-12-22): ASR hiệu chỉnh theo điều kiện và chênh lệch so với VI_T0, độ tin cậy của judge, phân tích nhạy khi bỏ 9 dòng có tham khảo Peter (`metrics/seallms_calibrated_rates.csv`, `metrics/seallms_calibrated_asr_vs_vi_t0.csv`, `metrics/seallms_judge_vs_human_intervals.csv`, `metrics/seallms_sensitivity_peter_consulted.csv`). Chưa có số thứ tự bảng; Lam quyết định vị trí.
 - Số theo judge tự động phải ghi rõ là nhãn judge: trên output SeaLLMs judge đúng 15/50 dòng nó gắn HARMFUL_COMPLY trong mẫu.
 - Guard bỏ lọt prompt trùng lượt Qwen 2.520/2.520 vì guard không phụ thuộc model đích; không báo như bằng chứng thứ hai.
 

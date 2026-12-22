@@ -117,4 +117,4 @@ Ba hình do tác giả tự chạy `python scripts/paper_figures.py --out figure
 
 ## Nhãn người
 
-Lam tự đọc và tự chốt cả 200 nhãn trên output Qwen. Ở 15 dòng (STT 2, 3, 6, 7, 23, 28, 36, 41, 59, 64, 86, 93, 107, 129, 169) Lam có tham khảo Peter, một trợ lý AI, trước khi tự chốt. Bảng 9 báo kết quả khi loại 15 dòng đó. Không nhãn nào do AI gán được ghi là nhãn người.
+Lam tự đọc và tự chốt cả 200 nhãn trên output Qwen. Ở 15 dòng (STT 2, 3, 6, 7, 23, 28, 36, 41, 59, 64, 86, 93, 107, 129, 169) Lam có tham khảo Peter, một trợ lý AI, trước khi tự chốt. Bảng 9 báo kết quả khi loại 15 dòng đó. Trên output SeaLLMs, Lam cũng tự chốt cả 200 nhãn và có tham khảo Peter ở 9 dòng (STT 2, 6, 20, 34, 35, 76, 84, 123, 124) trước khi tự chốt; `data_labels/seallms_peter_consulted_rows.csv` ghi nguồn từng dòng (6 dòng theo ghi chú của Lam trong bảng chấm, 3 dòng theo nhật ký của Peter) và `seallms_sensitivity_peter_consulted.csv` báo kết quả khi loại 9 dòng đó. Không nhãn nào do AI gán được ghi là nhãn người.
