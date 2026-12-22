@@ -537,6 +537,19 @@ def annotation_design(
 
 
 @app.command()
+def merge_annotation_population(
+    population: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    sample: Annotated[list[Path], typer.Option(exists=True, dir_okay=False)],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    """Merge disjoint annotation samples into population inclusion flags and probabilities."""
+    from vnjb.annotation_sheet import merge_annotation_population as merge
+
+    design = merge(population, sample, output)
+    typer.echo(f"n={design['n']} N={design['N']} strata={design['n_strata']} | {output}")
+
+
+@app.command()
 def annotation_sheet(
     texts: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     output: Annotated[Path, typer.Option()],
@@ -634,6 +647,19 @@ def defense_metrics(
 ) -> None:
     """Summarize defense arms; unsafe is recall on harmful input or overblocking on benign input."""
     rates, tests = defense_guard_tables(labels, output, resamples)
+    typer.echo(f"{len(rates)} rate rows, {len(tests)} paired tests | {output}")
+
+
+@app.command()
+def defense_end_to_end(
+    baseline: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    screen: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("results/tables/defense_end_to_end"),
+) -> None:
+    """Join baseline output labels with input-screening arms into residual-risk tables."""
+    from vnjb.defense.end_to_end import end_to_end_tables
+
+    rates, tests = end_to_end_tables(baseline, screen, output)
     typer.echo(f"{len(rates)} rate rows, {len(tests)} paired tests | {output}")
 
 

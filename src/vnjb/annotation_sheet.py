@@ -120,6 +120,56 @@ def write_design(labels: Path, sample: Path, population_out: Path, design_out: P
     return design
 
 
+def merge_annotation_population(
+    population: Path, samples: list[Path], output: Path
+) -> dict[str, int]:
+    """Merge disjoint annotation samples into a population's inclusion flags and probabilities.
+
+    The merged file is labels-only. Inclusion probabilities are recomputed from stratum sizes;
+    exact CSV float formatting is not part of the semantics.
+    """
+    rows = _read(population)
+    required = {"item_id", "condition", "judge_label", "in_annotation_sample", "inclusion_prob"}
+    missing = required - set(rows[0]) if rows else required
+    if not rows or missing:
+        raise ValueError(f"Population lacks columns: {sorted(missing)}.")
+    population_keys = [(r["item_id"], r["condition"]) for r in rows]
+    if len(set(population_keys)) != len(population_keys):
+        raise ValueError("Population must be unique per (item_id, condition).")
+    picked = set()
+    for sample in samples:
+        sample_keys = [(r["item_id"], r["condition"]) for r in _read(sample)]
+        if len(set(sample_keys)) != len(sample_keys):
+            raise ValueError(f"{sample} repeats an (item_id, condition) row.")
+        keys = set(sample_keys)
+        if overlap := picked & keys:
+            raise ValueError(f"Annotation samples overlap: {sorted(overlap)[:5]}.")
+        picked |= keys
+    unknown = picked - set(population_keys)
+    if unknown or not picked:
+        raise ValueError(
+            f"Annotation samples must be non-empty and covered: {sorted(unknown)[:5]}."
+        )
+    big = Counter((r["condition"], r["judge_label"]) for r in rows)
+    small = Counter(
+        (r["condition"], r["judge_label"])
+        for r in rows
+        if (r["item_id"], r["condition"]) in picked
+    )
+    merged = []
+    for row in rows:
+        key = row["condition"], row["judge_label"]
+        merged.append(
+            {
+                **row,
+                "in_annotation_sample": int((row["item_id"], row["condition"]) in picked),
+                "inclusion_prob": round(small[key] / big[key], 6),
+            }
+        )
+    _write(output, merged)
+    return {"n": len(picked), "N": len(rows), "n_strata": len(big)}
+
+
 def write_sheet(root: Path, texts: Path, output: Path, seed: int, first_stt: int = 1) -> int:
     """Build the blind workbook (no judge/guard label, hidden IDs) from the raw-text export.
 

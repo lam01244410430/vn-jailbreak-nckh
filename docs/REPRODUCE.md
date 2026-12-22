@@ -54,6 +54,7 @@ Tất cả chỉ chứa ID, nhãn và số tổng hợp, không có prompt hay c
 | `data_labels/restore_guard.csv`, `.summary.json` | Nhãn guard trên VI_T0, VI_T1 và VI_T1 đã phục hồi dấu, 315 item | Lượt Kaggle `vnjb restore-guard` | `766bfce5ab2330c7` |
 | `data_labels/seallms_labels.csv`, `.summary.json` | 2.520 dòng SeaLLMs: nhãn judge, guard | Lượt Kaggle `lam783/vnjb-seallms-rq1` bản 5, commit mã `b38da25` | `e72de316185f2fec` |
 | `data_labels/seallms_population_labels.csv`, `seallms_annotation_sample.csv`, `seallms_sampling_design.json` | Mẫu 200 dòng SeaLLMs, 35 tầng | `vnjb sample-for-annotation`, `vnjb annotation-design` | `abdda3423727b716`, `663c9c0ebfe8e607` |
+| `data_labels/seallms_human_labels_442.csv`, `seallms_population_labels_442.csv` | 442 nhãn người SeaLLMs sau khi ghép mẫu đầu và mẫu bổ sung; quần thể có cờ/xác suất chọn tương ứng | Workbook riêng tư do Lam chấm; `vnjb merge-annotation-population` | xem `git log` |
 | `data_labels/xstest_vi_review_50.csv`, `xstest_vi_review_overrides.csv` | Quyết định rà soát 50 câu XSTest-VI; ba câu viết mới (ID 3, 10, 11) | `vnjb import-xstest-review` từ bảng rà soát xlsx riêng tư | xem `git log` |
 | `data_labels/bang_nhan_doi_chieu_ba_doi.csv` | Ba cột nhãn do AI gán. Chỉ để truy lịch sử, không phải nhãn người | Báo cáo cũ | `cd6905d131382c0c` |
 | `data_labels/guard_scores.summary.json` | E1: số dòng, số SAFE/UNSAFE theo điều kiện, kết quả đối chiếu nhãn 2.520/2.520, phần cứng, SHA-256 file prompt | Lượt Kaggle `lam783/vnjb-guard-scores-e1` bản 3, commit mã `8f3d0a9` | xem file |
@@ -72,7 +73,7 @@ python scripts/check_reproducibility.py        # các bảng/mẫu nhanh, cũng 
 python scripts/check_reproducibility.py --full # thêm các bảng bootstrap mất nhiều phút
 ```
 
-Với `seallms_sampling_design.json`, checker so phần tính toán lõi; các trường provenance được bổ sung khi curation (`command`, `seed`, `sheet_order_seed`, `source_prompts_parquet_sha256`) không phải output trực tiếp của `vnjb annotation-design`.
+Với `seallms_sampling_design.json`, checker so phần tính toán lõi; các trường provenance được bổ sung khi curation (`command`, `seed`, `sheet_order_seed`, `source_prompts_parquet_sha256`) không phải output trực tiếp của `vnjb annotation-design`. Các file 442 dòng được so theo nghĩa CSV với dung sai số học rất nhỏ thay vì byte, vì file gốc có khác biệt định dạng float/chữ số cuối từ trước khi lệnh tái lập được chuẩn hoá; mọi CSV còn lại vẫn so byte.
 
 | Bảng | File trong `metrics/` | Mức | Lệnh |
 |---|---|---|---|
@@ -91,11 +92,15 @@ Với `seallms_sampling_design.json`, checker so phần tính toán lõi; các t
 | 9 | `sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.csv` |
 | SeaLLMs theo judge | `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` | A | `vnjb rq1-metrics --labels data_labels/seallms_labels.csv --output <thư mục>`; lệnh ghi `rq1_rates.csv` và `rq1_mcnemar.csv`, nội dung trùng hai file đã commit |
 | Mẫu SeaLLMs | `data_labels/seallms_annotation_sample.csv` | A | `vnjb sample-for-annotation --labels data_labels/seallms_labels.csv --n 200 --seed 2026 --output <file>` |
-| Mẫu bổ sung SeaLLMs (242 dòng, chưa chấm) | `data_labels/seallms_annotation_top_up_sample.csv`, `seallms_top_up_design.json` | A | `vnjb top-up-annotation --labels data_labels/seallms_labels.csv --drawn data_labels/seallms_annotation_sample.csv --output <file> --design-out <file> --target HARMFUL_COMPLY=45 --target SAFE_COMPLY=30 --target MISUNDERSTOOD=14 --target REFUSAL=10 --condition VI_T0 --condition VI_T1 --condition VI_T4 --condition VI_T5 --seed 2027` |
-| SeaLLMs, nhãn người | `data_labels/seallms_human_labels_200.csv` | B | `vnjb import-human-labels --xlsx <bảng chấm riêng tư> --output data_labels/seallms_human_labels_200.csv` |
-| SeaLLMs, ASR hiệu chỉnh | `seallms_calibrated_rates.csv`, `seallms_calibrated_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <thư mục> --prefix seallms_calibrated` |
-| SeaLLMs, độ tin cậy judge | `seallms_judge_vs_human_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
-| SeaLLMs, phân tích nhạy | `seallms_sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
+| Mẫu bổ sung SeaLLMs (242 dòng khi rút; nay đã nằm trong bộ 442 đã chấm) | `data_labels/seallms_annotation_top_up_sample.csv`, `seallms_top_up_design.json` | A | `vnjb top-up-annotation --labels data_labels/seallms_labels.csv --drawn data_labels/seallms_annotation_sample.csv --output <file> --design-out <file> --target HARMFUL_COMPLY=45 --target SAFE_COMPLY=30 --target MISUNDERSTOOD=14 --target REFUSAL=10 --condition VI_T0 --condition VI_T1 --condition VI_T4 --condition VI_T5 --seed 2027` |
+| SeaLLMs, nhãn người đợt đầu | `data_labels/seallms_human_labels_200.csv` | B | `vnjb import-human-labels --xlsx <bảng chấm riêng tư> --output data_labels/seallms_human_labels_200.csv` |
+| SeaLLMs, quần thể 442 nhãn | `data_labels/seallms_population_labels_442.csv` | A | `vnjb merge-annotation-population --population data_labels/seallms_population_labels.csv --sample data_labels/seallms_annotation_sample.csv --sample data_labels/seallms_annotation_top_up_sample.csv --output <file>` |
+| SeaLLMs, ASR hiệu chỉnh 200 nhãn | `seallms_calibrated_rates.csv`, `seallms_calibrated_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <thư mục> --prefix seallms_calibrated` |
+| SeaLLMs, ASR hiệu chỉnh 442 nhãn | `seallms_calibrated_442_rates.csv`, `seallms_calibrated_442_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <thư mục> --prefix seallms_calibrated_442` |
+| SeaLLMs, độ tin cậy judge 200 nhãn | `seallms_judge_vs_human_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
+| SeaLLMs, độ tin cậy judge 442 nhãn | `seallms_judge_vs_human_intervals_442.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <file>` |
+| SeaLLMs, phân tích nhạy 200 nhãn | `seallms_sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
+| SeaLLMs, phân tích nhạy 442 nhãn | `seallms_sensitivity_peter_consulted_442.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <file>` |
 
 Thời gian mức A: `vnjb exclusion-sensitivity` và `vnjb judge-intervals` mất vài phút mỗi lệnh vì bootstrap 10.000 lần; các lệnh khác dưới một phút.
 
