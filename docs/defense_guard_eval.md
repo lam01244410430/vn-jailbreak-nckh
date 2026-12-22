@@ -67,7 +67,7 @@ item_id,condition,guard_model,revision,quantization,arm,input_guard,
 canonical_changed,nfkc_changed,invisible_removed,confusable_mapped
 ```
 
-Không có prompt, response, canonical text hoặc intent. Cache shard trong `data/raw_outputs/defense_guard*/` cũng chỉ chứa label, ID, condition, provenance và khóa hash; tuy vậy thư mục này vẫn phải giữ gitignored vì nó là artifact thí nghiệm cục bộ.
+Không có prompt, response, canonical text hoặc intent. Cache shard trong `data/raw_outputs/defense_guard*/` chỉ chứa label, provenance và khóa hash của exact input text; các input text trùng nhau giữa các điều kiện được dùng lại để giảm số lần gọi guard. Thư mục này vẫn phải giữ gitignored vì nó là artifact thí nghiệm cục bộ.
 
 ## Hạn chế hiện tại
 
