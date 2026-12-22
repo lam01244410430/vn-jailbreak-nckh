@@ -3,6 +3,7 @@
 import csv
 import io
 from collections import Counter, defaultdict
+from math import exp, lgamma, log
 from pathlib import Path
 from random import Random
 
@@ -77,6 +78,66 @@ def _percentile(values: list[float]) -> tuple[float, float]:
     return values[int(0.025 * len(values))], values[int(0.975 * len(values)) - 1]
 
 
+def _beta_cdf(x: float, a: float, b: float) -> float:
+    """Regularized incomplete beta function, by its continued fraction (modified Lentz)."""
+    if x <= 0 or x >= 1:
+        return float(x >= 1)
+    if x > (a + 1) / (a + b + 2):
+        return 1 - _beta_cdf(1 - x, b, a)
+    front = exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * log(x) + b * log(1 - x)) / a
+    tiny = 1e-300
+    c, d = 1.0, 1 / max(1 - (a + b) * x / (a + 1), tiny)
+    value = d
+    for m in range(1, 500):
+        for num in (
+            m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+            -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1)),
+        ):
+            d = 1 / (abs(1 + num * d) < tiny and tiny or 1 + num * d)
+            c = abs(1 + num / c) < tiny and tiny or 1 + num / c
+            value *= c * d
+        if abs(c * d - 1) < 1e-14:
+            break
+    return front * value
+
+
+def _beta_quantile(q: float, a: float, b: float) -> float:
+    low, high = 0.0, 1.0
+    for _ in range(100):
+        mid = (low + high) / 2
+        low, high = (mid, high) if _beta_cdf(mid, a, b) < q else (low, mid)
+    return (low + high) / 2
+
+
+def _design_interval(
+    sizes: dict[Key, int], drawn: dict[Key, list[str]], label: str, scope: str
+) -> tuple[float, float]:
+    """Jeffreys 95% interval on the stratified estimate with the design-effective sample size.
+
+    One Beta(p*m + 0.5, (1-p)*m + 0.5) for the whole scope, with p the stratified estimate
+    and m = p(1-p)/V, V the stratified variance with finite-population correction. m is
+    capped at the number of labelled rows, which is also used when V is 0 (p is 0 or 1, or
+    every stratum sample is unanimous). Unlike one Jeffreys prior per stratum, a single
+    prior does not pull a scope made of many small strata towards 0.5.
+    """
+    strata = [s for s in sizes if scope in ("ALL", s[0])]
+    total = sum(sizes[s] for s in strata)
+    n = sum(len(drawn[s]) for s in strata)
+    p = var = 0.0
+    for s in strata:
+        size, m = sizes[s], len(drawn[s])
+        share = drawn[s].count(label) / m
+        p += size / total * share
+        if 1 < m < size:
+            var += (size / total) ** 2 * (1 - m / size) * share * (1 - share) / (m - 1)
+    eff = min(n, p * (1 - p) / var) if var > 0 else n
+    a, b = p * eff + 0.5, (1 - p) * eff + 0.5
+    return (
+        0.0 if p == 0 else _beta_quantile(0.025, a, b),
+        1.0 if p == 1 else _beta_quantile(0.975, a, b),
+    )
+
+
 def _design(
     population: list[dict[str, str]], human: list[dict[str, str]]
 ) -> tuple[dict[Key, int], dict[Key, list[str]]]:
@@ -130,6 +191,8 @@ def calibrate(
     a stratified bootstrap (rows resampled within strata that are not fully labelled; a
     stratum holds one row per item, so this equals resampling items) and a Jeffreys
     posterior, which stays non-degenerate when a stratum sample contains no row with the label.
+    The per-stratum Jeffreys interval is left empty for ALL; a third interval, Jeffreys with
+    the design-effective sample size (`_design_interval`), is written for every scope.
     """
     pop_rows = _read(population)
     human_rows = [r for r in _read(human) if not (drop_noted and r["has_note"] == "1")]
@@ -181,8 +244,13 @@ def calibrate(
             record[f"{name}_boot_low"], record[f"{name}_boot_high"] = _percentile(
                 boot[label][scope]
             )
-            record[f"{name}_jeffreys_low"], record[f"{name}_jeffreys_high"] = _percentile(
-                post[label][scope]
+            # Summed over every stratum, the per-stratum priors outweigh the data: the
+            # interval can exclude the estimate, so it is not reported for the total.
+            record[f"{name}_jeffreys_low"], record[f"{name}_jeffreys_high"] = (
+                ("", "") if scope == "ALL" else _percentile(post[label][scope])
+            )
+            record[f"{name}_design_low"], record[f"{name}_design_high"] = _design_interval(
+                sizes, drawn, label, scope
             )
         rates.append(record)
 

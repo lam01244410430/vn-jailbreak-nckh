@@ -235,7 +235,8 @@ vnjb calibrate --population data_labels/population_labels.csv --output metrics
 ```
 
 `calibrate` writes per-condition human-calibrated rates for the four labels
-with bootstrap and Jeffreys 95% intervals, and HARMFUL_COMPLY differences
+with bootstrap, per-stratum Jeffreys (per condition only) and
+design-effective-sample-size Jeffreys 95% intervals, and HARMFUL_COMPLY differences
 against VI_T0.
 
 `vnjb analyze-labels` writes the paired input-guard miss tests, judge-versus-human

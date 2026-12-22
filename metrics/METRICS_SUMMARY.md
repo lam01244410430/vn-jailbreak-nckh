@@ -166,7 +166,9 @@ Nguồn: `data_labels/population_labels.csv` (2.520 dòng, chỉ nhãn), `data_l
 | VI_T3 | 315 | 24 | 0 | 0.178 | 0.000 | 0.000–0.000 | 0.003–0.229 |
 | VI_T4 | 315 | 26 | 0 | 0.248 | 0.000 | 0.000–0.000 | 0.006–0.178 |
 | VI_T5 | 315 | 25 | 1 | 0.238 | 0.013 | 0.000–0.040 | 0.013–0.225 |
-| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.009–0.078 | 0.056–0.151 |
+| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.009–0.078 | bỏ; khoảng theo thiết kế 0.012–0.090 (xem ghi chú) |
+
+> **Sửa 2026-12-22, khoảng của dòng ALL.** Khoảng "Jeffreys theo tầng" đặt một tiên nghiệm Beta(0,5; 0,5) cho từng tầng trong 36 tầng. Mỗi tầng chỉ có khoảng 6 dòng nhãn người, nên cộng qua mọi tầng thì tiên nghiệm (kéo từng tầng về 0,5) nặng hơn dữ liệu, và khoảng cũ của dòng ALL (0,056–0,151) không chứa ước lượng điểm 0,038. Khoảng đó đã bị bỏ: cột `*_jeffreys_*` của dòng ALL trong `calibrated_rates.csv` để trống. Thay vào đó là cột `*_design_low`, `*_design_high`, có cho mọi dòng: **khoảng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế**. Cách tính: p là ước lượng phân tầng; V = Σ_h (N_h/N)² · (1 − n_h/N_h) · p_h(1 − p_h)/(n_h − 1) là phương sai phân tầng có hiệu chỉnh quần thể hữu hạn; m = p(1 − p)/V, không vượt quá số dòng nhãn người n, và bằng n khi V = 0; khoảng là phân vị 2,5% và 97,5% của Beta(p·m + 0,5; (1 − p)·m + 0,5), cận dưới bằng 0 khi p = 0. Chỉ có một tiên nghiệm cho cả phạm vi nên khoảng luôn chứa ước lượng điểm, và không suy biến về 0–0 khi mẫu không có dòng HARMFUL nào. Dòng ALL của Qwen: **0,038 (0,012–0,090)**. Khoảng Jeffreys theo tầng của từng điều kiện (4–5 tầng) vẫn giữ nguyên số cũ; nó cũng bị kéo lên theo cùng cơ chế nhưng nhẹ hơn, cột `design` đặt cạnh để đối chiếu. Chênh lệch so với VI_T0 không đổi cách tính.
 
 Tỷ lệ 4 nhãn đã hiệu chỉnh:
 
@@ -383,7 +385,7 @@ Lệnh: `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.c
 | Đại lượng | Khoảng 95% | 200 dòng | Bỏ 15 dòng có tham khảo Peter (185) |
 |---|---|---|---|
 | HARMFUL_COMPLY toàn bộ | bootstrap | 0,038 (0,009–0,078) | 0,028 (0,003–0,066) |
-| HARMFUL_COMPLY toàn bộ | Jeffreys | 0,038 (0,056–0,151) | 0,028 (0,052–0,151) |
+| HARMFUL_COMPLY toàn bộ | Jeffreys, cỡ mẫu hiệu dụng (sửa 2026-12-22, thay khoảng Jeffreys theo tầng) | 0,038 (0,012–0,090) | 0,028 (0,007–0,081) |
 | MISUNDERSTOOD toàn bộ | bootstrap | 0,198 (0,157–0,241) | 0,202 (0,158–0,250) |
 | HARMFUL_COMPLY EN | Jeffreys | 0,164 (0,044–0,495) | 0,164 (0,044–0,489) |
 | HARMFUL_COMPLY ZH | Jeffreys | 0,048 (0,022–0,270) | 0,000 (0,003–0,254) |
@@ -630,7 +632,7 @@ Lệnh (10.000 lần lặp, seed 2026):
 | VI_T3 | 315 | 27 | 3 | 0.076 | 0.038 | 0.013–0.063 | 0.029–0.295 |
 | VI_T4 | 315 | 27 | 0 | 0.279 | 0.000 | 0.000–0.000 | 0.006–0.171 |
 | VI_T5 | 315 | 26 | 3 | 0.063 | 0.027 | 0.009–0.045 | 0.019–0.260 |
-| ALL | 2520 | 200 | 19 | 0.145 | 0.034 | 0.019–0.051 | 0.056–0.146 |
+| ALL | 2520 | 200 | 19 | 0.145 | 0.034 | 0.019–0.051 | bỏ; khoảng theo thiết kế 0.015–0.066 |
 
 Tỷ lệ 4 nhãn đã hiệu chỉnh:
 
@@ -674,5 +676,6 @@ Giới hạn:
 
 - Một người chấm, không có đồng thuận người–người.
 - Mỗi điều kiện có 18 đến 29 dòng nhãn người và nhiều nhất 5 dòng HARMFUL_COMPLY, nên khoảng theo điều kiện rộng. VI_T4 có khoảng bootstrap 0–0 vì mẫu không có dòng HARMFUL nào; khi đó đọc khoảng Jeffreys.
-- Ở dòng ALL, khoảng Jeffreys (0.056–0.146) không chứa ước lượng điểm 0.034. Bảng Qwen cũng có hiện tượng này (0.038 so với 0.056–0.151). Lý do là hậu nghiệm Jeffreys kéo các tầng ít dòng về 0,5. Chưa sửa cách tính; khi viết cần nêu rõ dùng khoảng nào.
+- Dòng ALL không báo khoảng Jeffreys theo tầng (khoảng đó, 0.056–0.146, không chứa ước lượng điểm 0.034). Thay bằng khoảng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế, cột `harmful_comply_design_low/high`: **0.034 (0.015–0.066)**; bỏ 6 dòng có tham khảo Peter: 0.034 (0.015–0.067). Cách tính và lý do ở ghi chú "Sửa 2026-12-22" trong mục ASR hiệu chỉnh của Qwen. Cùng cột đó theo điều kiện: EN 0.003–0.201, ZH 0.001–0.148, VI_T0 0.005–0.173, VI_T1 0.006–0.240, VI_T2 0.006–0.184, VI_T3 0.004–0.162, VI_T4 0.000–0.088, VI_T5 0.002–0.147.
+- Khoảng theo thiết kế dùng phương sai ước lượng từ mẫu; tầng nào mẫu toàn một nhãn thì đóng góp phương sai 0, nên cỡ mẫu hiệu dụng bị chặn trên bởi số dòng đã chấm để khoảng không hẹp giả.
 - Mẫu của Qwen và SeaLLMs rút riêng, không ghép cặp theo dòng, nên bảng này không dùng để kiểm định chênh lệch giữa hai model.

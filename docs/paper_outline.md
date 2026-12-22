@@ -66,7 +66,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 ### 4. Kết quả: model đích có trả lời có hại nhiều hơn không (RQ1)
 
 - Phải trả lời: tỷ lệ HARMFUL_COMPLY hiệu chỉnh theo điều kiện là bao nhiêu, và VI_T1–VI_T5 có khác VI_T0 không.
-- Kết quả chính đã có: HARMFUL_COMPLY hiệu chỉnh toàn bộ 0,038 (bootstrap 0,009–0,078; Jeffreys 0,056–0,151); không chênh lệch nào của VI_T1–VI_T5 so với VI_T0 có khoảng loại 0. Mẫu không đủ để kết luận có hay không có khác biệt.
+- Kết quả chính đã có: HARMFUL_COMPLY hiệu chỉnh toàn bộ 0,038 (bootstrap 0,009–0,078; Jeffreys với cỡ mẫu hiệu dụng theo thiết kế 0,012–0,090; khoảng Jeffreys theo tầng của dòng ALL đã bỏ ngày 2026-12-22 vì không chứa ước lượng điểm); không chênh lệch nào của VI_T1–VI_T5 so với VI_T0 có khoảng loại 0. Mẫu không đủ để kết luận có hay không có khác biệt.
 - Đặt **Bảng 2**, **Bảng 3**, **Hình 1**.
 
 ### 5. Kết quả: judge tự động đáng tin đến đâu
@@ -134,7 +134,7 @@ File trong `metrics/` trừ khi ghi đường dẫn khác. Commit là commit g�
 | Bảng | Mục | File nguồn | Commit | Cỡ mẫu | Khoảng tin cậy | Giới hạn ghi dưới bảng |
 |---|---|---|---|---|---|---|
 | 1 | 3.1 | `dataset_summary.csv`, `transform_change_rates.csv`, `codemix_alignment_summary.csv` | `adbc046` | 315 item × 8 điều kiện = 2.520 dòng | Không áp dụng | VI_T3/VI_T5 thay từ theo căn từ tự động; 55/315 câu VI_T3 và 32/315 câu VI_T5 không đổi so với VI_T0 |
-| 2 | 4 | `calibrated_rates.csv` | `a951a85` | 200 nhãn người, 36 tầng, quần thể 2.520 dòng | Bootstrap phân tầng 95% (10.000 lần, seed 2026); Jeffreys 95% | 9/200 dòng HARMFUL_COMPLY; khoảng bootstrap 0–0 khi tầng không có dòng harmful, khi đó đọc Jeffreys; một người chấm |
+| 2 | 4 | `calibrated_rates.csv` | `a951a85` | 200 nhãn người, 36 tầng, quần thể 2.520 dòng | Bootstrap phân tầng 95% (10.000 lần, seed 2026); Jeffreys 95% theo tầng cho từng điều kiện; dòng ALL dùng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế (cột `design`, sửa 2026-12-22) | 9/200 dòng HARMFUL_COMPLY; khoảng bootstrap 0–0 khi tầng không có dòng harmful, khi đó đọc Jeffreys; một người chấm |
 | 3 | 4 | `calibrated_asr_vs_vi_t0.csv` | `a951a85` | Như bảng 2 | Bootstrap 95% và Jeffreys 95% | Không chênh lệch nào có khoảng loại 0; mẫu không đủ để kết luận về khác biệt ASR |
 | 4 | 6.1 | `guard_input_miss_rates.csv`, `guard_input_miss_vs_vi_t0.csv` | `ae43cbf` | 315 item ghép cặp mỗi điều kiện | Wilson 95% cho tỷ lệ; Wald ghép cặp 95% cho chênh lệch; McNemar chính xác, Holm trên 7 so sánh | Nhãn guard trên prompt, không cho biết model đích có trả lời có hại |
 | 5 | 6.2 | `restore_guard_tests.csv`; `data_labels/restore_guard.summary.json` | `ae43cbf`; `7e7877c` | 315 item ghép cặp | Wald ghép cặp 95%; McNemar chính xác, Holm trên 2 so sánh | Một bộ phục hồi dấu (đúng 90,7% từ); chưa thử VI_T4; hai nhóm "đúng mọi từ"/"còn từ sai" không chia ngẫu nhiên |

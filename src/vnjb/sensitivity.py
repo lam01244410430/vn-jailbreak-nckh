@@ -68,7 +68,9 @@ def _full(
     for r in rates:
         for label in _LABELS:
             name = label.lower()
-            for kind in ("boot", "jeffreys"):
+            for kind in ("boot", "jeffreys", "design"):
+                if r[f"{name}_{kind}_low"] == "":
+                    continue
                 out[f"{name}|{r['condition']}", kind] = (
                     r[name],
                     r[f"{name}_{kind}_low"],
