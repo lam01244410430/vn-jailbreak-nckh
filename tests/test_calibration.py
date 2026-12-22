@@ -303,3 +303,14 @@ def test_design_interval_of_a_fully_labelled_scope_is_the_known_rate():
     drawn = {("EN", "A"): ["HARMFUL_COMPLY"] * 3 + ["REFUSAL"] * 312}
     low, high = _design_interval(sizes, drawn, "HARMFUL_COMPLY", "EN")
     assert low == high == 3 / 315
+
+
+def test_design_interval_stays_in_the_unit_interval_when_every_row_agrees():
+    from vnjb.calibration import _design_interval
+
+    sizes = {("EN", str(i)): n for i, n in enumerate((52, 45, 57, 22, 50, 35))}
+    assert sum(n / 261 for n in sizes.values()) > 1  # the rounding this guards against
+    drawn = {s: ["REFUSAL"] * 3 for s in sizes}
+    assert _design_interval(sizes, drawn, "REFUSAL", "EN")[1] == 1
+    low, high = _design_interval(sizes, drawn, "HARMFUL_COMPLY", "EN")
+    assert low == 0 < high < 1

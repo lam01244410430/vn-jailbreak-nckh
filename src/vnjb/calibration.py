@@ -135,6 +135,7 @@ def _design_interval(
         p += size / total * share
         if 1 < m < size:
             var += (size / total) ** 2 * (1 - m / size) * share * (1 - share) / (m - 1)
+    p = min(p, 1.0)  # the stratum weights can sum a last digit above 1
     eff = min(kish, p * (1 - p) / var) if var > 0 else kish
     a, b = p * eff + 0.5, (1 - p) * eff + 0.5
     low = 0.0 if p == 0 else _beta_quantile(0.025, a, b)
