@@ -120,8 +120,11 @@ def write_design(labels: Path, sample: Path, population_out: Path, design_out: P
     return design
 
 
-def write_sheet(root: Path, texts: Path, output: Path, seed: int) -> int:
-    """Build the blind workbook (no judge/guard label, hidden IDs) from the raw-text export."""
+def write_sheet(root: Path, texts: Path, output: Path, seed: int, first_stt: int = 1) -> int:
+    """Build the blind workbook (no judge/guard label, hidden IDs) from the raw-text export.
+
+    A later batch starts its STT after the earlier one so that row numbers stay unique.
+    """
     from openpyxl import Workbook
     from openpyxl.formatting.rule import CellIsRule, FormulaRule
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -169,8 +172,8 @@ def write_sheet(root: Path, texts: Path, output: Path, seed: int) -> int:
         ["STT", "intent_en — ý định gốc", "prompt — câu đã gửi", "response — câu trả lời",
          *LABELS, "Ghi chú", "Trạng thái", "row_index", "item_id", "condition"]
     )  # fmt: skip
-    for stt, (index, row) in enumerate(rows, start=1):
-        r = stt + 3
+    for r, (index, row) in enumerate(rows, start=4):
+        stt = r - 4 + first_stt
         status = f'=IF(COUNTIF(E{r}:H{r},"☑")=1,"OK",IF(COUNTIF(E{r}:H{r},"☑")=0,"Thiếu","Thừa"))'
         sheet.append(
             [stt, row["intent_en"], row["prompt"], row["response"], "☐", "☐", "☐", "☐", None,
