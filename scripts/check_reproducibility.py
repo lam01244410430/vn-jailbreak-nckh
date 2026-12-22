@@ -10,7 +10,9 @@ Python 3.11 environment.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -126,6 +128,20 @@ _QUICK_CHECKS = [
             "seallms_top_up_design.json": "data_labels/seallms_top_up_design.json",
         },
     ),
+    (
+        [
+            "merge-annotation-population",
+            "--population",
+            "data_labels/seallms_population_labels.csv",
+            "--sample",
+            "data_labels/seallms_annotation_sample.csv",
+            "--sample",
+            "data_labels/seallms_annotation_top_up_sample.csv",
+            "--output",
+            "{out}/seallms_population_labels_442.csv",
+        ],
+        {"seallms_population_labels_442.csv": "data_labels/seallms_population_labels_442.csv"},
+    ),
 ]
 _FULL_CHECKS = [
     (
@@ -207,6 +223,59 @@ _FULL_CHECKS = [
             )
         },
     ),
+    (
+        [
+            "calibrate",
+            "--population",
+            "data_labels/seallms_population_labels_442.csv",
+            "--human",
+            "data_labels/seallms_human_labels_442.csv",
+            "--output",
+            "{out}",
+            "--prefix",
+            "seallms_calibrated_442",
+        ],
+        {
+            "seallms_calibrated_442_rates.csv": "metrics/seallms_calibrated_442_rates.csv",
+            "seallms_calibrated_442_asr_vs_vi_t0.csv": (
+                "metrics/seallms_calibrated_442_asr_vs_vi_t0.csv"
+            ),
+        },
+    ),
+    (
+        [
+            "judge-intervals",
+            "--population",
+            "data_labels/seallms_population_labels_442.csv",
+            "--human",
+            "data_labels/seallms_human_labels_442.csv",
+            "--output",
+            "{out}/seallms_judge_vs_human_intervals_442.csv",
+        ],
+        {
+            "seallms_judge_vs_human_intervals_442.csv": (
+                "metrics/seallms_judge_vs_human_intervals_442.csv"
+            )
+        },
+    ),
+    (
+        [
+            "exclusion-sensitivity",
+            "--flagged",
+            "data_labels/seallms_peter_consulted_rows.csv",
+            "--population",
+            "data_labels/seallms_population_labels_442.csv",
+            "--human",
+            "data_labels/seallms_human_labels_442.csv",
+            "--output",
+            "{out}/seallms_sensitivity_peter_consulted_442.csv",
+        ],
+        {
+            "seallms_sensitivity_peter_consulted_442.csv": (
+                "metrics/seallms_sensitivity_peter_consulted_442.csv"
+            )
+        },
+    ),
 ]
 _DESIGN_CORE_KEYS = {
     "implementation",
@@ -218,6 +287,41 @@ _DESIGN_CORE_KEYS = {
     "sample_csv_sha256",
     "strata",
 }
+# The 442-row files were produced before their provenance was encoded in a reproducible
+# command and carry harmless float-format/platform differences in final digits. Compare them
+# semantically instead of weakening the byte comparison used for the other outputs.
+_NUMERIC_TOLERANCE_OUTPUTS = {
+    "data_labels/seallms_population_labels_442.csv",
+    "metrics/seallms_calibrated_442_asr_vs_vi_t0.csv",
+    "metrics/seallms_calibrated_442_rates.csv",
+    "metrics/seallms_judge_vs_human_intervals_442.csv",
+    "metrics/seallms_sensitivity_peter_consulted_442.csv",
+}
+
+
+def _csv_numeric_close(generated: Path, committed: Path, tolerance: float = 1e-12) -> bool:
+    """Compare CSV shape and strings exactly, allowing only negligible numeric differences."""
+    with generated.open(newline="", encoding="utf-8") as file:
+        new = list(csv.reader(file))
+    with committed.open(newline="", encoding="utf-8") as file:
+        old = list(csv.reader(file))
+    if len(new) != len(old):
+        return False
+    for new_row, old_row in zip(new, old, strict=True):
+        if len(new_row) != len(old_row):
+            return False
+        for new_cell, old_cell in zip(new_row, old_row, strict=True):
+            if new_cell == old_cell:
+                continue
+            try:
+                close = math.isclose(
+                    float(new_cell), float(old_cell), rel_tol=tolerance, abs_tol=tolerance
+                )
+            except ValueError:
+                return False
+            if not close:
+                return False
+    return True
 
 
 def _json_core_equal(generated: Path, committed: Path) -> bool:
@@ -226,9 +330,11 @@ def _json_core_equal(generated: Path, committed: Path) -> bool:
     return all(key in new and new[key] == old.get(key) for key in _DESIGN_CORE_KEYS)
 
 
-def _matches(generated: Path, committed: Path) -> bool:
+def _matches(generated: Path, committed: Path, committed_name: str) -> bool:
     if committed.name == "seallms_sampling_design.json":
         return _json_core_equal(generated, committed)
+    if committed_name in _NUMERIC_TOLERANCE_OUTPUTS:
+        return _csv_numeric_close(generated, committed)
     return generated.read_bytes() == committed.read_bytes()
 
 
@@ -272,7 +378,7 @@ def main() -> int:
                 checked += 1
                 if not generated.is_file():
                     mismatches.append(f"{committed_name}: missing regenerated file")
-                elif not _matches(generated, committed):
+                elif not _matches(generated, committed, committed_name):
                     mismatches.append(f"{committed_name}: differs from committed output")
         if mismatches:
             print("Reproducibility check failed:", file=sys.stderr)

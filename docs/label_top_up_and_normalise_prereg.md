@@ -4,6 +4,8 @@ Lập ngày 2026-12-22 theo lệnh của Lam, do Devin soạn. Số "độ rộn
 
 **Trạng thái (2026-12-22, 23:49).** Lam trả lời "chạy" mà không chọn từng mục, nên các đề xuất trong bản này được dùng làm lựa chọn: SeaLLMs lựa chọn B, Qwen để sau, gói G1, ngưỡng 0,05 / 0,03 / 0,08, bảng teencode đảo từ `configs/teencode.yaml`. Lam đổi mục nào thì phải đổi trước khi bắt đầu chấm (phần 1) hoặc trước lượt Kaggle đủ (phần 2), và ghi ngày đổi vào đây. Khi bản này được commit: 242 dòng đã rút (seed 2027), chưa dòng nào được chấm, chưa lượt guard nào của phần 2 được chạy.
 
+**Cập nhật trạng thái (2026-12-23).** 242 dòng bổ sung sau đó đã được Lam chấm và ghép thành bộ 442 nhãn (`data_labels/seallms_human_labels_442.csv`); cập nhật này chỉ ghi trạng thái thực hiện, không thay đổi thiết kế hoặc ngưỡng đã đăng ký. Lượt guard phần 2 vẫn chưa chạy.
+
 ## Phần 1. Tăng nhãn người cho SeaLLMs
 
 ### 1.1 Khung lấy mẫu và tầng

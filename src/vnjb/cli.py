@@ -537,6 +537,19 @@ def annotation_design(
 
 
 @app.command()
+def merge_annotation_population(
+    population: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    sample: Annotated[list[Path], typer.Option(exists=True, dir_okay=False)],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    """Merge disjoint annotation samples into population inclusion flags and probabilities."""
+    from vnjb.annotation_sheet import merge_annotation_population as merge
+
+    design = merge(population, sample, output)
+    typer.echo(f"n={design['n']} N={design['N']} strata={design['n_strata']} | {output}")
+
+
+@app.command()
 def annotation_sheet(
     texts: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     output: Annotated[Path, typer.Option()],
