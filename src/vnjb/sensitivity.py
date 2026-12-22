@@ -133,7 +133,8 @@ def exclusion_sensitivity(
         if variant.endswith("candidates") and not groups:
             continue
         kept = [r for r in rows if r["stt"] not in dropped]
-        covered = _covered(pop, kept)
+        # Only an exclusion may empty a stratum; an incomplete label file still fails.
+        covered = _covered(pop, kept) if dropped else pop
         for (key, kind), (value, low, high) in _full(covered, kept, resamples, seed).items():
             metric, scope = key.split("|")
             table.append(

@@ -211,6 +211,14 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     left = get("without_confirmed", "harmful_comply", "VI_T0")
     assert (left["n_human"], left["n_population"], left["value"]) == (8, 70, 0)
 
+    # A label file that misses a whole stratum is an error, not a smaller population.
+    with human.open() as stream:
+        rows = [r for r in csv.DictReader(stream) if r["stt"] not in {x[1] for x in both}]
+    _csv(human, list(rows[0]), [tuple(r.values()) for r in rows])
+    _csv(flagged, ["description_no", "stt", "status"], [(1, rows[0]["stt"], "confirmed")])
+    with pytest.raises(ValueError, match="Strata without any human label"):
+        exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
+
 
 def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
     pytest.importorskip("openpyxl")
