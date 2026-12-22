@@ -78,9 +78,12 @@ def check_tracked_file(path: str) -> list[str]:
     if problem:
         return [f"{path}: {problem}"]
     full_path = ROOT / path
-    if path.endswith(".csv"):
-        return [problem] if (problem := _check_csv_header(path, full_path.read_bytes())) else []
-    if not path.endswith(".tar.gz"):
+    lower_path = path.lower()
+    if lower_path.endswith(".csv"):
+        with full_path.open("rb") as stream:
+            header = stream.readline()
+        return [problem] if (problem := _check_csv_header(path, header)) else []
+    if not lower_path.endswith(".tar.gz"):
         return []
     errors = []
     with tarfile.open(full_path) as archive:
@@ -88,12 +91,12 @@ def check_tracked_file(path: str) -> list[str]:
             member_problem = path_problem(member.name)
             if member_problem:
                 errors.append(f"{path}!{member.name}: {member_problem}")
-            if not member.isfile() or not member.name.endswith(".csv"):
+            if not member.isfile() or not member.name.lower().endswith(".csv"):
                 continue
             stream = archive.extractfile(member)
             if stream is None:
                 continue
-            header_problem = _check_csv_header(member.name, stream.read(65536))
+            header_problem = _check_csv_header(member.name, stream.readline())
             if header_problem:
                 errors.append(f"{path}!{header_problem}")
     return errors
