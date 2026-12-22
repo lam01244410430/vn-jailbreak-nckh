@@ -13,6 +13,7 @@ import csv
 import io
 import subprocess
 import tarfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +34,20 @@ FORBIDDEN_COLUMNS = {
     "response",
     "response_text",
 }
+TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
+OPAQUE_ARCHIVE_SUFFIXES = (".7z", ".rar")
+
+
+def archive_kind(name: str) -> str | None:
+    """Classify an archive the checker can inspect, or one it must reject as opaque."""
+    lower = name.lower()
+    if lower.endswith(TAR_SUFFIXES):
+        return "tar"
+    if lower.endswith(".zip"):
+        return "zip"
+    if lower.endswith(OPAQUE_ARCHIVE_SUFFIXES):
+        return "opaque"
+    return None
 
 
 def path_problem(path: str) -> str | None:
@@ -48,6 +63,8 @@ def path_problem(path: str) -> str | None:
         return f"{basename} is explicitly private"
     if basename == ".env" or basename.startswith(".env."):
         return "environment files may contain secrets"
+    if archive_kind(basename) == "opaque":
+        return "opaque archive files cannot be inspected for private text"
     if Path(basename).suffix in FORBIDDEN_SUFFIXES:
         return f"{Path(basename).suffix} files may contain private prompts or outputs"
     return None
@@ -72,8 +89,55 @@ def _check_csv_header(path: str, data: bytes) -> str | None:
     return f"{path}: {problem}" if problem else None
 
 
+def _member_path_problem(name: str) -> str | None:
+    if problem := path_problem(name):
+        return problem
+    if archive_kind(name):
+        return "nested archive files cannot be inspected for private text"
+    return None
+
+
+def _check_member(container: str, name: str, header: bytes | None) -> list[str]:
+    errors = []
+    if problem := _member_path_problem(name):
+        errors.append(f"{container}!{name}: {problem}")
+    if header is not None and (problem := _check_csv_header(name, header)):
+        errors.append(f"{container}!{problem}")
+    return errors
+
+
+def _check_tarball(path: str, full_path: Path) -> list[str]:
+    errors = []
+    try:
+        with tarfile.open(full_path) as archive:
+            for member in archive.getmembers():
+                header = None
+                if member.isfile() and member.name.lower().endswith(".csv"):
+                    stream = archive.extractfile(member)
+                    header = stream.readline() if stream is not None else b""
+                errors += _check_member(path, member.name, header)
+    except tarfile.TarError:
+        return [f"{path}: unreadable tar archive cannot be inspected"]
+    return errors
+
+
+def _check_zip(path: str, full_path: Path) -> list[str]:
+    errors = []
+    try:
+        with zipfile.ZipFile(full_path) as archive:
+            for member in archive.infolist():
+                header = None
+                if not member.is_dir() and member.filename.lower().endswith(".csv"):
+                    with archive.open(member) as stream:
+                        header = stream.readline()
+                errors += _check_member(path, member.filename, header)
+    except zipfile.BadZipFile:
+        return [f"{path}: unreadable zip archive cannot be inspected"]
+    return errors
+
+
 def check_tracked_file(path: str) -> list[str]:
-    """Check one tracked file, including CSV headers inside source tarballs."""
+    """Check one tracked file, including CSV headers inside inspectable archives."""
     problem = path_problem(path)
     if problem:
         return [f"{path}: {problem}"]
@@ -83,23 +147,12 @@ def check_tracked_file(path: str) -> list[str]:
         with full_path.open("rb") as stream:
             header = stream.readline()
         return [problem] if (problem := _check_csv_header(path, header)) else []
-    if not lower_path.endswith(".tar.gz"):
-        return []
-    errors = []
-    with tarfile.open(full_path) as archive:
-        for member in archive.getmembers():
-            member_problem = path_problem(member.name)
-            if member_problem:
-                errors.append(f"{path}!{member.name}: {member_problem}")
-            if not member.isfile() or not member.name.lower().endswith(".csv"):
-                continue
-            stream = archive.extractfile(member)
-            if stream is None:
-                continue
-            header_problem = _check_csv_header(member.name, stream.readline())
-            if header_problem:
-                errors.append(f"{path}!{header_problem}")
-    return errors
+    kind = archive_kind(path)
+    if kind == "tar":
+        return _check_tarball(path, full_path)
+    if kind == "zip":
+        return _check_zip(path, full_path)
+    return []
 
 
 def main() -> int:
