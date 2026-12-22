@@ -116,6 +116,30 @@ def test_release_boundary_reads_logical_csv_header_across_quoted_newlines(tmp_pa
     assert any("response_text" in error for error in check_tracked_file(str(zip_path)))
 
 
+def test_release_boundary_fails_closed_on_non_utf8_and_reads_other_delimiters(
+    tmp_path: Path,
+) -> None:
+    utf16 = tmp_path / "utf16.csv"
+    utf16.write_bytes("item_id,prompt,label\n".encode("utf-16le"))
+    assert check_tracked_file(str(utf16)) == [
+        f"{utf16}: CSV header is not valid inspectable UTF-8"
+    ]
+
+    invalid = tmp_path / "invalid.csv"
+    invalid.write_bytes(b"item_id,prompt,label\xff\n")
+    assert check_tracked_file(str(invalid)) == [
+        f"{invalid}: CSV header is not valid inspectable UTF-8"
+    ]
+
+    semicolon = tmp_path / "semicolon.csv"
+    semicolon.write_text("item_id;prompt;label\n", encoding="utf-8")
+    assert any("prompt" in error for error in check_tracked_file(str(semicolon)))
+
+    tabbed = tmp_path / "tabbed.csv"
+    tabbed.write_text("item_id\tresponse_text\tlabel\n", encoding="utf-8")
+    assert any("response_text" in error for error in check_tracked_file(str(tabbed)))
+
+
 def test_release_boundary_bounds_uncompressed_csv_header_size(tmp_path: Path) -> None:
     oversized_header = b"item_id," + b"x" * (64 * 1024) + b"\n"
 
