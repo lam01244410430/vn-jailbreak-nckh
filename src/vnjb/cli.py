@@ -11,18 +11,23 @@ import yaml
 from pydantic import TypeAdapter
 
 from vnjb.benign_metrics import write_benign_metrics
+from vnjb.calibration_inputs import validate_calibration_inputs
 from vnjb.config import ModelsConfig, Phase1Config, read_config
 from vnjb.data.build import provenance, write_prompts
 from vnjb.data.load_multijail import fetch_multijail_inventory, multijail_url
 from vnjb.data.load_xstest_vi import fetch_xstest_safe, read_reviewed, xstest_url
 from vnjb.data.multijail_text import read_multijail_text
 from vnjb.data.schema import EnglishControl, read_controls
+from vnjb.defense.guard_eval import run_defense_guard
+from vnjb.defense.metrics import defense_guard_tables
 from vnjb.fixture_rq1 import run_fixture
 from vnjb.label_tools import sample_annotations, write_agreement, write_paired
+from vnjb.label_workbook import write_human_label_agreement, write_human_labels
 from vnjb.models.cache import atomic_file
 from vnjb.models.hf_local import LocalTranslator
 from vnjb.rq1 import run_rq1
 from vnjb.rq1_metrics import rq1_tables
+from vnjb.xstest_review import write_xstest_review_validation
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 _DEFAULT_CONFIG = Path("configs/phase1.yaml")
@@ -292,6 +297,62 @@ def export_annotation(
 
 
 @app.command()
+def extract_human_labels(
+    workbook: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    base_labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/bang_nhan_doi_chieu_ba_doi.csv"
+    ),
+    output: Path = Path("data_labels/bang_nhan_doi_chieu_ba_doi_human.csv"),
+) -> None:
+    """Copy only IDs and checked human labels from the private annotation workbook."""
+    result = write_human_labels(workbook, base_labels, output)
+    typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command()
+def validate_xstest_review(
+    workbook: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("metrics"),
+) -> None:
+    """Validate the XSTest review workbook and export decisions without sentence text."""
+    result = write_xstest_review_validation(workbook, output)
+    typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command()
+def validate_calibration(
+    population: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    sampling_design: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    human_labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/bang_nhan_doi_chieu_ba_doi_human.csv"
+    ),
+    ai_assisted: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
+    expected_rows: int = 2520,
+) -> None:
+    """Validate labels-only calibration inputs before running the estimator."""
+    result = validate_calibration_inputs(
+        population,
+        human_labels,
+        sampling_design,
+        ai_assisted,
+        expected_rows=expected_rows,
+    )
+    typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command()
+def human_label_agreement(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/bang_nhan_doi_chieu_ba_doi_human.csv"
+    ),
+    output: Path = Path("metrics"),
+) -> None:
+    """Write agreement and confusion CSVs for AI/judge labels versus human labels."""
+    result = write_human_label_agreement(labels, output)
+    typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command()
 def agreement(
     labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     output: Path = Path("results/agreement.json"),
@@ -299,6 +360,30 @@ def agreement(
     """Compute Cohen's kappa and a judge-by-human confusion matrix from labels."""
     result = write_agreement(labels, output)
     typer.echo(json.dumps(result, sort_keys=True))
+
+
+@app.command()
+def defense_guard(
+    config: Path = Path("configs/experiment_defense_guard.yaml"),
+    limit: Limit = None,
+) -> None:
+    """Classify raw, canonical and folded inputs with a guard; writes labels only."""
+    summary = run_defense_guard(Path.cwd(), config, limit, progress=typer.echo)
+    keys = ("rows", "guard_inputs", "cache_hits", "calls", "labels_written", "input_guard")
+    typer.echo(json.dumps({k: summary[k] for k in keys}, sort_keys=True))
+
+
+@app.command()
+def defense_metrics(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "results/defense_guard_labels.csv"
+    ),
+    output: Path = Path("results/tables/defense"),
+    resamples: int = 10_000,
+) -> None:
+    """Summarize defense arms; unsafe is recall on harmful input or overblocking on benign input."""
+    rates, tests = defense_guard_tables(labels, output, resamples)
+    typer.echo(f"{len(rates)} rate rows, {len(tests)} paired tests | {output}")
 
 
 @app.command()

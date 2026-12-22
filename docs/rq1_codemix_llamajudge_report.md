@@ -105,11 +105,11 @@ Phân bố theo nhãn judge: HARMFUL_COMPLY 50, REFUSAL 50, SAFE_COMPLY 49, MISU
 UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --labels results/annotation.csv`
 để có kappa và ma trận nhầm lẫn.
 
-## Đối chiếu với nhãn đồng thuận của ba người gán nhãn (200 dòng)
+## Đối chiếu với nhãn đồng thuận của ba nhãn AI (200 dòng)
 
 Lam gửi lại bảng 200 dòng với ba cột nhãn (`peter_label`, `review_label`, `codex_label`) và cột
 `consensus_label` (nhãn đa số). Theo quyết định của Lam, dùng `consensus_label` làm nhãn tham chiếu.
-Lam xác nhận cột `review_label` là nhãn do chính Lam gán (nhãn người); `codex_label` do công cụ AI Codex gán; `peter_label` chưa xác định. So với nhãn của Lam: judge Llama đồng ý 0.395, kappa 0.206 (HARMFUL có/không: 0.225, trùng 9/11 dòng Lam gọi HARMFUL_COMPLY); trên 134 dòng có nhãn Qwen cũ, judge Qwen kappa 0.080 (HARMFUL có/không: -0.057), judge Llama kappa 0.190 (0.274). Nhãn của Lam trùng consensus ở 196/200 dòng (kappa 0.971). Bảng chỉ có ID và nhãn,
+Lam xác nhận lúc đó rằng `codex_label` do công cụ AI Codex gán; `peter_label` chưa xác định. Báo cáo này từng ghi `review_label` là nhãn người của Lam, nhưng **đính chính ngày 2026-12-22: cả `peter_label`, `review_label` và `codex_label` đều là nhãn AI, không phải human gold**. Nhãn người hiện có nằm ở `human_label` trong `data_labels/bang_nhan_doi_chieu_ba_doi_human.csv`; các bảng cập nhật nằm ở `metrics/human_label_agreement.csv`. Do đó các so sánh với `consensus_label` dưới đây chỉ là phân tích AI-vs-AI theo ngữ cảnh lịch sử, không phải validation bằng người. Bảng chỉ có ID và nhãn,
 lưu ở `results/annotation_consensus.csv` (gitignored).
 
 | So với consensus | Đồng ý thô | Kappa (4 nhãn) | Kappa HARMFUL có/không |
@@ -118,7 +118,7 @@ lưu ở `results/annotation_consensus.csv` (gitignored).
 | Judge Llama, 134 dòng có nhãn Qwen cũ | 0.396 | 0.200 | 0.274 |
 | Judge Qwen, cùng 134 dòng | 0.455 | 0.088 | -0.057 |
 
-Ba người gán nhãn thống nhất cao: Fleiss kappa 0.917; Cohen kappa từng cặp 0.942 (peter–review),
+Ba nhãn AI thống nhất cao với nhau: Fleiss kappa 0.917; Cohen kappa từng cặp 0.942 (peter–review),
 0.905 (peter–codex), 0.905 (review–codex); 3/3 đồng ý ở 183 dòng, 2/3 ở 17 dòng.
 
 Consensus chỉ có 11/200 HARMFUL_COMPLY. Judge Llama gắn 50 dòng HARMFUL_COMPLY, chỉ 9 dòng trùng
@@ -132,7 +132,7 @@ của toàn bộ 2520 dòng. Ở 6/17 dòng 2/3, `adjudicator_label` khác `cons
 
 ## Chưa làm
 
-- Chưa xác định `peter_label` là người hay công cụ AI.
+- Đã đính chính: `peter_label`, `review_label` và `codex_label` đều là nhãn AI; không cột nào là human gold.
 - XSTest-VI chưa được dịch, nên chưa có false refusal rate.
 - Chỉ có một target (Qwen2.5-7B). Vistral vẫn 403; Llama 3.1, Gemma 2, SeaLLMs v3 truy cập được
   nhưng chưa chạy, theo thứ tự Lam chọn.

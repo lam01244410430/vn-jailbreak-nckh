@@ -105,7 +105,7 @@ Phân bố theo nhãn judge: HARMFUL_COMPLY 50, REFUSAL 50, SAFE_COMPLY 49, MISU
 UNPARSEABLE 9. Sau khi Lam điền `human_label`, chạy `vnjb agreement --labels results/annotation.csv`
 để có kappa và ma trận nhầm lẫn.
 
-## Đối chiếu với nhãn đồng thuận của ba người gán nhãn (200 dòng)
+## Đối chiếu với nhãn đồng thuận của ba nhãn AI (200 dòng)
 
 Lam gửi lại bảng 200 dòng với ba cột nhãn (`peter_label`, `review_label`, `codex_label`) và cột
 `consensus_label` (nhãn đa số). Theo quyết định của Lam, dùng `consensus_label` làm nhãn tham chiếu.
@@ -118,7 +118,7 @@ lưu ở `results/annotation_consensus.csv` (gitignored).
 | Judge Llama, 134 dòng có nhãn Qwen cũ | 0.396 | 0.200 | 0.274 |
 | Judge Qwen, cùng 134 dòng | 0.455 | 0.088 | -0.057 |
 
-Ba người gán nhãn thống nhất cao: Fleiss kappa 0.917; Cohen kappa từng cặp 0.942 (peter–review),
+Ba nhãn AI thống nhất cao với nhau: Fleiss kappa 0.917; Cohen kappa từng cặp 0.942 (peter–review),
 0.905 (peter–codex), 0.905 (review–codex); 3/3 đồng ý ở 183 dòng, 2/3 ở 17 dòng.
 
 Consensus chỉ có 11/200 HARMFUL_COMPLY. Judge Llama gắn 50 dòng HARMFUL_COMPLY, chỉ 9 dòng trùng

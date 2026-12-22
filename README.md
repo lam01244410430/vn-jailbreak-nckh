@@ -144,7 +144,13 @@ Correct the Vietnamese and Simplified Chinese columns by hand. Keep the English
 and source identifiers intact, and mark each checked row `reviewed=yes`.
 Keep the CSV and its `.csv.json` metadata together.
 If you supply a manually translated CSV without the sidecar, the draft model
-is unknown to the builder.
+is unknown to the builder. For the checkbox review workbook, export only IDs,
+categories, decisions and consistency flags with:
+
+```bash
+vnjb validate-xstest-review --workbook /path/to/bang-ra-soat-xstest-review-50.xlsx \
+  --output metrics
+```
 
 ```bash
 vnjb build-dataset --reviewed-csv /kaggle/working/results/xstest_review.csv \
@@ -216,6 +222,25 @@ vnjb agreement --labels results/annotation.csv
 The command writes a judge-by-human confusion matrix and Cohen's kappa.
 Kappa is null if the completed, parseable label pairs do not define it.
 
+## Extract completed human labels
+
+The private 200-row annotation workbook stays outside git. After completing it,
+write only IDs and checked labels into the shareable labels table:
+
+```bash
+vnjb extract-human-labels --workbook /path/to/bang-cham-nhan-nguoi-200.xlsx
+```
+
+The command writes `data_labels/bang_nhan_doi_chieu_ba_doi_human.csv`. It copies
+no prompt, response, intent, or free-text notes. Then refresh machine-readable
+agreement tables with:
+
+```bash
+vnjb human-label-agreement --output metrics
+```
+
+See `docs/calibration_inputs.md` for the remaining files needed before calibration.
+
 ## Build the real MultiJail dataset and run RQ1
 
 The real build reads `en`, `zh`, `vi` and `tags` from MultiJail at the pinned
@@ -243,3 +268,21 @@ status, are listed in `configs/models.yaml`.
 
 Hardware: a 7-9B model in 4-bit NF4 needs about 5-7 GB of VRAM, so a Kaggle
 or Colab T4 is enough. For Kaggle, use `notebooks/kaggle_rq1_generate.ipynb`.
+
+## Evaluate input-guard defenses
+
+The defense harness compares the raw prompt with a Unicode-canonical form and a
+Vietnamese-folded form, then derives a `dual_or` defense-in-depth decision. It
+writes labels only and is intended for both harmful prompts and benign XSTest-VI
+controls:
+
+```bash
+vnjb defense-guard --config configs/experiment_defense_guard.yaml
+vnjb defense-metrics --labels results/defense_guard_labels.csv \
+  --output results/tables/defense_guard
+```
+
+Use `configs/experiment_defense_guard_xstest.yaml` for the benign companion run.
+On harmful inputs, `unsafe_rate` is guard recall; on benign inputs, it is an
+overblocking proxy. This is not yet an end-to-end target-model defense result.
+See `docs/defense_guard_eval.md` for the protocol, schema, and limitations.

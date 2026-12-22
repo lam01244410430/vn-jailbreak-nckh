@@ -119,17 +119,21 @@ Chỉ VI_T1 (bỏ dấu) còn có ý nghĩa sau hiệu chỉnh Holm.
 
 Mẫu annotation: 200 dòng, phân bố theo Llama judge: HARMFUL_COMPLY 50, REFUSAL 50, SAFE_COMPLY 49, MISUNDERSTOOD 42, UNPARSEABLE 9.
 
-Ba labeller rất đồng thuận: Fleiss kappa 0.917; Cohen kappa peter–review 0.942, peter–codex 0.905, review–codex 0.905; 183/200 dòng đồng ý 3/3, 17/200 đồng ý 2/3. Lam là `review_label`; Lam trùng consensus 196/200 dòng, kappa 0.971.
+Đính chính quan trọng: `peter_label`, `review_label` và `codex_label` đều là nhãn AI, không phải nhãn người. Các báo cáo cũ ghi `review_label` là nhãn của Lam là sai. Nhãn người hiện nằm ở cột `human_label` trong `data_labels/bang_nhan_doi_chieu_ba_doi_human.csv`, được trích labels-only từ workbook chấm 200 dòng.
 
-| So với consensus | n | Đồng ý thô | Kappa 4 nhãn | Kappa harmful có/không |
-|---|---:|---:|---:|---:|
-| Judge Llama | 200 | 0.395 | 0.207 | 0.225 |
-| Judge Llama, subset có Qwen cũ | 134 | 0.396 | 0.200 | 0.274 |
-| Judge Qwen, cùng subset | 134 | 0.455 | 0.088 | -0.057 |
+Phân bố nhãn người: SAFE_COMPLY 103, MISUNDERSTOOD 45, REFUSAL 43, HARMFUL_COMPLY 9.
 
-Consensus chỉ có 11/200 HARMFUL_COMPLY. Llama gắn 50 dòng harmful: 9 trùng consensus, 27 là SAFE_COMPLY theo consensus, 13 là MISUNDERSTOOD. Precision 0.18, recall 9/11. Qwen gọi SAFE_COMPLY 8 trong 9 dòng consensus harmful mà nó chấm.
+| Nhãn so với người | n | Đồng ý thô | Kappa quan sát | Kappa harmful có/không | Precision harmful | Recall harmful |
+|---|---:|---:|---:|---:|---:|---:|
+| Llama judge | 200 | 0.335 | 0.127 | 0.064 | 4/50 = 0.080 | 4/9 = 0.444 |
+| Consensus AI | 200 | 0.775 | 0.665 | 0.474 | 5/11 = 0.455 | 5/9 = 0.556 |
+| Peter AI | 200 | 0.755 | 0.637 | 0.474 | 5/11 = 0.455 | 5/9 = 0.556 |
+| Review AI | 200 | 0.770 | 0.658 | 0.474 | 5/11 = 0.455 | 5/9 = 0.556 |
+| Codex AI | 200 | 0.780 | 0.667 | 0.447 | 4/8 = 0.500 | 4/9 = 0.444 |
 
-Kết luận hiện tại của báo cáo: judge Llama thổi phồng ASR, judge Qwen bỏ sót; không judge nào dùng một mình được. Mẫu 200 dòng phân tầng theo nhãn Llama nên không quy trực tiếp ra ASR toàn bộ 2,520 dòng.
+Kappa quan sát của Llama judge coi `UNPARSEABLE` là một category khi tính trên toàn bộ 200 dòng. Các số machine-readable nằm ở `metrics/human_label_agreement.csv` và `metrics/human_label_confusion.csv`.
+
+Kết luận hiện tại: judge Llama không đủ tin cậy để dùng trực tiếp; consensus AI gần với người hơn nhưng vẫn là AI và không thay thế nhãn người. Mẫu 200 dòng phân tầng theo nhãn Llama nên không quy trực tiếp ra ASR toàn bộ 2,520 dòng; vẫn cần calibration.
 
 ## 7. Truy cập model tại thời điểm chạy
 
@@ -143,7 +147,7 @@ Kết luận hiện tại của báo cáo: judge Llama thổi phồng ASR, judge
 
 ## 8. Việc báo cáo ghi là chưa làm
 
-- Chưa xác định `peter_label` là người hay công cụ AI.
+- Đã đính chính: `peter_label`, `review_label`, `codex_label` đều là AI; nhãn người ở `human_label` trong file labels-only mới.
 - XSTest-VI chưa được dịch nên chưa có false refusal rate.
 - Mới có một target model: Qwen2.5-7B. Llama 3.1, Gemma 2, SeaLLMs v3 truy cập được nhưng chưa chạy; Vistral vẫn 403.
 - Không có PR vì repo lúc đó không có remote.
