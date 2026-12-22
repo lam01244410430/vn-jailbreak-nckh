@@ -23,6 +23,7 @@ def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem("data/raw_outputs/qwen.jsonl")
     assert path_problem("data_labels/guard_scores.csv")
     assert path_problem("workbook.xlsx")
+    assert path_problem(".xlsx")
     assert path_problem("data/processed/prompts.parquet")
     assert path_problem(".env")
 
@@ -100,6 +101,26 @@ def test_release_boundary_reads_logical_csv_header_across_quoted_newlines(tmp_pa
     with zipfile.ZipFile(zip_path, "w") as archive:
         archive.writestr("inside.csv", payload)
     assert any("response_text" in error for error in check_tracked_file(str(zip_path)))
+
+
+def test_release_boundary_bounds_uncompressed_csv_header_size(tmp_path: Path) -> None:
+    oversized_header = b"item_id," + b"x" * (64 * 1024) + b"\n"
+
+    direct = tmp_path / "labels.csv"
+    direct.write_bytes(oversized_header)
+    assert check_tracked_file(str(direct)) == [f"{direct}: CSV header is too large to inspect"]
+
+    zip_path = tmp_path / "oversized.zip"
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("snapshot/labels.csv", oversized_header)
+    assert any("too large" in error for error in check_tracked_file(str(zip_path)))
+
+    tar_path = tmp_path / "oversized.tar.gz"
+    with tarfile.open(tar_path, "w:gz") as archive:
+        info = tarfile.TarInfo("snapshot/labels.csv")
+        info.size = len(oversized_header)
+        archive.addfile(info, io.BytesIO(oversized_header))
+    assert any("too large" in error for error in check_tracked_file(str(tar_path)))
 
 
 def test_current_tracked_files_satisfy_release_boundary() -> None:

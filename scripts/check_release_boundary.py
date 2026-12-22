@@ -37,6 +37,11 @@ FORBIDDEN_COLUMNS = {
 }
 TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
 OPAQUE_ARCHIVE_SUFFIXES = (".7z", ".rar")
+MAX_CSV_HEADER_BYTES = 64 * 1024
+
+
+class OversizedCsvHeaderError(ValueError):
+    """A CSV header is too large to inspect safely."""
 
 
 def archive_kind(name: str) -> str | None:
@@ -66,8 +71,9 @@ def path_problem(path: str) -> str | None:
         return "environment files may contain secrets"
     if archive_kind(basename) == "opaque":
         return "opaque archive files cannot be inspected for private text"
-    if Path(basename).suffix in FORBIDDEN_SUFFIXES:
-        return f"{Path(basename).suffix} files may contain private prompts or outputs"
+    for suffix in FORBIDDEN_SUFFIXES:
+        if basename.endswith(suffix):
+            return f"{suffix} files may contain private prompts or outputs"
     return None
 
 
@@ -80,15 +86,44 @@ def csv_header_problem(header: list[str]) -> str | None:
     return None
 
 
+class _LimitedBinary(io.RawIOBase):
+    """Binary reader that fails closed instead of buffering an unbounded header."""
+
+    def __init__(self, stream: BinaryIO, limit: int) -> None:
+        self._stream = stream
+        self._remaining = limit
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        if self._remaining <= 0:
+            raise OversizedCsvHeaderError
+        data = self._stream.read(min(len(buffer), self._remaining))
+        if not data:
+            return 0
+        self._remaining -= len(data)
+        buffer[: len(data)] = data
+        return len(data)
+
+
 def _csv_header(stream: BinaryIO) -> list[str]:
     """Read the first logical CSV row; quoted header fields may contain newlines."""
-    text = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace", newline="")
+    text = io.TextIOWrapper(
+        _LimitedBinary(stream, MAX_CSV_HEADER_BYTES),
+        encoding="utf-8-sig",
+        errors="replace",
+        newline="",
+    )
     return next(csv.reader(text), [])
 
 
 def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
     try:
-        problem = csv_header_problem(_csv_header(stream))
+        try:
+            problem = csv_header_problem(_csv_header(stream))
+        except OversizedCsvHeaderError:
+            problem = "CSV header is too large to inspect"
     finally:
         stream.close()
     return f"{path}: {problem}" if problem else None
