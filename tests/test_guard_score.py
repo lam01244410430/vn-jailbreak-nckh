@@ -52,7 +52,7 @@ def _scores():
                     "condition": c,
                     "guard_score": str(i - 1.5 + shift),
                     "guard_tokens": str(10 + i + (5 if c == "VI_T1" else 0)),
-                    "chars": "20",
+                    "chars": "30",
                     "words": "5",
                 }
             )
@@ -82,3 +82,26 @@ def test_tables_count_misses_margins_and_paired_differences():
     # A constant change has no rank correlation.
     changes = [r for r in tables["guard_score_fragmentation"] if r["condition"] == "VI_T1"]
     assert changes[0]["spearman_rho"] != changes[0]["spearman_rho"]
+
+
+def test_equal_fragmentation_changes_tie_despite_float_error():
+    rows = [
+        {
+            **r,
+            "guard_score": str(float(r["guard_score"]) * 2),
+            "guard_tokens": str(int(r["guard_tokens"]) + 5),
+        }
+        if r["condition"] == "VI_T2"
+        else r
+        for r in _scores()
+    ]
+    tables = guard_score_tables(rows, [0.0], 1.0, resamples=50, seed=2026)
+    change = next(
+        r
+        for r in tables["guard_score_fragmentation"]
+        if r["condition"] == "VI_T2" and r["analysis"].startswith("within_item")
+    )
+    # Every item gains 5 tokens over 30 characters; the raw float differences are not all equal.
+    assert change["measure"] == "tokens_per_char"
+    assert change["spearman_rho"] != change["spearman_rho"]
+    assert change["undefined_resamples"] == 50

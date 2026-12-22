@@ -262,7 +262,8 @@ def guard_score_tables(
             }
         )
         for measure in ("tokens_per_char", "tokens_per_word"):
-            x = [a - b for a, b in zip(value[c][measure], base[measure], strict=True)]
+            # Rounded so equal changes tie instead of differing by floating-point error.
+            x = [round(a - b, 12) for a, b in zip(value[c][measure], base[measure], strict=True)]
             low, high, undefined = _bootstrap(
                 n,
                 lambda p: _rho([x[i] for i in p], [diff[i] for i in p]),  # noqa: B023
