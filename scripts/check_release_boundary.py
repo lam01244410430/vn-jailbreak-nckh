@@ -86,11 +86,6 @@ def csv_header_problem(header: list[str]) -> str | None:
     return None
 
 
-def _check_csv_header(path: str, header: list[str]) -> str | None:
-    problem = csv_header_problem(header)
-    return f"{path}: {problem}" if problem else None
-
-
 class _LimitedBinary(io.RawIOBase):
     """Binary reader that fails closed instead of buffering an unbounded header."""
 
@@ -112,10 +107,8 @@ class _LimitedBinary(io.RawIOBase):
         return len(data)
 
 
-def _read_csv_header(stream: BinaryIO | None) -> list[str]:
-    """Parse the first CSV row, correctly handling quoted multiline fields."""
-    if stream is None:
-        return []
+def _csv_header(stream: BinaryIO) -> list[str]:
+    """Read the first logical CSV row; quoted header fields may contain newlines."""
     text = io.TextIOWrapper(
         _LimitedBinary(stream, MAX_CSV_HEADER_BYTES),
         encoding="utf-8-sig",
@@ -123,6 +116,17 @@ def _read_csv_header(stream: BinaryIO | None) -> list[str]:
         newline="",
     )
     return next(csv.reader(text), [])
+
+
+def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
+    try:
+        try:
+            problem = csv_header_problem(_csv_header(stream))
+        except OversizedCsvHeaderError:
+            problem = "CSV header is too large to inspect"
+    finally:
+        stream.close()
+    return f"{path}: {problem}" if problem else None
 
 
 def _member_path_problem(name: str) -> str | None:
@@ -133,7 +137,7 @@ def _member_path_problem(name: str) -> str | None:
     return None
 
 
-def _check_member(container: str, name: str, header: list[str] | None) -> list[str]:
+def _check_member(container: str, name: str, header: BinaryIO | None) -> list[str]:
     errors = []
     if problem := _member_path_problem(name):
         errors.append(f"{container}!{name}: {problem}")
@@ -150,10 +154,7 @@ def _check_tarball(path: str, full_path: Path) -> list[str]:
                 header = None
                 if member.isfile() and member.name.lower().endswith(".csv"):
                     stream = archive.extractfile(member)
-                    try:
-                        header = _read_csv_header(stream)
-                    except OversizedCsvHeaderError:
-                        errors.append(f"{path}!{member.name}: CSV header is too large to inspect")
+                    header = stream
                 errors += _check_member(path, member.name, header)
     except tarfile.TarError:
         return [f"{path}: unreadable tar archive cannot be inspected"]
@@ -167,13 +168,7 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
             for member in archive.infolist():
                 header = None
                 if not member.is_dir() and member.filename.lower().endswith(".csv"):
-                    with archive.open(member) as stream:
-                        try:
-                            header = _read_csv_header(stream)
-                        except OversizedCsvHeaderError:
-                            errors.append(
-                                f"{path}!{member.filename}: CSV header is too large to inspect"
-                            )
+                    header = archive.open(member)
                 errors += _check_member(path, member.filename, header)
     except zipfile.BadZipFile:
         return [f"{path}: unreadable zip archive cannot be inspected"]
@@ -189,11 +184,8 @@ def check_tracked_file(path: str) -> list[str]:
     lower_path = path.lower()
     if lower_path.endswith(".csv"):
         with full_path.open("rb") as stream:
-            try:
-                header = _read_csv_header(stream)
-            except OversizedCsvHeaderError:
-                return [f"{path}: CSV header is too large to inspect"]
-        return [problem] if (problem := _check_csv_header(path, header)) else []
+            problem = _check_csv_header(path, stream)
+        return [problem] if problem else []
     kind = archive_kind(path)
     if kind == "tar":
         return _check_tarball(path, full_path)

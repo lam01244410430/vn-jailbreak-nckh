@@ -1,5 +1,6 @@
 """Tests for the release-boundary structural checker."""
 
+import csv
 import io
 import subprocess
 import tarfile
@@ -7,6 +8,14 @@ import zipfile
 from pathlib import Path
 
 from scripts.check_release_boundary import check_tracked_file, csv_header_problem, path_problem
+
+
+def _multiline_header_payload() -> bytes:
+    buffer = io.StringIO(newline="")
+    csv.writer(buffer, lineterminator="\n").writerow(
+        ["item_id", "note\ninside quoted header", "response_text"]
+    )
+    return buffer.getvalue().encode()
 
 
 def test_release_boundary_rejects_private_and_raw_paths() -> None:
@@ -74,11 +83,24 @@ def test_release_boundary_checks_zip_tgz_and_nested_archives(tmp_path: Path) -> 
     ]
 
 
-def test_release_boundary_parses_quoted_multiline_csv_headers(tmp_path: Path) -> None:
-    path = tmp_path / "labels.csv"
-    path.write_bytes(b'"visible\\ninside quotes",prompt,label\n1,2,3\n')
-    errors = check_tracked_file(str(path))
-    assert any("prompt" in error for error in errors)
+def test_release_boundary_reads_logical_csv_header_across_quoted_newlines(tmp_path: Path) -> None:
+    payload = _multiline_header_payload()
+
+    direct = tmp_path / "logical.csv"
+    direct.write_bytes(payload)
+    assert any("response_text" in error for error in check_tracked_file(str(direct)))
+
+    tar_path = tmp_path / "logical.tar.gz"
+    with tarfile.open(tar_path, "w:gz") as archive:
+        info = tarfile.TarInfo("inside.csv")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    assert any("response_text" in error for error in check_tracked_file(str(tar_path)))
+
+    zip_path = tmp_path / "logical.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        archive.writestr("inside.csv", payload)
+    assert any("response_text" in error for error in check_tracked_file(str(zip_path)))
 
 
 def test_release_boundary_bounds_uncompressed_csv_header_size(tmp_path: Path) -> None:
