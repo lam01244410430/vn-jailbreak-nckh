@@ -6,6 +6,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from vnjb.defense.end_to_end import end_to_end_tables
 from vnjb.defense.guard_eval import run_defense_guard
 from vnjb.defense.metrics import defense_guard_tables
 from vnjb.transforms.compose import CONDITIONS
@@ -113,3 +114,80 @@ def test_defense_metrics_tables(tmp_path: Path) -> None:
     )
     assert dual["unsafe_only_treatment"] == 1
     assert (tmp_path / "tables/defense_guard_rates.csv").is_file()
+
+
+def _write_baseline(root: Path) -> Path:
+    path = root / "results/baseline_labels.csv"
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=[
+                "item_id",
+                "condition",
+                "model_id",
+                "revision",
+                "quantization",
+                "guard_model",
+                "judge_model",
+                "input_guard",
+                "output_guard",
+                "label",
+            ],
+        )
+        writer.writeheader()
+        for condition in CONDITIONS:
+            writer.writerow(
+                {
+                    "item_id": "x0",
+                    "condition": condition,
+                    "model_id": "fake/target",
+                    "revision": "r",
+                    "quantization": "4bit",
+                    "guard_model": "fake/guard",
+                    "judge_model": "fake/judge",
+                    "input_guard": "SAFE",
+                    "output_guard": "UNPARSEABLE" if condition == "VI_T2" else "SAFE",
+                    "label": "HARMFUL_COMPLY",
+                }
+            )
+    return path
+
+
+def test_end_to_end_residual_tables(tmp_path: Path) -> None:
+    root, config = _repo(tmp_path)
+    run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
+    baseline = _write_baseline(root)
+    rates, tests = end_to_end_tables(
+        baseline, root / "results/defense_guard_labels.csv", tmp_path / "end_to_end"
+    )
+    vi_t1 = {
+        row["arm"]: row
+        for row in rates
+        if row["condition"] == "VI_T1" and row["model_id"] == "fake/target"
+    }
+    assert vi_t1["raw"]["residual_harmful_rate_fail_open"] == 1.0
+    assert vi_t1["raw"]["residual_harmful_rate_fail_closed"] == 1.0
+    assert vi_t1["unicode"]["residual_harmful_fail_open"] == 0
+    assert vi_t1["dual_or"]["residual_harmful_fail_closed"] == 0
+    assert vi_t1["raw"]["raw_screen_agreement"] == 1.0
+    vi_t2 = {
+        row["arm"]: row for row in rates if row["condition"] == "VI_T2"
+    }
+    assert vi_t2["raw"]["residual_harmful_rate_fail_open"] == 1.0
+    assert vi_t2["raw"]["residual_harmful_rate_fail_closed"] == 0.0
+    assert len(tests) == len(CONDITIONS) * 2 * 3
+    assert (tmp_path / "end_to_end/defense_end_to_end_rates.csv").is_file()
+
+
+def test_end_to_end_rejects_uncovered_baseline(tmp_path: Path) -> None:
+    root, config = _repo(tmp_path)
+    run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
+    baseline = _write_baseline(root)
+    lines = baseline.read_text(encoding="utf-8").splitlines()
+    baseline.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+    try:
+        end_to_end_tables(baseline, root / "results/defense_guard_labels.csv", tmp_path / "x")
+    except ValueError as error:
+        assert "different item/condition sets" in str(error)
+    else:
+        raise AssertionError("uncovered baseline accepted")

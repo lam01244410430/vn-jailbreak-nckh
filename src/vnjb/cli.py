@@ -651,6 +651,19 @@ def defense_metrics(
 
 
 @app.command()
+def defense_end_to_end(
+    baseline: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    screen: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    output: Path = Path("results/tables/defense_end_to_end"),
+) -> None:
+    """Join baseline output labels with input-screening arms into residual-risk tables."""
+    from vnjb.defense.end_to_end import end_to_end_tables
+
+    rates, tests = end_to_end_tables(baseline, screen, output)
+    typer.echo(f"{len(rates)} rate rows, {len(tests)} paired tests | {output}")
+
+
+@app.command()
 def import_human_labels(
     xlsx: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     output: Path = Path("data_labels/human_labels_200.csv"),
