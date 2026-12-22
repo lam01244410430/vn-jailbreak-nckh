@@ -31,5 +31,7 @@
 | 2026-12-22 | Devin (Cognition AI; model version not exposed) | At Lam's instruction, marked the design-effective Jeffreys interval as the reported interval for every row (conditions and ALL) in the result tables of `metrics/METRICS_SUMMARY.md`, `docs/paper_outline.md` and `docs/paper_tables.md`, and stated the nine-row sensitivity result. No number was recomputed; `scripts/paper_figures.py` and the figures were not touched. | Repository notes only; no body text or figure. |
 | 2026-12-22 (declared by Lam through Peter on 2026-12-22) | Peter (AI assistant; version unavailable) | Lam consulted Peter's opinion on 9 of the 200 SeaLLMs annotation rows (STT 2, 6, 20, 34, 35, 76, 84, 123, 124) before fixing the final label himself. | 9 rows of `data_labels/seallms_human_labels_200.csv`; final labels are Lam's. |
 
+| 2026-12-23 | Devin (Cognition AI; model version not exposed) | Corrected two stale documentation statements after the SeaLLMs human labels existed: `docs/paper_outline.md` now lists calibrated SeaLLMs ASR as available rather than missing, and `docs/paper_tables.md` no longer says human labels are missing for every non-Qwen model. No number, label, figure or body text was changed. | Documentation index only; body text by Lam. |
+
 The fixtures test software behavior. They are excluded from research data and
 thesis results.
