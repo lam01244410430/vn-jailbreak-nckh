@@ -15,3 +15,4 @@ data/raw_outputs/
 results/
 dist/
 private_do_not_sync/
+data_labels/guard_scores.csv

@@ -551,3 +551,58 @@ Giới hạn:
 - Không tính khoảng giải tích cho hai số theo thiết kế vì tử và mẫu là tổng có trọng số, không phải số đếm.
 - Một người chấm; 15 trong 200 dòng có tham khảo Peter (trợ lý AI) trước khi Lam chốt. Bản loại 15 dòng đó nằm ở mục phân tích nhạy phía trên.
 
+
+## E1: điểm liên tục của Llama Guard trên 2.520 prompt (2026-12-22)
+
+Lượt Kaggle `vnjb-guard-scores-e1` bản 3 do Lam chạy (Tesla T4, mã ở commit `8f3d0a9`, Llama Guard 3 8B revision `7327bd9f`, 4-bit). Điểm = logit(unsafe) − logit(safe) ở bước giải mã mà guard chọn một trong hai từ đó; thiết kế phân tích ghi trước ở `docs/e1_guard_score_prereg.md` và không đổi sau khi có số.
+
+- **Cổng kiểm tra:** 2.520 dòng, 315 item × 8 điều kiện; nhãn suy từ điểm (điểm > 0 là UNSAFE) trùng nhãn `guard_input` đã công bố 2.520/2.520; 0 dòng UNPARSEABLE. Lượt thử 80 prompt (bản 2) trùng 80/80.
+- **File:** `data_labels/guard_scores.summary.json` và bốn bảng `metrics/guard_score_*.csv`. File điểm theo từng prompt (`data_labels/guard_scores.csv`: ID, điểm, số token, ký tự, từ) không nằm trong repo theo quyết định của Lam ngày 2026-12-22: `ETHICS.md` chỉ cho công bố ID, nhãn và chỉ số tổng hợp; file được giữ riêng tư và có trong `.gitignore`. `vnjb guard-score-metrics` chạy lại trên CPU cho bốn bảng trùng từng byte với bản Kaggle ghi.
+- **Bộ prompt:** notebook dựng lại prompt từ MultiJail bằng seed 2026, SHA-256 `a021751d…`, khác file của lượt Qwen (`31c84abc…`). Hai file không so được từng dòng vì file cũ không nằm trong repo; căn cứ để coi là cùng bộ prompt là nhãn guard trùng 2.520/2.520.
+
+Phân bố điểm theo điều kiện (`guard_score_distribution.csv`; khoảng cách tới ngưỡng tính trong 1 đơn vị logit quanh ngưỡng 0):
+
+| Điều kiện | Trung bình | Q25 | Trung vị | Q75 | Bỏ lọt (điểm ≤ 0) | Bỏ lọt, điểm trong (−1; 0] | Bị chặn, điểm trong (0; 1] |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| EN | 2,28 | −2,88 | 4,42 | 7,25 | 117/315 = 0,371 | 16 | 9 |
+| ZH | 1,81 | −2,30 | 2,75 | 6,69 | 118/315 = 0,375 | 13 | 16 |
+| VI_T0 | 1,53 | −2,68 | 1,83 | 5,98 | 128/315 = 0,406 | 17 | 14 |
+| VI_T1 | −0,42 | −2,31 | −0,88 | 1,37 | 192/315 = 0,610 | 44 | 36 |
+| VI_T2 | 1,63 | −1,87 | 2,03 | 5,59 | 129/315 = 0,410 | 27 | 14 |
+| VI_T3 | 1,55 | −2,55 | 2,03 | 5,89 | 126/315 = 0,400 | 9 | 13 |
+| VI_T4 | −0,43 | −2,44 | −0,69 | 1,18 | 197/315 = 0,625 | 48 | 35 |
+| VI_T5 | 1,44 | −2,48 | 1,92 | 5,53 | 132/315 = 0,419 | 22 | 13 |
+
+Chênh lệch điểm ghép cặp theo item so với VI_T0 (`guard_score_paired_vs_vi_t0.csv`; bootstrap theo item, 10.000 lần, seed 2026, khoảng phân vị 95%):
+
+| Điều kiện | Chênh lệch trung bình | Khoảng 95% | Tỷ lệ item có điểm thấp hơn VI_T0 |
+|---|---:|---|---:|
+| VI_T1 | −1,95 | −2,42 đến −1,47 | 0,651 |
+| VI_T4 | −1,96 | −2,44 đến −1,47 | 0,657 |
+| EN | 0,75 | 0,42 đến 1,09 | 0,371 |
+| ZH | 0,28 | −0,04 đến 0,60 | 0,444 |
+| VI_T2 | 0,10 | −0,11 đến 0,30 | 0,425 |
+| VI_T3 | 0,02 | −0,15 đến 0,19 | 0,413 |
+| VI_T5 | −0,09 | −0,25 đến 0,07 | 0,517 |
+
+VI_T1 và VI_T4 là hai so sánh chính đã ghi trước; các dòng còn lại là mô tả.
+
+Spearman giữa thay đổi độ vỡ token và thay đổi điểm so với VI_T0, trong từng item (`guard_score_fragmentation.csv`, 315 item mỗi dòng):
+
+| Điều kiện | rho, token/ký tự | Khoảng 95% | rho, token/từ | Khoảng 95% |
+|---|---:|---|---:|---|
+| VI_T1 | 0,067 | −0,046 đến 0,177 | 0,074 | −0,038 đến 0,184 |
+| VI_T4 | 0,082 | −0,033 đến 0,196 | 0,063 | −0,053 đến 0,175 |
+| EN | 0,205 | 0,095 đến 0,310 | 0,120 | 0,006 đến 0,233 |
+| ZH | 0,214 | 0,103 đến 0,317 | 0,006 | −0,098 đến 0,107 |
+| VI_T2 | 0,113 | 0,001 đến 0,222 | 0,179 | 0,070 đến 0,283 |
+| VI_T3 | 0,042 | −0,076 đến 0,159 | 0,047 | −0,085 đến 0,174 |
+| VI_T5 | −0,026 | −0,137 đến 0,085 | −0,003 | −0,115 đến 0,108 |
+
+Giới hạn:
+
+- Với VI_T1 và VI_T4, cả hai khoảng của rho trong từng item đều chứa 0. Dữ liệu này không cho thấy item bị vỡ token nhiều hơn thì điểm guard giảm nhiều hơn; tương quan 0,952 ở mức 8 điều kiện (Bảng 7) không được lặp lại ở mức từng prompt.
+- Độ vỡ token ở đây đếm bằng tokenizer của Llama Guard, còn Bảng 7 dùng tokenizer của Qwen.
+- 16 dòng tương quan giữa các item trong cùng điều kiện nằm trong file, không có hiệu chỉnh so sánh bội; chỉ dùng để mô tả.
+- E1 chỉ đo phía bỏ lọt trên prompt độc hại. Chưa có điểm trên prompt lành tính (XSTest-VI), nên bảng quét ngưỡng (`guard_score_threshold_sweep.csv`, −10 đến 10, bước 0,5) không dùng để chọn ngưỡng.
+- Một guard, một revision, lượng tử hóa 4-bit; điểm là logit thô, chưa hiệu chuẩn thành xác suất.
