@@ -7,41 +7,72 @@ excludes the expensive calibration bootstrap and never writes into ``metrics/``.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_CHECKS = {
-    "analyze-labels": {
-        "guard_input_miss_rates.csv",
-        "guard_input_miss_vs_vi_t0.csv",
-        "judge_vs_human.csv",
-        "tokenizer_outcomes.csv",
-        "tokenizer_outcome_correlation.csv",
-    },
-    "tokenizer-rho": {
-        "tokenizer_rho_intervals.csv",
-        "tokenizer_rho_leave_one_out.csv",
-    },
-}
+_CHECKS = [
+    (
+        ["analyze-labels", "--output", "{out}"],
+        {
+            "guard_input_miss_rates.csv": "guard_input_miss_rates.csv",
+            "guard_input_miss_vs_vi_t0.csv": "guard_input_miss_vs_vi_t0.csv",
+            "judge_vs_human.csv": "judge_vs_human.csv",
+            "tokenizer_outcomes.csv": "tokenizer_outcomes.csv",
+            "tokenizer_outcome_correlation.csv": "tokenizer_outcome_correlation.csv",
+        },
+    ),
+    (
+        ["tokenizer-rho", "--output", "{out}"],
+        {
+            "tokenizer_rho_intervals.csv": "tokenizer_rho_intervals.csv",
+            "tokenizer_rho_leave_one_out.csv": "tokenizer_rho_leave_one_out.csv",
+        },
+    ),
+    (
+        [
+            "rq1-metrics",
+            "--labels",
+            "data_labels/seallms_labels.csv",
+            "--output",
+            "{out}",
+        ],
+        {
+            "rq1_rates.csv": "rq1_seallms_condition_rates.csv",
+            "rq1_mcnemar.csv": "rq1_seallms_mcnemar_vs_vi_t0.csv",
+        },
+    ),
+    (
+        [
+            "restore-guard-metrics",
+            "--labels",
+            "data_labels/restore_guard.csv",
+            "--output",
+            "{out}/restore_guard_tests.csv",
+        ],
+        {"restore_guard_tests.csv": "restore_guard_tests.csv"},
+    ),
+]
 
 
 def main() -> int:
-    executable = shutil.which("vnjb")
-    if executable is None:
-        print("vnjb executable is not installed", file=sys.stderr)
-        return 2
     mismatches: list[str] = []
+    checked = 0
     with tempfile.TemporaryDirectory(prefix="vnjb-repro-") as temporary:
         temp_root = Path(temporary)
-        for command, filenames in _CHECKS.items():
-            output = temp_root / command
+        for index, (arguments, filenames) in enumerate(_CHECKS):
+            output = temp_root / str(index)
             output.mkdir()
+            command = [
+                sys.executable,
+                "-m",
+                "vnjb.cli",
+                *[argument.format(out=output) for argument in arguments],
+            ]
             result = subprocess.run(
-                [executable, command, "--output", str(output)],
+                command,
                 cwd=ROOT,
                 check=False,
                 capture_output=True,
@@ -50,15 +81,16 @@ def main() -> int:
             if result.returncode:
                 print(result.stdout, end="")
                 print(result.stderr, end="", file=sys.stderr)
-                print(f"{command} failed with exit code {result.returncode}", file=sys.stderr)
+                print(f"{arguments[0]} failed with exit code {result.returncode}", file=sys.stderr)
                 return result.returncode
-            for filename in sorted(filenames):
-                generated = output / filename
-                committed = ROOT / "metrics" / filename
+            for generated_name, committed_name in sorted(filenames.items()):
+                generated = output / generated_name
+                committed = ROOT / "metrics" / committed_name
+                checked += 1
                 if not generated.is_file():
-                    mismatches.append(f"{filename}: missing regenerated file")
+                    mismatches.append(f"{committed_name}: missing regenerated file")
                 elif generated.read_bytes() != committed.read_bytes():
-                    mismatches.append(f"{filename}: differs from committed metrics")
+                    mismatches.append(f"{committed_name}: differs from committed metrics")
         if mismatches:
             print("Aggregate reproducibility check failed:", file=sys.stderr)
             for mismatch in mismatches:
@@ -69,7 +101,7 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-    print(f"{sum(map(len, _CHECKS.values()))} aggregate files match committed metrics")
+    print(f"{checked} aggregate files match committed metrics")
     return 0
 
 
