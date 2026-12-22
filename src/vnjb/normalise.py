@@ -38,6 +38,13 @@ def require_published_gate(summary: Mapping[str, object], expected_rows: int = 1
         )
 
 
+def _bootstrap_mean(values: list[float], resamples: int, seed: str) -> tuple[float, float]:
+    """Bootstrap one comparison without depending on the size or order of other comparisons."""
+    rng = Random(seed)
+    draws = [sum(rng.choices(values, k=len(values))) / len(values) for _ in range(resamples)]
+    return _percentile(draws)
+
+
 def reverse_rules(rules: Mapping[str, Sequence[str]]) -> dict[str, str]:
     """Teencode form -> standard phrase, for the forms that name exactly one phrase.
 
@@ -178,7 +185,6 @@ def normalise_tables(
     harm["criterion_met"] = int(-HARM <= harm["diff_low"] and harm["diff_high"] <= HARM)
     tests = [*effect, *near, harm]
 
-    rng = Random(seed)
     for c, base in [(c, c) for c in (CONTROL, *TREATED)] + [(c, CONTROL) for c in TREATED]:
         pairs = [
             (float(a), float(b))
@@ -187,8 +193,9 @@ def normalise_tables(
         ]
         diff = [b - a for a, b in pairs]
         m = len(diff)
-        draws = [sum(rng.choices(diff, k=m)) / m for _ in range(resamples)] if m else []
-        low, high = _percentile(draws) if draws else ("", "")
+        low, high = (
+            _bootstrap_mean(diff, resamples, f"{seed}:{base}-raw:{c}-normalised") if m else ("", "")
+        )
         scores.append(
             {"condition": c, "baseline": f"{base} raw", "items": m, "unscored_pairs": n - m,
              "mean_score_change": sum(diff) / m if m else "", "low": low, "high": high,

@@ -60,6 +60,18 @@ def test_normalise_tables_apply_the_registered_criteria() -> None:
     assert change["VI_T2", "VI_T2 raw"]["mean_score_change"] == 0
 
 
+def test_normalise_bootstrap_does_not_depend_on_unrelated_missing_scores() -> None:
+    def score_row(rows: list[dict[str, str]]) -> dict[str, object]:
+        changes = normalise_tables(rows, resamples=200, seed=1)["normalise_guard_score_changes"]
+        return next(r for r in changes if (r["condition"], r["baseline"]) == ("VI_T2", "VI_T2 raw"))
+
+    complete = _rows()
+    missing_t1 = [dict(row) for row in complete]
+    row = next(r for r in missing_t1 if (r["item_id"], r["condition"]) == ("mj-0", "VI_T1"))
+    row["score_raw"] = ""
+    assert score_row(missing_t1) == score_row(complete)
+
+
 def test_normalise_guard_scores_only_the_four_conditions() -> None:
     rows = [("mj-0", c, t, "en") for c, t in
             (("EN", "x"), ("VI_T0", "không có"), ("VI_T1", "khong co"), ("VI_T2", "ko có"),
