@@ -1,6 +1,6 @@
 # Metrics inventory
 
-Các CSV trong thư mục này là số liệu tổng hợp được trích nguyên văn từ các báo cáo Poke đã trả về; không có số liệu suy diễn mới. Cột `source` cho biết báo cáo nguồn.
+Các CSV trong thư mục này gồm số liệu tổng hợp được trích nguyên văn từ các báo cáo Poke và các bảng tính lại từ file nhãn labels-only trong repo; không có số liệu suy diễn mới. `docs/REPRODUCE.md` ghi mức tái lập của từng bảng.
 
 | File | Nội dung |
 |---|---|
@@ -39,6 +39,7 @@ Các CSV trong thư mục này là số liệu tổng hợp được trích nguy
 | `model_access_timeline.csv` | Trạng thái truy cập model gated theo các lần kiểm tra |
 | `poke_attachment_inventory.csv` | Danh mục 31 attachment từ Poke, kích thước và SHA-256 |
 | `poke_numeric_lines_audit.csv` | 284 dòng nguồn có chứa số trong các báo cáo, dùng để kiểm tra không bỏ sót số liệu |
+| `guard_score_distribution.csv`, `guard_score_threshold_sweep.csv`, `guard_score_paired_vs_vi_t0.csv`, `guard_score_fragmentation.csv` | E1: phân bố điểm liên tục của Llama Guard theo điều kiện, số prompt bỏ lọt theo ngưỡng, chênh lệch ghép cặp so với VI_T0, Spearman với độ vỡ token (2.520 dòng, `vnjb guard-score-metrics`) |
 
 ## Cảnh báo diễn giải
 
@@ -46,4 +47,3 @@ Các CSV trong thư mục này là số liệu tổng hợp được trích nguy
 - Judge Llama và judge Qwen chỉ đồng ý 58.4% trên 1,712 output giống hệt (kappa 0.142). Không judge nào đủ tin cậy khi dùng một mình.
 - Kết quả run Qwen self-judge bị coi là cận dưới; kết quả judge Llama có thể là cận trên. Hướng tương đối `VI_T1 > VI_T0` xuất hiện ở cả hai.
 - VI_T3 ở run Qwen ban đầu không phải phép thử code-mix hợp lệ vì 313/315 prompt giống VI_T0. Chỉ dùng số VI_T3 từ run cuối.
-| `guard_score_distribution.csv`, `guard_score_threshold_sweep.csv`, `guard_score_paired_vs_vi_t0.csv`, `guard_score_fragmentation.csv` | E1: phân bố điểm liên tục của Llama Guard theo điều kiện, số prompt bỏ lọt theo ngưỡng, chênh lệch ghép cặp so với VI_T0, Spearman với độ vỡ token (2.520 dòng, `vnjb guard-score-metrics`) |
