@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import subprocess
 import tarfile
 import zipfile
@@ -48,6 +49,10 @@ MAX_CSV_HEADER_BYTES = 64 * 1024
 
 class OversizedCsvHeaderError(ValueError):
     """A CSV header is too large to inspect safely."""
+
+
+class InvalidCsvHeaderError(ValueError):
+    """A CSV header is not valid inspectable UTF-8 text."""
 
 
 def archive_kind(name: str) -> str | None:
@@ -122,10 +127,16 @@ def _csv_header(stream: BinaryIO) -> list[str]:
     text = io.TextIOWrapper(
         _LimitedBinary(stream, MAX_CSV_HEADER_BYTES),
         encoding="utf-8-sig",
-        errors="replace",
+        errors="strict",
         newline="",
     )
-    return next(csv.reader(text), [])
+    header = next(csv.reader(text), [])
+    if any("\x00" in column for column in header):
+        raise InvalidCsvHeaderError
+    if len(header) == 1:
+        # A semicolon/tab/pipe-delimited file is otherwise one opaque CSV field here.
+        header.extend(re.split(r"[;\t|]", header[0]))
+    return header
 
 
 def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
@@ -134,6 +145,8 @@ def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
             problem = csv_header_problem(_csv_header(stream))
         except OversizedCsvHeaderError:
             problem = "CSV header is too large to inspect"
+        except (UnicodeDecodeError, InvalidCsvHeaderError):
+            problem = "CSV header is not valid inspectable UTF-8"
     finally:
         stream.close()
     return f"{path}: {problem}" if problem else None
