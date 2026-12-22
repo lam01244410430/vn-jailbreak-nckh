@@ -56,6 +56,7 @@ Tất cả chỉ chứa ID, nhãn và số tổng hợp, không có prompt hay c
 | `data_labels/seallms_population_labels.csv`, `seallms_annotation_sample.csv`, `seallms_sampling_design.json` | Mẫu 200 dòng SeaLLMs, 35 tầng. Chưa có nhãn người | `vnjb sample-for-annotation`, `vnjb annotation-design` | `abdda3423727b716`, `663c9c0ebfe8e607` |
 | `data_labels/xstest_vi_review_50.csv`, `xstest_vi_review_overrides.csv` | Quyết định rà soát 50 câu XSTest-VI; ba câu viết mới (ID 3, 10, 11) | `vnjb import-xstest-review` từ bảng rà soát xlsx riêng tư | xem `git log` |
 | `data_labels/bang_nhan_doi_chieu_ba_doi.csv` | Ba cột nhãn do AI gán. Chỉ để truy lịch sử, không phải nhãn người | Báo cáo cũ | `cd6905d131382c0c` |
+| `data_labels/guard_scores.summary.json` | E1: số dòng, số SAFE/UNSAFE theo điều kiện, kết quả đối chiếu nhãn 2.520/2.520, phần cứng, SHA-256 file prompt | Lượt Kaggle `lam783/vnjb-guard-scores-e1` bản 3, commit mã `8f3d0a9` | xem file |
 | `metrics/tokenizer_real_prompts_summary.csv` | Phân mảnh token của 4 tokenizer theo điều kiện | Đếm trên 2.520 prompt riêng tư | xem file |
 
 Dữ liệu riêng tư, không công bố: file prompt `prompts.parquet`, câu trả lời thô trong `data/raw_outputs/`, hai bảng chấm xlsx, bảng rà soát XSTest xlsx. Thiếu chúng thì không chạy lại được mức B và không kiểm được bước nhập nhãn từ xlsx.
@@ -85,6 +86,8 @@ Số bảng theo `docs/paper_tables.md`. Các lệnh mức A chạy từ thư m�
 Thời gian mức A: `vnjb exclusion-sensitivity` và `vnjb judge-intervals` mất vài phút mỗi lệnh vì bootstrap 10.000 lần; các lệnh khác dưới một phút.
 
 Các file `rq1_dryrun_*`, `rq1_qwen_*`, `rq1_final_*`, `judge_agreement.csv`, `labeller_agreement.csv`, `annotation_sample_summary.csv`, `guard_judge_crosscheck.csv`, `model_access_timeline.csv` và `poke_*` là mức C: chép từ báo cáo trong `reports/`. Không bảng nào trong chín bảng của bài dựa vào chúng, trừ Bảng 1.
+
+E1 chưa có số bảng trong `docs/paper_tables.md`. Bốn file `metrics/guard_score_*.csv` do `vnjb guard-score-metrics` ghi (khoảng 80 giây) từ file điểm theo từng prompt `data_labels/guard_scores.csv`. File đó riêng tư, không nằm trong repo (SHA-256 `d61f1b420ae37062…`), nên bốn bảng không chạy lại được chỉ từ repo; có file thì kết quả trùng từng byte với bản đã commit. Dựng lại file điểm là mức B: `notebooks/kaggle_guard_scores.ipynb`.
 
 ## Lượt GPU (mức B)
 
