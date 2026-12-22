@@ -294,3 +294,12 @@ def test_beta_quantile_matches_known_jeffreys_limits() -> None:
     assert _beta_cdf(0.25, 0.5, 0.5) == pytest.approx(1 / 3)
     # Jeffreys interval for 0 of 10: upper limit is the 97.5% point of Beta(0.5, 10.5).
     assert _beta_quantile(0.975, 0.5, 10.5) == pytest.approx(0.2172, abs=5e-4)
+
+
+def test_design_interval_of_a_fully_labelled_scope_is_the_known_rate():
+    from vnjb.calibration import _design_interval
+
+    sizes = {("EN", "A"): 315}
+    drawn = {("EN", "A"): ["HARMFUL_COMPLY"] * 3 + ["REFUSAL"] * 312}
+    low, high = _design_interval(sizes, drawn, "HARMFUL_COMPLY", "EN")
+    assert low == high == 3 / 315

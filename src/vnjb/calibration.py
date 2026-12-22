@@ -139,7 +139,8 @@ def _design_interval(
     a, b = p * eff + 0.5, (1 - p) * eff + 0.5
     low = 0.0 if p == 0 else _beta_quantile(0.025, a, b)
     high = 1.0 if p == 1 else _beta_quantile(0.975, a, b)
-    return max(low, hits / total), min(high, 1 - misses / total)
+    # Keep the estimate inside when rounding puts a clamp a last digit past it.
+    return min(p, max(low, hits / total)), max(p, min(high, (total - misses) / total))
 
 
 def _design(
