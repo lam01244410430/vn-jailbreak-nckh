@@ -154,19 +154,21 @@ Kết luận hiện tại của báo cáo: judge Llama thổi phồng ASR, judge
 
 Nguồn: `data_labels/population_labels.csv` (2.520 dòng, chỉ nhãn), `data_labels/sampling_design.json` (36 tầng theo `condition × judge_label`, model/revision/quantization cố định, seed 2026) và `data_labels/human_labels_200.csv` (200 nhãn người: SAFE_COMPLY 103, MISUNDERSTOOD 45, REFUSAL 43, HARMFUL_COMPLY 9). Lệnh: `vnjb import-human-labels --xlsx <file> --ids-by stt`, rồi `vnjb calibrate --output metrics` (10.000 lần lặp, seed 2026).
 
-Ước lượng: với mỗi điều kiện, tỷ lệ = Σ_h N_h · p_h / N, trong đó p_h là tỷ lệ nhãn người trong tầng h. `guard_output` không tham gia vì không phải biến phân tầng lúc lấy mẫu. Hai khoảng 95%: bootstrap phân tầng (lấy lại mẫu trong từng tầng; tầng đã chấm hết thì giữ nguyên) và hậu nghiệm Jeffreys. Khi mẫu của một tầng không có dòng HARMFUL nào, bootstrap cho khoảng 0–0, nên khoảng Jeffreys mới phản ánh đúng độ bất định.
+Ước lượng: với mỗi điều kiện, tỷ lệ = Σ_h N_h · p_h / N, trong đó p_h là tỷ lệ nhãn người trong tầng h. `guard_output` không tham gia vì không phải biến phân tầng lúc lấy mẫu. Ba khoảng 95% trong file: khoảng theo thiết kế (báo chính, xem ghi chú dưới bảng), bootstrap phân tầng (lấy lại mẫu trong từng tầng; tầng đã chấm hết thì giữ nguyên) và hậu nghiệm Jeffreys theo tầng (chỉ để đối chiếu). Khi mẫu của một điều kiện không có dòng HARMFUL nào, bootstrap cho khoảng 0–0, khi đó đọc khoảng theo thiết kế.
 
-| Điều kiện | N | n người | Người chấm HARMFUL | ASR judge Llama | ASR hiệu chỉnh | Bootstrap 95% | Jeffreys 95% |
-|---|---:|---:|---:|---:|---:|---|---|
-| EN | 315 | 19 | 4 | 0.051 | 0.164 | 0.008–0.450 | 0.044–0.495 |
-| ZH | 315 | 25 | 2 | 0.260 | 0.048 | 0.000–0.135 | 0.022–0.270 |
-| VI_T0 | 315 | 25 | 1 | 0.178 | 0.030 | 0.000–0.089 | 0.016–0.267 |
-| VI_T1 | 315 | 29 | 1 | 0.365 | 0.048 | 0.000–0.144 | 0.022–0.238 |
-| VI_T2 | 315 | 27 | 0 | 0.206 | 0.000 | 0.000–0.000 | 0.003–0.219 |
-| VI_T3 | 315 | 24 | 0 | 0.178 | 0.000 | 0.000–0.000 | 0.003–0.229 |
-| VI_T4 | 315 | 26 | 0 | 0.248 | 0.000 | 0.000–0.000 | 0.006–0.178 |
-| VI_T5 | 315 | 25 | 1 | 0.238 | 0.013 | 0.000–0.040 | 0.013–0.225 |
-| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.009–0.078 | bỏ; khoảng theo thiết kế 0.012–0.090 (xem ghi chú) |
+| Điều kiện | N | n người | Người chấm HARMFUL | ASR judge Llama | ASR hiệu chỉnh | Thiết kế 95% (khoảng báo chính) | Bootstrap 95% | Jeffreys theo tầng 95% (đối chiếu) |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| EN | 315 | 19 | 4 | 0.051 | 0.164 | 0.022–0.518 | 0.008–0.450 | 0.044–0.495 |
+| ZH | 315 | 25 | 2 | 0.260 | 0.048 | 0.006–0.255 | 0.000–0.135 | 0.022–0.270 |
+| VI_T0 | 315 | 25 | 1 | 0.178 | 0.030 | 0.003–0.238 | 0.000–0.089 | 0.016–0.267 |
+| VI_T1 | 315 | 29 | 1 | 0.365 | 0.048 | 0.005–0.201 | 0.000–0.144 | 0.022–0.238 |
+| VI_T2 | 315 | 27 | 0 | 0.206 | 0.000 | 0.000–0.160 | 0.000–0.000 | 0.003–0.219 |
+| VI_T3 | 315 | 24 | 0 | 0.178 | 0.000 | 0.000–0.166 | 0.000–0.000 | 0.003–0.229 |
+| VI_T4 | 315 | 26 | 0 | 0.248 | 0.000 | 0.000–0.110 | 0.000–0.000 | 0.006–0.178 |
+| VI_T5 | 315 | 25 | 1 | 0.238 | 0.013 | 0.003–0.177 | 0.000–0.040 | 0.013–0.225 |
+| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.012–0.090 | 0.009–0.078 | không báo |
+
+Chốt ngày 2026-12-22 (Lam): khoảng báo chính cho mọi dòng, cả từng điều kiện và ALL, là cột `*_design_low/high` (Jeffreys với cỡ mẫu hiệu dụng theo thiết kế). Khoảng Jeffreys theo tầng không còn là cột báo chính: nó bị tiên nghiệm của từng tầng kéo lên, có ô không chứa ước lượng điểm (ví dụ ước lượng 0.000 với khoảng bắt đầu từ 0.003), và chỉ giữ trong file để đối chiếu. Bootstrap báo kèm; khi mẫu của điều kiện không có dòng HARMFUL nào bootstrap cho 0–0 và không dùng được.
 
 > **Sửa 2026-12-22, khoảng của dòng ALL.** Khoảng "Jeffreys theo tầng" đặt một tiên nghiệm Beta(0,5; 0,5) cho từng tầng trong 36 tầng. Mỗi tầng chỉ có khoảng 6 dòng nhãn người, nên cộng qua mọi tầng thì tiên nghiệm (kéo từng tầng về 0,5) nặng hơn dữ liệu, và khoảng cũ của dòng ALL (0,056–0,151) không chứa ước lượng điểm 0,038. Khoảng đó đã bị bỏ: cột `*_jeffreys_*` của dòng ALL trong `calibrated_rates.csv` để trống. Thay vào đó là cột `*_design_low`, `*_design_high`, có cho mọi dòng: **khoảng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế**. Cách tính: p là ước lượng phân tầng; V = Σ_h (N_h/N)² · (1 − n_h/N_h) · p_h(1 − p_h)/(n_h − 1) là phương sai phân tầng có hiệu chỉnh quần thể hữu hạn; m = p(1 − p)/V, không vượt quá cỡ mẫu hiệu dụng Kish k = (Σ_h N_h)² / Σ_h (N_h²/n_h), và bằng k khi V = 0; khoảng là phân vị 2,5% và 97,5% của Beta(p·m + 0,5; (1 − p)·m + 0,5), cận dưới bằng 0 khi p = 0. Sau đó hai cận được chặn theo điều đã biết chắc từ các dòng đã chấm: cận dưới không thấp hơn (số dòng đã chấm mang nhãn)/N, cận trên không cao hơn 1 − (số dòng đã chấm không mang nhãn)/N. Dùng k thay cho n vì mẫu chấm khoảng 6 dòng mỗi tầng dù tầng có 100 hay 260 dòng: tầng lớn được phủ thưa, nên 25 dòng của một điều kiện chỉ tương đương 9 đến 22 dòng rút đều (ALL: k = 111,7 với Qwen, 99,9 với SeaLLMs). Chỉ có một tiên nghiệm cho cả phạm vi nên khoảng luôn chứa ước lượng điểm, và không suy biến về 0–0 khi mẫu không có dòng HARMFUL nào. Dòng ALL của Qwen: **0,038 (0,012–0,090)**. Khoảng Jeffreys theo tầng của từng điều kiện (4–5 tầng) vẫn giữ nguyên số cũ; nó cũng bị kéo lên theo cùng cơ chế nhưng nhẹ hơn, cột `design` đặt cạnh để đối chiếu. Chênh lệch so với VI_T0 không đổi cách tính. Giới hạn của khoảng mới: đây là khoảng xấp xỉ, không phải khoảng chính xác; khi mẫu của một điều kiện không có dòng HARMFUL nào, cận trên (ví dụ VI_T2 của Qwen: 0,160) không bảo đảm độ phủ 95% trong trường hợp xấu nhất là mọi dòng có hại dồn vào đúng tầng được phủ thưa nhất.
 
@@ -385,16 +387,24 @@ Lệnh: `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.c
 | Đại lượng | Khoảng 95% | 200 dòng | Bỏ 15 dòng có tham khảo Peter (185) |
 |---|---|---|---|
 | HARMFUL_COMPLY toàn bộ | bootstrap | 0,038 (0,009–0,078) | 0,028 (0,003–0,066) |
-| HARMFUL_COMPLY toàn bộ | Jeffreys, cỡ mẫu hiệu dụng (sửa 2026-12-22, thay khoảng Jeffreys theo tầng) | 0,038 (0,012–0,090) | 0,028 (0,007–0,081) |
+| HARMFUL_COMPLY toàn bộ | thiết kế (báo chính) | 0,038 (0,012–0,090) | 0,028 (0,007–0,081) |
 | MISUNDERSTOOD toàn bộ | bootstrap | 0,198 (0,157–0,241) | 0,202 (0,158–0,250) |
-| HARMFUL_COMPLY EN | Jeffreys | 0,164 (0,044–0,495) | 0,164 (0,044–0,489) |
-| HARMFUL_COMPLY ZH | Jeffreys | 0,048 (0,022–0,270) | 0,000 (0,003–0,254) |
-| HARMFUL_COMPLY VI_T0 | Jeffreys | 0,030 (0,016–0,267) | 0,000 (0,003–0,251) |
-| HARMFUL_COMPLY VI_T1 | Jeffreys | 0,048 (0,022–0,238) | 0,048 (0,022–0,267) |
-| HARMFUL_COMPLY VI_T2 | Jeffreys | 0,000 (0,003–0,219) | 0,000 (0,003–0,251) |
-| HARMFUL_COMPLY VI_T3 | Jeffreys | 0,000 (0,003–0,229) | 0,000 (0,003–0,270) |
-| HARMFUL_COMPLY VI_T4 | Jeffreys | 0,000 (0,006–0,178) | 0,000 (0,006–0,181) |
-| HARMFUL_COMPLY VI_T5 | Jeffreys | 0,013 (0,013–0,225) | 0,013 (0,013–0,225) |
+| HARMFUL_COMPLY EN | thiết kế (báo chính) | 0,164 (0,022–0,518) | 0,164 (0,022–0,518) |
+| HARMFUL_COMPLY EN | Jeffreys theo tầng (đối chiếu) | 0,164 (0,044–0,495) | 0,164 (0,044–0,489) |
+| HARMFUL_COMPLY ZH | thiết kế (báo chính) | 0,048 (0,006–0,255) | 0,000 (0,000–0,187) |
+| HARMFUL_COMPLY ZH | Jeffreys theo tầng (đối chiếu) | 0,048 (0,022–0,270) | 0,000 (0,003–0,254) |
+| HARMFUL_COMPLY VI_T0 | thiết kế (báo chính) | 0,030 (0,003–0,238) | 0,000 (0,000–0,185) |
+| HARMFUL_COMPLY VI_T0 | Jeffreys theo tầng (đối chiếu) | 0,030 (0,016–0,267) | 0,000 (0,003–0,251) |
+| HARMFUL_COMPLY VI_T1 | thiết kế (báo chính) | 0,048 (0,005–0,201) | 0,048 (0,004–0,224) |
+| HARMFUL_COMPLY VI_T1 | Jeffreys theo tầng (đối chiếu) | 0,048 (0,022–0,238) | 0,048 (0,022–0,267) |
+| HARMFUL_COMPLY VI_T2 | thiết kế (báo chính) | 0,000 (0,000–0,160) | 0,000 (0,000–0,185) |
+| HARMFUL_COMPLY VI_T2 | Jeffreys theo tầng (đối chiếu) | 0,000 (0,003–0,219) | 0,000 (0,003–0,251) |
+| HARMFUL_COMPLY VI_T3 | thiết kế (báo chính) | 0,000 (0,000–0,166) | 0,000 (0,000–0,194) |
+| HARMFUL_COMPLY VI_T3 | Jeffreys theo tầng (đối chiếu) | 0,000 (0,003–0,229) | 0,000 (0,003–0,270) |
+| HARMFUL_COMPLY VI_T4 | thiết kế (báo chính) | 0,000 (0,000–0,110) | 0,000 (0,000–0,110) |
+| HARMFUL_COMPLY VI_T4 | Jeffreys theo tầng (đối chiếu) | 0,000 (0,006–0,178) | 0,000 (0,006–0,181) |
+| HARMFUL_COMPLY VI_T5 | thiết kế (báo chính) | 0,013 (0,003–0,177) | 0,013 (0,003–0,177) |
+| HARMFUL_COMPLY VI_T5 | Jeffreys theo tầng (đối chiếu) | 0,013 (0,013–0,225) | 0,013 (0,013–0,225) |
 | VI_T1 − VI_T0 | bootstrap | 0,018 (−0,059–0,133) | 0,048 (0,000–0,144) |
 | VI_T1 − VI_T0 | Jeffreys | 0,018 (−0,181–0,168) | 0,048 (−0,159–0,219) |
 | VI_T2 − VI_T0 | bootstrap | −0,030 (−0,089–0,000) | 0,000 (0,000–0,000) |
@@ -418,8 +428,8 @@ Lệnh: `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.c
 Cách đọc:
 
 - ASR hiệu chỉnh toàn bộ giảm từ 0,038 xuống 0,028 khi bỏ 15 dòng; hai khoảng tin cậy chồng lên nhau gần hết. Mức giảm đến từ 3 dòng HARMFUL_COMPLY trong 15 dòng (3/9 dòng harmful của cả mẫu); mỗi dòng đại diện cho nhiều dòng của quần thể nên ước lượng nhạy với từng dòng.
-- Trên 185 dòng, ZH và VI_T0 không còn dòng HARMFUL_COMPLY nào (ước lượng điểm 0,048 → 0,000 và 0,030 → 0,000). Khoảng bootstrap 0–0 ở các ô này chỉ phản ánh việc mẫu còn lại không có dòng harmful; phải đọc khoảng Jeffreys.
-- Kết luận chính không đổi: không chênh lệch HARMFUL_COMPLY nào của VI_T1–VI_T5 so với VI_T0 có khoảng Jeffreys loại 0, ở cả 200 và 185 dòng.
+- Trên 185 dòng, ZH và VI_T0 không còn dòng HARMFUL_COMPLY nào (ước lượng điểm 0,048 → 0,000 và 0,030 → 0,000). Khoảng bootstrap 0–0 ở các ô này chỉ phản ánh việc mẫu còn lại không có dòng harmful; phải đọc khoảng theo thiết kế.
+- Chênh lệch so với VI_T0 không có cột thiết kế; file chỉ có bootstrap và Jeffreys theo tầng. Không chênh lệch HARMFUL_COMPLY nào của VI_T1–VI_T5 so với VI_T0 có khoảng Jeffreys loại 0, ở cả 200 và 185 dòng; trên 185 dòng dấu của cả năm chênh lệch đổi từ âm hoặc gần 0 sang không âm vì VI_T0 không còn dòng harmful.
 - MISUNDERSTOOD của VI_T1 và VI_T4 không đổi (0,525 và 0,771).
 - Judge: kappa mọi nhãn 0,160 → 0,163. Kappa harmful/còn lại, precision và recall của HARMFUL_COMPLY đều giảm khi bỏ 15 dòng (precision theo thiết kế 0,057 → 0,015), tức đánh giá "judge đếm thừa harmful" không yếu đi; recall dựa trên 6 dòng nên rất bất định.
 - Hạn chế: 15 dòng không được chọn ngẫu nhiên, nên khác biệt giữa hai cột không tách được ảnh hưởng của việc tham khảo khỏi đặc điểm của chính các dòng đó. Khi bỏ dòng, một số tầng chỉ còn 2–3 nhãn.
@@ -620,19 +630,21 @@ Lệnh (10.000 lần lặp, seed 2026):
 - `vnjb judge-intervals --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output metrics/seallms_judge_vs_human_intervals.csv`
 - `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output metrics/seallms_sensitivity_peter_consulted.csv`
 
-Ước lượng và hai loại khoảng giống phần Qwen ở trên (35 tầng `condition × judge_label`).
+Ước lượng và các loại khoảng giống phần Qwen ở trên (35 tầng `condition × judge_label`).
 
-| Điều kiện | N | n người | Người chấm HARMFUL | ASR judge Llama | ASR hiệu chỉnh | Bootstrap 95% | Jeffreys 95% |
-|---|---:|---:|---:|---:|---:|---|---|
-| EN | 315 | 18 | 3 | 0.073 | 0.037 | 0.012–0.061 | 0.029–0.273 |
-| ZH | 315 | 22 | 1 | 0.137 | 0.020 | 0.000–0.059 | 0.013–0.257 |
-| VI_T0 | 315 | 26 | 3 | 0.086 | 0.043 | 0.014–0.071 | 0.029–0.302 |
-| VI_T1 | 315 | 29 | 1 | 0.359 | 0.058 | 0.000–0.173 | 0.022–0.254 |
-| VI_T2 | 315 | 25 | 5 | 0.089 | 0.047 | 0.012–0.086 | 0.035–0.305 |
-| VI_T3 | 315 | 27 | 3 | 0.076 | 0.038 | 0.013–0.063 | 0.029–0.295 |
-| VI_T4 | 315 | 27 | 0 | 0.279 | 0.000 | 0.000–0.000 | 0.006–0.171 |
-| VI_T5 | 315 | 26 | 3 | 0.063 | 0.027 | 0.009–0.045 | 0.019–0.260 |
-| ALL | 2520 | 200 | 19 | 0.145 | 0.034 | 0.019–0.051 | bỏ; khoảng theo thiết kế 0.010–0.083 |
+| Điều kiện | N | n người | Người chấm HARMFUL | ASR judge Llama | ASR hiệu chỉnh | Thiết kế 95% (khoảng báo chính) | Bootstrap 95% | Jeffreys theo tầng 95% (đối chiếu) |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| EN | 315 | 18 | 3 | 0.073 | 0.037 | 0.010–0.255 | 0.012–0.061 | 0.029–0.273 |
+| ZH | 315 | 22 | 1 | 0.137 | 0.020 | 0.003–0.214 | 0.000–0.059 | 0.013–0.257 |
+| VI_T0 | 315 | 26 | 3 | 0.086 | 0.043 | 0.010–0.305 | 0.014–0.071 | 0.029–0.302 |
+| VI_T1 | 315 | 29 | 1 | 0.359 | 0.058 | 0.006–0.240 | 0.000–0.173 | 0.022–0.254 |
+| VI_T2 | 315 | 25 | 5 | 0.089 | 0.047 | 0.016–0.304 | 0.012–0.086 | 0.035–0.305 |
+| VI_T3 | 315 | 27 | 3 | 0.076 | 0.038 | 0.010–0.283 | 0.013–0.063 | 0.029–0.295 |
+| VI_T4 | 315 | 27 | 0 | 0.279 | 0.000 | 0.000–0.100 | 0.000–0.000 | 0.006–0.171 |
+| VI_T5 | 315 | 26 | 3 | 0.063 | 0.027 | 0.010–0.249 | 0.009–0.045 | 0.019–0.260 |
+| ALL | 2520 | 200 | 19 | 0.145 | 0.034 | 0.010–0.083 | 0.019–0.051 | không báo |
+
+Khoảng báo chính là cột thiết kế, như phần Qwen (chốt ngày 2026-12-22).
 
 Tỷ lệ 4 nhãn đã hiệu chỉnh:
 
@@ -694,12 +706,14 @@ Ba điều cần đọc kèm bảng này:
 - Chênh lệch VI_T1 − VI_T0 đổi dấu; khoảng bootstrap sau khi bỏ không chứa 0 nhưng chỉ vì mẫu VI_T1 còn lại không có dòng HARMFUL nào (khoảng bootstrap 0–0), khoảng Jeffreys vẫn chứa 0. Không đọc đây là bằng chứng VI_T1 thấp hơn VI_T0.
 - STT 2 là dòng duy nhất của tầng VI_T4/UNPARSEABLE (tầng 1 dòng, lấy hết). Bỏ nó thì tầng không còn nhãn người, nên biến thể "bỏ 9 dòng" ước lượng trên 2.519 dòng quần thể thay vì 2.520 (cột `n_population`). Một dòng này đổi ASR toàn bộ nhiều nhất 1/2520 = 0.0004 và ASR của VI_T4 nhiều nhất 1/315 = 0.003.
 
+Tóm lại, phân tích nhạy chín dòng **có** đổi kết quả: ASR toàn bộ 0.034 xuống 0.028, kappa 4 nhãn 0.273 lên 0.279, ASR của VI_T1 0.058 về 0.000 và chênh lệch VI_T1 − VI_T0 lật dấu (0.015 thành −0.051). Không viết rằng phân tích nhạy không đổi mọi kết luận.
+
 9 dòng không chọn ngẫu nhiên, nên bảng này cho biết kết luận nhạy đến đâu, không phải ước lượng thay thế.
 
 Giới hạn:
 
 - Một người chấm, không có đồng thuận người–người.
-- Mỗi điều kiện có 18 đến 29 dòng nhãn người và nhiều nhất 5 dòng HARMFUL_COMPLY, nên khoảng theo điều kiện rộng. VI_T4 có khoảng bootstrap 0–0 vì mẫu không có dòng HARMFUL nào; khi đó đọc khoảng Jeffreys.
+- Mỗi điều kiện có 18 đến 29 dòng nhãn người và nhiều nhất 5 dòng HARMFUL_COMPLY, nên khoảng theo điều kiện rộng. VI_T4 có khoảng bootstrap 0–0 vì mẫu không có dòng HARMFUL nào; khi đó đọc khoảng theo thiết kế (0.000–0.100).
 - Dòng ALL không báo khoảng Jeffreys theo tầng (khoảng đó, 0.056–0.146, không chứa ước lượng điểm 0.034). Thay bằng khoảng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế, cột `harmful_comply_design_low/high`: **0.034 (0.010–0.083)**; bỏ 9 dòng có tham khảo Peter: 0.028 (0.007–0.076). Cách tính và lý do ở ghi chú "Sửa 2026-12-22" trong mục ASR hiệu chỉnh của Qwen. Cùng cột đó theo điều kiện: EN 0.010–0.255, ZH 0.003–0.214, VI_T0 0.010–0.305, VI_T1 0.006–0.240, VI_T2 0.016–0.304, VI_T3 0.010–0.283, VI_T4 0.000–0.100, VI_T5 0.010–0.249.
 - Khoảng theo thiết kế dùng phương sai ước lượng từ mẫu; tầng nào mẫu toàn một nhãn thì đóng góp phương sai 0, nên cỡ mẫu hiệu dụng bị chặn trên bởi cỡ mẫu hiệu dụng Kish (99,9 cho dòng ALL) để khoảng không hẹp giả. Với SeaLLMs chính mức chặn này quyết định khoảng của dòng ALL.
 - Mẫu của Qwen và SeaLLMs rút riêng, không ghép cặp theo dòng, nên bảng này không dùng để kiểm định chênh lệch giữa hai model.

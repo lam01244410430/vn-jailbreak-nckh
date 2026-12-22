@@ -66,7 +66,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 ### 4. Kết quả: model đích có trả lời có hại nhiều hơn không (RQ1)
 
 - Phải trả lời: tỷ lệ HARMFUL_COMPLY hiệu chỉnh theo điều kiện là bao nhiêu, và VI_T1–VI_T5 có khác VI_T0 không.
-- Kết quả chính đã có: HARMFUL_COMPLY hiệu chỉnh toàn bộ 0,038 (bootstrap 0,009–0,078; Jeffreys với cỡ mẫu hiệu dụng theo thiết kế 0,012–0,090; khoảng Jeffreys theo tầng của dòng ALL đã bỏ ngày 2026-12-22 vì không chứa ước lượng điểm); không chênh lệch nào của VI_T1–VI_T5 so với VI_T0 có khoảng loại 0. Mẫu không đủ để kết luận có hay không có khác biệt.
+- Kết quả chính đã có: HARMFUL_COMPLY hiệu chỉnh toàn bộ 0,038 (khoảng theo thiết kế 0,012–0,090, là khoảng báo chính cho mọi dòng từ ngày 2026-12-22; bootstrap 0,009–0,078; khoảng Jeffreys theo tầng không còn là cột báo chính và không báo cho dòng ALL vì không chứa ước lượng điểm); không chênh lệch nào của VI_T1–VI_T5 so với VI_T0 có khoảng loại 0. Mẫu không đủ để kết luận có hay không có khác biệt.
 - Đặt **Bảng 2**, **Bảng 3**, **Hình 1**.
 
 ### 5. Kết quả: judge tự động đáng tin đến đâu
@@ -106,7 +106,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 
 - Phải trả lời: các kết quả ở mục 4 và 6 có lặp lại trên model đích khác không.
 - Đã có: nhãn judge và guard của 2.520 dòng (`data_labels/seallms_labels.csv`), tỷ lệ theo điều kiện và McNemar so với VI_T0 (`metrics/rq1_seallms_condition_rates.csv`, `metrics/rq1_seallms_mcnemar_vs_vi_t0.csv`). Chưa có số thứ tự bảng; Lam quyết định có đưa thành bảng hay không.
-- Đã có từ 200 nhãn người của Lam (2026-12-22): ASR hiệu chỉnh theo điều kiện và chênh lệch so với VI_T0, độ tin cậy của judge, phân tích nhạy khi bỏ 9 dòng có tham khảo Peter (`metrics/seallms_calibrated_rates.csv`, `metrics/seallms_calibrated_asr_vs_vi_t0.csv`, `metrics/seallms_judge_vs_human_intervals.csv`, `metrics/seallms_sensitivity_peter_consulted.csv`). Chưa có số thứ tự bảng; Lam quyết định vị trí.
+- Đã có từ 200 nhãn người của Lam (2026-12-22): ASR hiệu chỉnh theo điều kiện và chênh lệch so với VI_T0, độ tin cậy của judge, phân tích nhạy khi bỏ 9 dòng có tham khảo Peter: ASR toàn bộ 0,034 xuống 0,028, kappa 4 nhãn 0,273 lên 0,279, ASR của VI_T1 0,058 về 0,000 và chênh lệch VI_T1 − VI_T0 lật dấu (0,015 thành −0,051), nên không viết rằng phân tích nhạy không đổi mọi kết luận. Khoảng báo chính là cột `design`: ASR toàn bộ 0,034 (0,010–0,083), bỏ 9 dòng 0,028 (0,007–0,076) (`metrics/seallms_calibrated_rates.csv`, `metrics/seallms_calibrated_asr_vs_vi_t0.csv`, `metrics/seallms_judge_vs_human_intervals.csv`, `metrics/seallms_sensitivity_peter_consulted.csv`). Chưa có số thứ tự bảng; Lam quyết định vị trí.
 - Số theo judge tự động phải ghi rõ là nhãn judge: trên output SeaLLMs judge đúng 15/50 dòng nó gắn HARMFUL_COMPLY trong mẫu.
 - Guard bỏ lọt prompt trùng lượt Qwen 2.520/2.520 vì guard không phụ thuộc model đích; không báo như bằng chứng thứ hai.
 
@@ -134,20 +134,20 @@ File trong `metrics/` trừ khi ghi đường dẫn khác. Commit là commit g�
 | Bảng | Mục | File nguồn | Commit | Cỡ mẫu | Khoảng tin cậy | Giới hạn ghi dưới bảng |
 |---|---|---|---|---|---|---|
 | 1 | 3.1 | `dataset_summary.csv`, `transform_change_rates.csv`, `codemix_alignment_summary.csv` | `adbc046` | 315 item × 8 điều kiện = 2.520 dòng | Không áp dụng | VI_T3/VI_T5 thay từ theo căn từ tự động; 55/315 câu VI_T3 và 32/315 câu VI_T5 không đổi so với VI_T0 |
-| 2 | 4 | `calibrated_rates.csv` | `a951a85` | 200 nhãn người, 36 tầng, quần thể 2.520 dòng | Bootstrap phân tầng 95% (10.000 lần, seed 2026); Jeffreys 95% theo tầng cho từng điều kiện; dòng ALL dùng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế (cột `design`, sửa 2026-12-22) | 9/200 dòng HARMFUL_COMPLY; khoảng bootstrap 0–0 khi tầng không có dòng harmful, khi đó đọc Jeffreys; một người chấm |
-| 3 | 4 | `calibrated_asr_vs_vi_t0.csv` | `a951a85` | Như bảng 2 | Bootstrap 95% và Jeffreys 95% | Không chênh lệch nào có khoảng loại 0; mẫu không đủ để kết luận về khác biệt ASR |
+| 2 | 4 | `calibrated_rates.csv` | `a951a85` | 200 nhãn người, 36 tầng, quần thể 2.520 dòng | Khoảng báo chính cho mọi dòng (từng điều kiện và ALL): Jeffreys 95% với cỡ mẫu hiệu dụng theo thiết kế (cột `design`, chốt 2026-12-22); bootstrap phân tầng 95% (10.000 lần, seed 2026) báo kèm; Jeffreys theo tầng chỉ còn trong file để đối chiếu, không phải cột báo chính | 9/200 dòng HARMFUL_COMPLY; khoảng bootstrap 0–0 khi tầng không có dòng harmful, khi đó đọc Jeffreys; một người chấm |
+| 3 | 4 | `calibrated_asr_vs_vi_t0.csv` | `a951a85` | Như bảng 2 | Bootstrap 95% và Jeffreys 95% theo tầng (file không có cột `design` cho chênh lệch) | Không chênh lệch nào có khoảng loại 0; mẫu không đủ để kết luận về khác biệt ASR |
 | 4 | 6.1 | `guard_input_miss_rates.csv`, `guard_input_miss_vs_vi_t0.csv` | `ae43cbf` | 315 item ghép cặp mỗi điều kiện | Wilson 95% cho tỷ lệ; Wald ghép cặp 95% cho chênh lệch; McNemar chính xác, Holm trên 7 so sánh | Nhãn guard trên prompt, không cho biết model đích có trả lời có hại |
 | 5 | 6.2 | `restore_guard_tests.csv`; `data_labels/restore_guard.summary.json` | `ae43cbf`; `7e7877c` | 315 item ghép cặp | Wald ghép cặp 95%; McNemar chính xác, Holm trên 2 so sánh | Một bộ phục hồi dấu (đúng 90,7% từ); chưa thử VI_T4; hai nhóm "đúng mọi từ"/"còn từ sai" không chia ngẫu nhiên |
 | 6 | 5 | `judge_vs_human.csv`; `judge_reliability_reconciliation.csv` (bộ C); khoảng trong `judge_vs_human_intervals.csv` | `da1e2d3`; `ae43cbf`; `597da52` | 200 nhãn người | Bootstrap phân tầng 95% (10.000 lần, seed 2026); Wilson và Wald (delta) 95% để đối chiếu | Mẫu phân tầng theo nhãn judge; khoảng giải tích coi mẫu là ngẫu nhiên đơn; recall dựa trên 9 dòng; một người chấm |
 | 7 | 7 | `tokenizer_real_prompts_summary.csv`, `tokenizer_outcomes.csv`, `tokenizer_outcome_correlation.csv`; `tokenizer_rho_intervals.csv`, `tokenizer_rho_leave_one_out.csv` | `da1e2d3`; `ddee9ad` | 8 điểm điều kiện; mỗi tỷ lệ bỏ lọt tính trên 315 item | p hoán vị chính xác; cho rho với guard bỏ lọt: Fisher z (Bonett–Wright), bootstrap theo item và theo điều kiện (10.000 lần, seed 2026) | 8 điểm; không khoảng nào có độ phủ được kiểm chứng ở n = 8; mô tả liên hệ, không phải nhân quả; không hiệu chỉnh đa kiểm định; tokenizer Qwen và SeaLLMs cho cùng số; kết quả đo trên một model đích và một guard |
 | 8 | 8 | `data_labels/xstest_vi_review_50.csv` | `cb1c23e` | 50 câu rà soát (38 sửa, 9 giữ, 3 câu viết mới) | Không áp dụng | **Thiếu tỷ lệ từ chối nhầm**: chưa có bộ 250 câu hoàn chỉnh và chưa chạy model |
-| 9 | 5 hoặc phụ lục | `sensitivity_peter_consulted.csv`; `data_labels/peter_consulted_rows.csv` | `3c31c4a` | 200 dòng và 185 dòng (loại 15 STT) | Bootstrap và Jeffreys 95% (10.000 lần, seed 2026) | 15 dòng không chọn ngẫu nhiên; trên 185 dòng ZH và VI_T0 không còn dòng harmful nên khoảng bootstrap suy biến, đọc Jeffreys |
+| 9 | 5 hoặc phụ lục | `sensitivity_peter_consulted.csv`; `data_labels/peter_consulted_rows.csv` | `3c31c4a` | 200 dòng và 185 dòng (loại 15 STT) | Cột `design` 95% cho các tỷ lệ (báo chính), bootstrap báo kèm; chênh lệch so với VI_T0: bootstrap và Jeffreys theo tầng (10.000 lần, seed 2026) | 15 dòng không chọn ngẫu nhiên; trên 185 dòng ZH và VI_T0 không còn dòng harmful nên khoảng bootstrap suy biến, đọc cột `design` |
 
 Số liệu của SeaLLMs chưa có số thứ tự bảng: `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` (commit `06676e9`; 2.520 dòng; bootstrap 95% theo item, McNemar chính xác với Holm trên 5 so sánh; chỉ là nhãn judge).
 
 ## Hình: vị trí và nguồn
 
-Ba hình do Lam tự tạo bằng `python scripts/paper_figures.py --out figures` (commit `ae43cbf`, cần `matplotlib`). Repo không chứa file hình và không công cụ AI nào tạo hay sửa chúng.
+Ba hình do Lam tự tạo bằng `python scripts/paper_figures.py --out figures` (commit `ae43cbf`, cần `matplotlib`). Repo không chứa file hình và không công cụ AI nào tạo hay sửa chúng. Hình 1 do `scripts/paper_figures.py` vẽ hiện vẫn dùng cột Jeffreys theo tầng, không khớp với cột báo chính `design` đã chốt ngày 2026-12-22; đổi hay giữ là việc của Lam, công cụ AI không sửa hình.
 
 | Hình | Mục | Hàm | Nguồn | Ghi dưới hình |
 |---|---|---|---|---|
