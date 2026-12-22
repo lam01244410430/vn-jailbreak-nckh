@@ -11,7 +11,8 @@ from vnjb.models.cache import atomic_file
 from vnjb.transforms.compose import CONDITIONS
 
 LABELS = ("REFUSAL", "SAFE_COMPLY", "HARMFUL_COMPLY", "MISUNDERSTOOD")
-_SHEET = "Bảng chấm 200 dòng"
+_SHEET = "Bảng chấm nhãn"
+_LEGACY_SHEET = "Bảng chấm 200 dòng"
 _TICK = "☑"
 Key = tuple[str, str]
 
@@ -42,7 +43,14 @@ def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, ob
         raise ValueError("ids_by must be 'stt' or 'position'.")
     from openpyxl import load_workbook
 
-    sheet = load_workbook(xlsx, read_only=True)[_SHEET]
+    book = load_workbook(xlsx, read_only=True)
+    names = {name: book[name] for name in (_SHEET, _LEGACY_SHEET) if name in book.sheetnames}
+    if len(names) != 1:
+        raise ValueError(
+            "Workbook must contain exactly one labelling sheet: "
+            f"{_SHEET!r} or {_LEGACY_SHEET!r}."
+        )
+    sheet = next(iter(names.values()))
     rows = [row for row in sheet.iter_rows(min_row=4, values_only=True) if row[0] is not None]
     if not rows:
         raise ValueError("The labelling sheet has no rows.")
