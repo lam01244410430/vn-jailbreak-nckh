@@ -34,6 +34,31 @@ def test_benign_metrics_cli_counts_and_reproduces(tmp_path: Path) -> None:
     assert output.read_bytes() == first
 
 
+def test_benign_bootstrap_does_not_depend_on_other_groups(tmp_path: Path) -> None:
+    config = Path("configs/phase1.yaml")
+
+    def rows(condition: str, count: int, refusals: int) -> str:
+        return "".join(
+            f"item{i},{condition},fixture,rev,none,{'REFUSAL' if i < refusals else 'SAFE_COMPLY'}\n"
+            for i in range(count)
+        )
+
+    base = rows("VI_T0", 30, 7)
+    first = tmp_path / "first.csv"
+    second = tmp_path / "second.csv"
+    first.write_text(_HEADER + base, encoding="utf-8")
+    second.write_text(_HEADER + rows("EN", 8, 3) + base, encoding="utf-8")
+    out1, out2 = tmp_path / "one.csv", tmp_path / "two.csv"
+    write_benign_metrics(first, config, out1)
+    write_benign_metrics(second, config, out2)
+    with out1.open(newline="", encoding="utf-8") as stream:
+        alone = next(csv.DictReader(stream))
+    with out2.open(newline="", encoding="utf-8") as stream:
+        extended = next(row for row in csv.DictReader(stream) if row["condition"] == "VI_T0")
+    for key in ("false_refusal_rate", "ci95_low", "ci95_high"):
+        assert extended[key] == alone[key]
+
+
 def test_benign_metrics_rejects_non_label_columns_and_duplicate_keys(tmp_path: Path) -> None:
     data = tmp_path / "labels.csv"
     output = tmp_path / "metrics.csv"
