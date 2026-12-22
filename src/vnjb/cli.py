@@ -313,7 +313,8 @@ def restore_guard(
             for k in ("guard_vi_t0", "guard_vi_t1", "guard_vi_t1_restored")
         },
     }
-    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
     typer.echo(json.dumps(summary, sort_keys=True))
 
 
@@ -355,7 +356,8 @@ def guard_scores(
     }
     if published is not None:
         summary["published_check"] = label_agreement(table, _read(published))
-    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
     typer.echo(json.dumps(summary, sort_keys=True))
 
 

@@ -268,7 +268,8 @@ condition, params) result is cached as a shard in `data/raw_outputs/rq1/`, so
 a rerun skips finished rows and a killed Kaggle session resumes where it
 stopped. Stdout shows counts and item IDs only. Set `backend: openai_http`
 with `VNJB_BASE_URL` and `VNJB_API_KEY` to use an OpenAI-compatible endpoint
-instead of local transformers. Candidate models, with licence and gated
+instead of local transformers. The endpoint must use HTTPS, except localhost
+or 127.0.0.1 for a local test server. Candidate models, with licence and gated
 status, are listed in `configs/models.yaml`.
 
 Hardware: a 7-9B model in 4-bit NF4 needs about 5-7 GB of VRAM, so a Kaggle
