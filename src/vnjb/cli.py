@@ -428,12 +428,25 @@ def normalise_guard_metrics(
     output: Path = Path("metrics"),
     resamples: int = 10_000,
     seed: int = 2026,
+    expected_rows: Annotated[
+        int, typer.Option(help="Rows required by the replication gate.")
+    ] = 1260,
 ) -> None:
     """Miss rates, registered paired tests and score changes of the normalise-guard run."""
     from vnjb.calibration import _read
-    from vnjb.normalise import normalise_tables
+    from vnjb.normalise import normalise_tables, require_published_gate
 
-    for name, table in normalise_tables(_read(scores), resamples, seed).items():
+    summary_path = scores.with_suffix(".summary.json")
+    if not summary_path.exists():
+        raise typer.BadParameter(f"Missing gate summary: {summary_path}")
+    try:
+        require_published_gate(json.loads(summary_path.read_text(encoding="utf-8")), expected_rows)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    rows = _read(scores)
+    if len(rows) != expected_rows:
+        raise typer.BadParameter(f"{scores} has {len(rows)} rows, expected {expected_rows}.")
+    for name, table in normalise_tables(rows, resamples, seed).items():
         _write_table(output / f"{name}.csv", table)
         typer.echo(f"{name}: {len(table)} rows")
 

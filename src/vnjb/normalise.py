@@ -23,6 +23,21 @@ CONTROL = "VI_T0"
 NEAR_BASE, HARM = 0.05, 0.03
 
 
+def require_published_gate(summary: Mapping[str, object], expected_rows: int = 1260) -> None:
+    """Enforce the registered replication gate before aggregate tables are computed."""
+    check = summary.get("published_check")
+    if not isinstance(check, Mapping):
+        raise ValueError("The normalise-guard summary has no published_check gate result.")
+    rows, same = check.get("rows"), check.get("same_label")
+    missing = check.get("missing_in_published")
+    if rows != expected_rows or same != rows or missing != 0:
+        raise ValueError(
+            "The normalise-guard replication gate failed: "
+            f"same_label/rows is {same}/{rows}, expected {expected_rows}/{expected_rows}, "
+            f"missing_in_published is {missing}. Do not compute tables."
+        )
+
+
 def reverse_rules(rules: Mapping[str, Sequence[str]]) -> dict[str, str]:
     """Teencode form -> standard phrase, for the forms that name exactly one phrase.
 

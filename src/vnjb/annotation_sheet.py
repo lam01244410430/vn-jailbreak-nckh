@@ -131,7 +131,7 @@ def write_sheet(root: Path, texts: Path, output: Path, seed: int, first_stt: int
     if not output.resolve().is_relative_to(root.resolve() / "data/raw_outputs"):
         raise ValueError("The workbook holds raw text; keep it in data/raw_outputs.")
     with texts.open(encoding="utf-8-sig", newline="") as file:
-        rows = list(enumerate(csv.DictReader(file), start=first_stt))
+        rows = list(enumerate(csv.DictReader(file), start=1))
     Random(seed).shuffle(rows)
     n, last = len(rows), len(rows) + 3
     wrap = Alignment(wrap_text=True, vertical="top")

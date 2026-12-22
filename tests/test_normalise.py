@@ -104,3 +104,48 @@ def test_top_up_draws_only_unseen_rows_up_to_the_target(tmp_path) -> None:
     again = tmp_path / "again.csv"
     top_up_annotations(labels, drawn, again, targets, ["VI_T1"], seed=3)
     assert again.read_text() == out.read_text()
+
+
+def test_published_gate_requires_the_registered_exact_match() -> None:
+    from vnjb.normalise import require_published_gate
+
+    good = {"published_check": {"rows": 2, "same_label": 2, "missing_in_published": 0}}
+    require_published_gate(good, expected_rows=2)
+    for check in (
+        {"rows": 2, "same_label": 1, "missing_in_published": 0},
+        {"rows": 1, "same_label": 1, "missing_in_published": 0},
+        {"rows": 2, "same_label": 2, "missing_in_published": 1},
+    ):
+        with pytest.raises(ValueError, match="replication gate failed"):
+            require_published_gate({"published_check": check}, expected_rows=2)
+    with pytest.raises(ValueError, match="no published_check"):
+        require_published_gate({}, expected_rows=2)
+
+
+def test_metrics_command_refuses_a_failed_replication_gate(tmp_path) -> None:
+    import csv
+    import json
+
+    from typer.testing import CliRunner
+
+    from vnjb.cli import app
+
+    scores = tmp_path / "normalise_guard.csv"
+    rows = _rows(4)
+    with scores.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    summary = {"published_check": {"rows": 16, "same_label": 15, "missing_in_published": 0}}
+    scores.with_suffix(".summary.json").write_text(json.dumps(summary))
+    args = ["normalise-guard-metrics", "--scores", str(scores), "--output", str(tmp_path / "out"),
+            "--resamples", "20", "--expected-rows", "16"]  # fmt: skip
+    failed = CliRunner().invoke(app, args)
+    assert failed.exit_code != 0 and "replication gate failed" in failed.output
+    assert not (tmp_path / "out" / "normalise_guard_tests.csv").exists()
+
+    summary["published_check"]["same_label"] = 16
+    scores.with_suffix(".summary.json").write_text(json.dumps(summary))
+    passed = CliRunner().invoke(app, args)
+    assert passed.exit_code == 0
+    assert (tmp_path / "out" / "normalise_guard_tests.csv").exists()
