@@ -25,6 +25,10 @@ def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem("workbook.xlsx")
     assert path_problem(".xlsx")
     assert path_problem("data/processed/prompts.parquet")
+    assert path_problem("labels.csv.gz")
+    assert path_problem("labels.csv.bz2")
+    assert path_problem("labels.csv.xz")
+    assert path_problem("labels.csv.zst")
     assert path_problem(".env")
 
 
@@ -68,9 +72,11 @@ def test_release_boundary_checks_zip_tgz_and_nested_archives(tmp_path: Path) -> 
     with zipfile.ZipFile(zip_path, "w") as archive:
         archive.writestr("snapshot/out.csv", payload)
         archive.writestr("nested/in.zip", b"not a real archive")
+        archive.writestr("snapshot/labels.csv.gz", b"opaque compressed csv")
     errors = check_tracked_file(str(zip_path))
     assert any("response_text" in error for error in errors)
     assert any("nested archive" in error for error in errors)
+    assert any("compressed files cannot be inspected" in error for error in errors)
 
     opaque = tmp_path / "artifact.7z"
     opaque.write_bytes(b"opaque")
