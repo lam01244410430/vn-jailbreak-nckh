@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import csv
 import io
-import re
 import subprocess
 import tarfile
 import zipfile
@@ -134,8 +133,13 @@ def _csv_header(stream: BinaryIO) -> list[str]:
     if any("\x00" in column for column in header):
         raise InvalidCsvHeaderError
     if len(header) == 1:
-        # A semicolon/tab/pipe-delimited file is otherwise one opaque CSV field here.
-        header.extend(re.split(r"[;\t|]", header[0]))
+        # A semicolon/tab/pipe-delimited file is otherwise one opaque CSV field
+        # here. Parse each candidate delimiter with the CSV lexer rather than a
+        # raw regex so quoting cannot hide a forbidden column name.
+        for delimiter in (";", "\t", "|"):
+            if delimiter in header[0]:
+                header.extend(next(
+                    csv.reader([header[0]], delimiter=delimiter), []))
     return header
 
 
