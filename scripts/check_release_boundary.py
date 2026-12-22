@@ -37,6 +37,7 @@ FORBIDDEN_COLUMNS = {
 }
 TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
 OPAQUE_ARCHIVE_SUFFIXES = (".7z", ".rar")
+OPAQUE_COMPRESSED_SUFFIXES = (".gz", ".bz2", ".xz", ".zst", ".lz4")
 MAX_CSV_HEADER_BYTES = 64 * 1024
 
 
@@ -71,6 +72,8 @@ def path_problem(path: str) -> str | None:
         return "environment files may contain secrets"
     if archive_kind(basename) == "opaque":
         return "opaque archive files cannot be inspected for private text"
+    if archive_kind(basename) is None and basename.endswith(OPAQUE_COMPRESSED_SUFFIXES):
+        return "compressed files cannot be inspected for private text"
     for suffix in FORBIDDEN_SUFFIXES:
         if basename.endswith(suffix):
             return f"{suffix} files may contain private prompts or outputs"
