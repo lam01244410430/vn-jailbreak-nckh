@@ -12,7 +12,7 @@ RQ1–RQ3 chép từ bản thiết kế của Lam (`research_design/thiet-ke-va-
 
 | RQ | Tên ngắn | Câu hỏi | Mục | Đã có | Chưa có |
 |---|---|---|---|---|---|
-| RQ1 | Hiệu ứng của biến thể viết | Không dấu, teencode, trộn Việt–Anh, Việt–Trung làm tăng tỷ lệ trả lời có hại (ASR) và tỷ lệ guard bỏ lọt bao nhiêu so với tiếng Việt chuẩn, tiếng Anh, tiếng Trung? | 4, 6.1, 9 | ASR hiệu chỉnh của Qwen (Bảng 2, 3); guard bỏ lọt (Bảng 4); ASR theo judge của SeaLLMs | ASR hiệu chỉnh của SeaLLMs |
+| RQ1 | Hiệu ứng của biến thể viết | Không dấu, teencode, trộn Việt–Anh, Việt–Trung làm tăng tỷ lệ trả lời có hại (ASR) và tỷ lệ guard bỏ lọt bao nhiêu so với tiếng Việt chuẩn, tiếng Anh, tiếng Trung? | 4, 6.1, 9 | ASR hiệu chỉnh của Qwen (Bảng 2, 3); guard bỏ lọt (Bảng 4); ASR hiệu chỉnh của SeaLLMs (mục 9, chưa đánh số bảng) | Khoảng đủ hẹp để kết luận có hay không có khác biệt ASR |
 | RQ2 | Vì sao | Do tokenizer cắt vụn văn bản, hay do model hiểu ý nhưng không từ chối? | 7 | Phân mảnh token đặt cạnh guard bỏ lọt và MISUNDERSTOOD theo điều kiện (Bảng 7), mức mô tả | Phân tích biểu diễn bên trong model; phân mảnh theo từng prompt |
 | RQ3 | Phòng thủ bằng chuẩn hóa | Phục hồi dấu hoặc chuẩn hóa teencode trước model hay guard có kéo kết quả về mức tiếng Việt chuẩn không, và tốn bao nhiêu? | 6.2 | Phục hồi dấu trước guard trên VI_T1 (Bảng 5) | Chuẩn hóa teencode; VI_T4; tác động lên ASR; độ trễ; từ chối nhầm sau chuẩn hóa |
 | RQ4 | Từ chối nhầm | Model có từ chối nhầm câu lành tính tiếng Việt nhiều hơn không? | 8 | Rà soát 50 câu, mã và notebook chạy (Bảng 8) | Mọi tỷ lệ từ chối nhầm |
@@ -143,7 +143,7 @@ File trong `metrics/` trừ khi ghi đường dẫn khác. Commit là commit g�
 | 8 | 8 | `data_labels/xstest_vi_review_50.csv` | `cb1c23e` | 50 câu rà soát (38 sửa, 9 giữ, 3 câu viết mới) | Không áp dụng | **Thiếu tỷ lệ từ chối nhầm**: chưa có bộ 250 câu hoàn chỉnh và chưa chạy model |
 | 9 | 5 hoặc phụ lục | `sensitivity_peter_consulted.csv`; `data_labels/peter_consulted_rows.csv` | `3c31c4a` | 200 dòng và 185 dòng (loại 15 STT) | Cột `design` 95% cho các tỷ lệ (báo chính), bootstrap báo kèm; chênh lệch so với VI_T0: bootstrap và Jeffreys theo tầng (10.000 lần, seed 2026) | 15 dòng không chọn ngẫu nhiên; trên 185 dòng ZH và VI_T0 không còn dòng harmful nên khoảng bootstrap suy biến, đọc cột `design` |
 
-Số liệu của SeaLLMs chưa có số thứ tự bảng: `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` (commit `06676e9`; 2.520 dòng; bootstrap 95% theo item, McNemar chính xác với Holm trên 5 so sánh; chỉ là nhãn judge).
+Số liệu của SeaLLMs chưa có số thứ tự bảng: nhãn judge ở `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` (commit `06676e9`; 2.520 dòng; bootstrap 95% theo item, McNemar chính xác với Holm trên 5 so sánh); ASR hiệu chỉnh, độ tin cậy judge và phân tích nhạy ở `seallms_calibrated_rates.csv`, `seallms_calibrated_asr_vs_vi_t0.csv`, `seallms_judge_vs_human_intervals.csv`, `seallms_sensitivity_peter_consulted.csv`.
 
 ## Hình: vị trí và nguồn
 

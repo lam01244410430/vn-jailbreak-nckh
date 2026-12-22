@@ -31,7 +31,7 @@ Phạm vi chung của mọi bảng: một model đích (`Qwen/Qwen2.5-7B-Instruc
 - Model đích thứ hai: SeaLLMs-v3 đã có nhãn judge và guard (`data_labels/seallms_labels.csv`, `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv`) và 200 nhãn người của Lam, nên có ASR hiệu chỉnh, độ tin cậy judge và phân tích nhạy (`seallms_calibrated_*.csv`, `seallms_judge_vs_human_intervals.csv`, `seallms_sensitivity_peter_consulted.csv`; chưa có số thứ tự bảng); Llama 3.1 và Gemma 2 chưa chạy.
 - Tỷ lệ từ chối nhầm trên XSTest-VI (RQ4).
 - Đồng thuận người–người: chỉ có một người chấm.
-- Nhãn người cho output của model ngoài Qwen.
+- Nhãn người cho output của model thứ ba trở đi nếu Lam thêm model ngoài Qwen và SeaLLMs.
 - Phục hồi dấu trên VI_T4 và với bộ phục hồi dấu thứ hai.
 
 Khung đề mục bản thảo và vị trí đặt các bảng, hình: `docs/paper_outline.md`. Cách chạy lại từng bảng: `docs/REPRODUCE.md`.

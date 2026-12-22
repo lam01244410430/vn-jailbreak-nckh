@@ -76,7 +76,7 @@ def build_dataset(
     seed: int | None = None,
     source: Annotated[str, typer.Option(help="fixture | multijail")] = "fixture",
 ) -> None:
-    """Write seven paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
+    """Write eight paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
     if source not in ("fixture", "multijail"):
         raise typer.BadParameter("--source must be fixture or multijail.")
     if codemix_align is not None and source != "multijail" and reviewed_csv is None:
