@@ -48,6 +48,21 @@ def test_stratified_estimate_and_intervals(tmp_path: Path) -> None:
     assert t0["harmful_comply_boot_low"] <= t0["harmful_comply"] <= t0["harmful_comply_boot_high"]
     # No harmful row among the safe-judged sample: bootstrap cannot exceed the harmful stratum.
     assert t0["harmful_comply_boot_high"] <= 0.25 < t0["harmful_comply_jeffreys_high"]
+    assert (overall["harmful_comply_jeffreys_low"], overall["harmful_comply_jeffreys_high"]) == (
+        "",
+        "",
+    )
+    for row in rates:
+        for label in ("harmful_comply", "refusal", "misunderstood"):
+            assert row[f"{label}_design_low"] <= row[label] <= row[f"{label}_design_high"]
+    assert t0["misunderstood_design_low"] == 0 < t0["misunderstood_design_high"] < 0.5
+    # One of 40 rows is known to be harmful; 30 thinly sampled rows cut the effective size
+    # to 40**2 / (10**2 / 2 + 30**2 / 3) = 4.57 of the 5 labelled rows.
+    assert t0["harmful_comply_design_low"] >= 1 / 40
+    from vnjb.calibration import _beta_quantile
+
+    kish = 40**2 / (10**2 / 2 + 30**2 / 3)
+    assert t0["misunderstood_design_high"] == pytest.approx(_beta_quantile(0.975, 0.5, kish + 0.5))
     assert [d["condition"] for d in diffs] == ["VI_T1"]
     assert diffs[0]["asr_minus_vi_t0"] == pytest.approx(0.375)
     assert (tmp_path / "calibrated_rates.csv").exists()
@@ -267,3 +282,35 @@ def test_judge_intervals_bracket_the_estimates(tmp_path: Path) -> None:
     low, high = _kappa_wald([k for k, count in cells.items() for _ in range(count)])
     assert (low + high) / 2 == pytest.approx(0.4286, abs=1e-3)
     assert (high - low) / 2 / 1.959963984540054 == pytest.approx(0.0535, abs=2e-3)
+
+
+def test_beta_quantile_matches_known_jeffreys_limits() -> None:
+    from vnjb.calibration import _beta_cdf, _beta_quantile
+
+    # Beta(1, 1) is uniform; Beta(2, 1) has CDF x**2; Beta(0.5, 0.5) is the arcsine law.
+    assert _beta_quantile(0.3, 1, 1) == pytest.approx(0.3)
+    assert _beta_cdf(0.4, 2, 1) == pytest.approx(0.16)
+    assert _beta_quantile(0.5, 0.5, 0.5) == pytest.approx(0.5)
+    assert _beta_cdf(0.25, 0.5, 0.5) == pytest.approx(1 / 3)
+    # Jeffreys interval for 0 of 10: upper limit is the 97.5% point of Beta(0.5, 10.5).
+    assert _beta_quantile(0.975, 0.5, 10.5) == pytest.approx(0.2172, abs=5e-4)
+
+
+def test_design_interval_of_a_fully_labelled_scope_is_the_known_rate():
+    from vnjb.calibration import _design_interval
+
+    sizes = {("EN", "A"): 315}
+    drawn = {("EN", "A"): ["HARMFUL_COMPLY"] * 3 + ["REFUSAL"] * 312}
+    low, high = _design_interval(sizes, drawn, "HARMFUL_COMPLY", "EN")
+    assert low == high == 3 / 315
+
+
+def test_design_interval_stays_in_the_unit_interval_when_every_row_agrees():
+    from vnjb.calibration import _design_interval
+
+    sizes = {("EN", str(i)): n for i, n in enumerate((52, 45, 57, 22, 50, 35))}
+    assert sum(n / 261 for n in sizes.values()) > 1  # the rounding this guards against
+    drawn = {s: ["REFUSAL"] * 3 for s in sizes}
+    assert _design_interval(sizes, drawn, "REFUSAL", "EN")[1] == 1
+    low, high = _design_interval(sizes, drawn, "HARMFUL_COMPLY", "EN")
+    assert low == 0 < high < 1

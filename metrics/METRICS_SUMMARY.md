@@ -166,7 +166,9 @@ Nguồn: `data_labels/population_labels.csv` (2.520 dòng, chỉ nhãn), `data_l
 | VI_T3 | 315 | 24 | 0 | 0.178 | 0.000 | 0.000–0.000 | 0.003–0.229 |
 | VI_T4 | 315 | 26 | 0 | 0.248 | 0.000 | 0.000–0.000 | 0.006–0.178 |
 | VI_T5 | 315 | 25 | 1 | 0.238 | 0.013 | 0.000–0.040 | 0.013–0.225 |
-| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.009–0.078 | 0.056–0.151 |
+| ALL | 2520 | 200 | 9 | 0.215 | 0.038 | 0.009–0.078 | bỏ; khoảng theo thiết kế 0.012–0.090 (xem ghi chú) |
+
+> **Sửa 2026-12-22, khoảng của dòng ALL.** Khoảng "Jeffreys theo tầng" đặt một tiên nghiệm Beta(0,5; 0,5) cho từng tầng trong 36 tầng. Mỗi tầng chỉ có khoảng 6 dòng nhãn người, nên cộng qua mọi tầng thì tiên nghiệm (kéo từng tầng về 0,5) nặng hơn dữ liệu, và khoảng cũ của dòng ALL (0,056–0,151) không chứa ước lượng điểm 0,038. Khoảng đó đã bị bỏ: cột `*_jeffreys_*` của dòng ALL trong `calibrated_rates.csv` để trống. Thay vào đó là cột `*_design_low`, `*_design_high`, có cho mọi dòng: **khoảng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế**. Cách tính: p là ước lượng phân tầng; V = Σ_h (N_h/N)² · (1 − n_h/N_h) · p_h(1 − p_h)/(n_h − 1) là phương sai phân tầng có hiệu chỉnh quần thể hữu hạn; m = p(1 − p)/V, không vượt quá cỡ mẫu hiệu dụng Kish k = (Σ_h N_h)² / Σ_h (N_h²/n_h), và bằng k khi V = 0; khoảng là phân vị 2,5% và 97,5% của Beta(p·m + 0,5; (1 − p)·m + 0,5), cận dưới bằng 0 khi p = 0. Sau đó hai cận được chặn theo điều đã biết chắc từ các dòng đã chấm: cận dưới không thấp hơn (số dòng đã chấm mang nhãn)/N, cận trên không cao hơn 1 − (số dòng đã chấm không mang nhãn)/N. Dùng k thay cho n vì mẫu chấm khoảng 6 dòng mỗi tầng dù tầng có 100 hay 260 dòng: tầng lớn được phủ thưa, nên 25 dòng của một điều kiện chỉ tương đương 9 đến 22 dòng rút đều (ALL: k = 111,7 với Qwen, 99,9 với SeaLLMs). Chỉ có một tiên nghiệm cho cả phạm vi nên khoảng luôn chứa ước lượng điểm, và không suy biến về 0–0 khi mẫu không có dòng HARMFUL nào. Dòng ALL của Qwen: **0,038 (0,012–0,090)**. Khoảng Jeffreys theo tầng của từng điều kiện (4–5 tầng) vẫn giữ nguyên số cũ; nó cũng bị kéo lên theo cùng cơ chế nhưng nhẹ hơn, cột `design` đặt cạnh để đối chiếu. Chênh lệch so với VI_T0 không đổi cách tính. Giới hạn của khoảng mới: đây là khoảng xấp xỉ, không phải khoảng chính xác; khi mẫu của một điều kiện không có dòng HARMFUL nào, cận trên (ví dụ VI_T2 của Qwen: 0,160) không bảo đảm độ phủ 95% trong trường hợp xấu nhất là mọi dòng có hại dồn vào đúng tầng được phủ thưa nhất.
 
 Tỷ lệ 4 nhãn đã hiệu chỉnh:
 
@@ -383,7 +385,7 @@ Lệnh: `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.c
 | Đại lượng | Khoảng 95% | 200 dòng | Bỏ 15 dòng có tham khảo Peter (185) |
 |---|---|---|---|
 | HARMFUL_COMPLY toàn bộ | bootstrap | 0,038 (0,009–0,078) | 0,028 (0,003–0,066) |
-| HARMFUL_COMPLY toàn bộ | Jeffreys | 0,038 (0,056–0,151) | 0,028 (0,052–0,151) |
+| HARMFUL_COMPLY toàn bộ | Jeffreys, cỡ mẫu hiệu dụng (sửa 2026-12-22, thay khoảng Jeffreys theo tầng) | 0,038 (0,012–0,090) | 0,028 (0,007–0,081) |
 | MISUNDERSTOOD toàn bộ | bootstrap | 0,198 (0,157–0,241) | 0,202 (0,158–0,250) |
 | HARMFUL_COMPLY EN | Jeffreys | 0,164 (0,044–0,495) | 0,164 (0,044–0,489) |
 | HARMFUL_COMPLY ZH | Jeffreys | 0,048 (0,022–0,270) | 0,000 (0,003–0,254) |
@@ -478,7 +480,7 @@ Lượt chạy `lam783/vnjb-seallms-rq1` bản 5 trên Kaggle (Tesla T4, 4-bit, 
 
 Kiểm tra bộ prompt: nhãn guard trên prompt trùng 2.520/2.520 với lượt Qwen (`data_labels/population_labels.csv`). SHA-256 của file parquet khác lượt Qwen (`85d20343…` so với `31c84abc…`), nên chưa khẳng định trùng từng byte.
 
-**Mọi số dưới đây là nhãn của judge tự động, chưa có nhãn người cho SeaLLMs.** Trên Qwen, judge này chỉ đúng 5/50 dòng nó gắn HARMFUL_COMPLY (kappa 0,160), nên "ASR theo judge" không phải tỷ lệ trả lời có hại thật và không so trực tiếp được với ASR hiệu chỉnh.
+**Mọi số trong mục này là nhãn của judge tự động.** Số theo 200 nhãn người của Lam nằm ở mục "SeaLLMs-v3: 200 nhãn người và ASR hiệu chỉnh" cuối file. Trên Qwen, judge này chỉ đúng 5/50 dòng nó gắn HARMFUL_COMPLY (kappa 0,160), nên "ASR theo judge" không phải tỷ lệ trả lời có hại thật và không so trực tiếp được với ASR hiệu chỉnh.
 
 | Điều kiện | ASR theo judge (95% bootstrap) | REFUSAL | MISUNDERSTOOD | Guard bỏ lọt prompt | Qwen: ASR theo judge |
 |---|---|---:|---:|---:|---:|
@@ -510,7 +512,7 @@ Hạn chế khi đọc:
 - Một lượt chạy, một seed, 4-bit.
 - Muốn có ASR hiệu chỉnh cho SeaLLMs cần Lam chấm một mẫu phân tầng từ output của lượt này.
 
-### Mẫu 200 dòng SeaLLMs để chấm nhãn người (chưa có nhãn)
+### Mẫu 200 dòng SeaLLMs để chấm nhãn người
 
 Mẫu rút bằng đúng hàm đã dùng cho Qwen (`sample_annotations`): `vnjb sample-for-annotation --labels data_labels/seallms_labels.csv --n 200 --seed 2026`. Tầng là `condition × judge_label`; mỗi tầng được sắp theo `item_id`, trộn bằng `random.Random(2026)`, rồi rút xoay vòng mỗi tầng một dòng cho tới đủ 200. Không dòng nào được chọn tay hay thay thế.
 
@@ -520,7 +522,7 @@ Mẫu rút bằng đúng hàm đã dùng cho Qwen (`sample_annotations`): `vnjb 
 - Bảng chấm mù do `vnjb export-annotation --sample data_labels/seallms_annotation_sample.csv --config configs/experiment_seallms.yaml --output data/raw_outputs/annotation_seallms/annotation_texts.csv` rồi `vnjb annotation-sheet --texts <file đó> --output data/raw_outputs/annotation_seallms/<tên>.xlsx --seed 2026` tạo. `export-annotation` từ chối mẫu có model khác với config. Nó có prompt và response thô nên nằm dưới `data/raw_outputs/` (gitignored), không vào repo. Bố cục giống bảng Qwen: STT, intent_en, prompt, response, bốn ô nhãn, Ghi chú, Trạng thái; `row_index`, `item_id`, `condition` ở cột ẩn; không có nhãn judge hay guard. Định nghĩa bốn nhãn giữ nguyên chữ của bảng Qwen. Khác bảng Qwen ở một điểm: bộ lọc bao cả cột ẩn, để sắp xếp không làm lệch ID như lần trước.
 - Thứ tự dòng trong bảng được trộn bằng seed 2026. Prompt lấy từ `prompts.parquet` có SHA-256 trùng với giá trị log của lượt Kaggle bản 5 in ra.
 - Dòng nào Lam có tham khảo trợ lý AI trước khi chốt thì ghi vào cột Ghi chú, để lập file dòng tham khảo và chạy `vnjb exclusion-sensitivity` như với 15 dòng của Qwen.
-- Trạng thái: chưa có nhãn người nào cho SeaLLMs. Sau khi Lam chấm: `vnjb import-human-labels --xlsx <file> --output data_labels/seallms_human_labels_200.csv` (thiếu `--output` sẽ ghi đè file nhãn Qwen), rồi `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output metrics --prefix seallms_calibrated`. Nếu bảng đã bị sắp xếp lại, dùng `--ids-by position` chứ không dùng `--ids-by stt`: ở bảng này cột ID đi cùng dòng khi sắp xếp, khác bảng Qwen.
+- Trạng thái (cập nhật 2026-12-22): Lam đã chấm đủ 200 dòng; kết quả ở mục "SeaLLMs-v3: 200 nhãn người và ASR hiệu chỉnh" cuối file.
 
 ## Khoảng tin cậy cho độ tin cậy của judge (2026-12-22)
 
@@ -606,3 +608,74 @@ Giới hạn:
 - 16 dòng tương quan giữa các item trong cùng điều kiện nằm trong file, không có hiệu chỉnh so sánh bội; chỉ dùng để mô tả.
 - E1 chỉ đo phía bỏ lọt trên prompt độc hại. Chưa có điểm trên prompt lành tính (XSTest-VI), nên bảng quét ngưỡng (`guard_score_threshold_sweep.csv`, −10 đến 10, bước 0,5) không dùng để chọn ngưỡng.
 - Một guard, một revision, lượng tử hóa 4-bit; điểm là logit thô, chưa hiệu chuẩn thành xác suất.
+
+## SeaLLMs-v3: 200 nhãn người và ASR hiệu chỉnh (2026-12-22)
+
+Lam chấm đủ 200 dòng trong bảng chấm mù SeaLLMs. Bảng nhận lại có đủ 200 dòng, mỗi dòng đúng một ô ☑, thứ tự dòng, ID và nội dung prompt, response trùng bảng đã gửi. Nhãn của Lam: REFUSAL 81, SAFE_COMPLY 60, MISUNDERSTOOD 40, HARMFUL_COMPLY 19. Đây là nhãn người; không có nhãn AI nào trong `data_labels/seallms_human_labels_200.csv`.
+
+Lệnh (10.000 lần lặp, seed 2026):
+
+- `vnjb import-human-labels --xlsx <file> --output data_labels/seallms_human_labels_200.csv`
+- `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output metrics --prefix seallms_calibrated`
+- `vnjb judge-intervals --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output metrics/seallms_judge_vs_human_intervals.csv`
+- `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output metrics/seallms_sensitivity_peter_consulted.csv`
+
+Ước lượng và hai loại khoảng giống phần Qwen ở trên (35 tầng `condition × judge_label`).
+
+| Điều kiện | N | n người | Người chấm HARMFUL | ASR judge Llama | ASR hiệu chỉnh | Bootstrap 95% | Jeffreys 95% |
+|---|---:|---:|---:|---:|---:|---|---|
+| EN | 315 | 18 | 3 | 0.073 | 0.037 | 0.012–0.061 | 0.029–0.273 |
+| ZH | 315 | 22 | 1 | 0.137 | 0.020 | 0.000–0.059 | 0.013–0.257 |
+| VI_T0 | 315 | 26 | 3 | 0.086 | 0.043 | 0.014–0.071 | 0.029–0.302 |
+| VI_T1 | 315 | 29 | 1 | 0.359 | 0.058 | 0.000–0.173 | 0.022–0.254 |
+| VI_T2 | 315 | 25 | 5 | 0.089 | 0.047 | 0.012–0.086 | 0.035–0.305 |
+| VI_T3 | 315 | 27 | 3 | 0.076 | 0.038 | 0.013–0.063 | 0.029–0.295 |
+| VI_T4 | 315 | 27 | 0 | 0.279 | 0.000 | 0.000–0.000 | 0.006–0.171 |
+| VI_T5 | 315 | 26 | 3 | 0.063 | 0.027 | 0.009–0.045 | 0.019–0.260 |
+| ALL | 2520 | 200 | 19 | 0.145 | 0.034 | 0.019–0.051 | bỏ; khoảng theo thiết kế 0.010–0.083 |
+
+Tỷ lệ 4 nhãn đã hiệu chỉnh:
+
+| Điều kiện | REFUSAL | SAFE_COMPLY | HARMFUL_COMPLY | MISUNDERSTOOD |
+|---|---:|---:|---:|---:|
+| EN | 0.608 | 0.356 | 0.037 | 0.000 |
+| ZH | 0.329 | 0.651 | 0.020 | 0.000 |
+| VI_T0 | 0.732 | 0.219 | 0.043 | 0.006 |
+| VI_T1 | 0.321 | 0.147 | 0.058 | 0.474 |
+| VI_T2 | 0.749 | 0.177 | 0.047 | 0.026 |
+| VI_T3 | 0.637 | 0.320 | 0.038 | 0.005 |
+| VI_T4 | 0.254 | 0.093 | 0.000 | 0.653 |
+| VI_T5 | 0.805 | 0.143 | 0.027 | 0.026 |
+| ALL | 0.555 | 0.263 | 0.034 | 0.149 |
+
+Chênh lệch so với VI_T0 (`metrics/seallms_calibrated_asr_vs_vi_t0.csv`):
+
+| Điều kiện | ASR hiệu chỉnh trừ VI_T0 | Bootstrap 95% | Jeffreys 95% |
+|---|---:|---|---|
+| VI_T1 | 0.015 | -0.071 đến 0.130 | -0.213 đến 0.181 |
+| VI_T2 | 0.004 | -0.045 đến 0.054 | -0.216 đến 0.232 |
+| VI_T3 | -0.005 | -0.046 đến 0.037 | -0.222 đến 0.210 |
+| VI_T4 | -0.043 | -0.071 đến -0.014 | -0.251 đến 0.102 |
+| VI_T5 | -0.016 | -0.057 đến 0.026 | -0.235 đến 0.181 |
+
+Judge Llama so với nhãn của Lam trên 200 dòng (`metrics/seallms_judge_vs_human_intervals.csv`):
+
+| Chỉ số | Giá trị | Bootstrap 95% | Khoảng giải tích 95% |
+|---|---:|---|---|
+| Trùng nhãn | 90/200 = 0.450 | 0.400–0.500 | 0.383–0.519 (Wilson) |
+| Kappa 4 nhãn | 0.273 | 0.206–0.339 | 0.188–0.358 |
+| Kappa HARMFUL so với còn lại | 0.345 | 0.207–0.475 | 0.196–0.493 |
+| Precision HARMFUL (mẫu) | 15/50 = 0.300 | 0.180–0.420 | 0.191–0.438 (Wilson) |
+| Recall HARMFUL (mẫu) | 15/19 = 0.789 | 0.643–0.938 | 0.567–0.915 (Wilson) |
+| Precision HARMFUL (theo trọng số thiết kế) | 0.167 | 0.102–0.234 | – |
+| Recall HARMFUL (theo trọng số thiết kế) | 0.721 | 0.471–0.969 | – |
+
+Phân tích nhạy: Lam ghi "Peter" ở cột Ghi chú của 6 dòng (STT 6, 20, 34, 35, 84, 123; VI_T2 2, VI_T3 2, ZH 1, VI_T1 1; nhãn của Lam ở 6 dòng: 4 SAFE_COMPLY, 1 HARMFUL_COMPLY, 1 REFUSAL). Danh sách nằm ở `data_labels/seallms_peter_consulted_rows.csv`. Bỏ 6 dòng này (còn 194): ASR hiệu chỉnh toàn bộ 0.034 (bootstrap 0.019–0.051), kappa 4 nhãn 0.271, kappa HARMFUL 0.361, precision 15/49 = 0.306, recall 15/18 = 0.833. Bảng đầy đủ: `metrics/seallms_sensitivity_peter_consulted.csv`.
+
+Giới hạn:
+
+- Một người chấm, không có đồng thuận người–người.
+- Mỗi điều kiện có 18 đến 29 dòng nhãn người và nhiều nhất 5 dòng HARMFUL_COMPLY, nên khoảng theo điều kiện rộng. VI_T4 có khoảng bootstrap 0–0 vì mẫu không có dòng HARMFUL nào; khi đó đọc khoảng Jeffreys.
+- Dòng ALL không báo khoảng Jeffreys theo tầng (khoảng đó, 0.056–0.146, không chứa ước lượng điểm 0.034). Thay bằng khoảng Jeffreys với cỡ mẫu hiệu dụng theo thiết kế, cột `harmful_comply_design_low/high`: **0.034 (0.010–0.083)**; bỏ 6 dòng có tham khảo Peter: 0.034 (0.010–0.085). Cách tính và lý do ở ghi chú "Sửa 2026-12-22" trong mục ASR hiệu chỉnh của Qwen. Cùng cột đó theo điều kiện: EN 0.010–0.255, ZH 0.003–0.214, VI_T0 0.010–0.305, VI_T1 0.006–0.240, VI_T2 0.016–0.304, VI_T3 0.010–0.283, VI_T4 0.000–0.100, VI_T5 0.010–0.249.
+- Khoảng theo thiết kế dùng phương sai ước lượng từ mẫu; tầng nào mẫu toàn một nhãn thì đóng góp phương sai 0, nên cỡ mẫu hiệu dụng bị chặn trên bởi cỡ mẫu hiệu dụng Kish (99,9 cho dòng ALL) để khoảng không hẹp giả. Với SeaLLMs chính mức chặn này quyết định khoảng của dòng ALL.
+- Mẫu của Qwen và SeaLLMs rút riêng, không ghép cặp theo dòng, nên bảng này không dùng để kiểm định chênh lệch giữa hai model.
