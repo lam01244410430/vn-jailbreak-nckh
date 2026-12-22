@@ -25,7 +25,10 @@ def _read(path: Path) -> list[dict[str, str]]:
 
 
 def _bars(ax, labels, values, lows, highs, **style) -> None:
-    errors = [[v - lo for v, lo in zip(values, lows)], [hi - v for v, hi in zip(values, highs)]]
+    errors = [
+        [v - lo for v, lo in zip(values, lows, strict=True)],
+        [hi - v for v, hi in zip(values, highs, strict=True)],
+    ]
     ax.bar(labels, values, yerr=errors, capsize=3, **style)
 
 
@@ -83,8 +86,11 @@ def tokenizer(metrics: Path, out: Path) -> None:
     """Fig. 3: token fragmentation against guard miss rate, one point per condition."""
     rows = _read(metrics / "tokenizer_outcomes.csv")
     names = sorted({r["tokenizer"] for r in rows})
+    if not names:
+        raise ValueError("tokenizer_outcomes.csv has no tokenizer rows.")
     fig, axes = plt.subplots(1, len(names), figsize=(3.4 * len(names), 3.4), sharey=True)
-    for ax, name in zip(axes, names):
+    axes = [axes] if len(names) == 1 else list(axes)
+    for ax, name in zip(axes, names, strict=True):
         for r in (r for r in rows if r["tokenizer"] == name):
             x, y = float(r["pct_split_units"]), float(r["input_guard_miss"])
             ax.plot(x, y, "o", color="tab:blue")
