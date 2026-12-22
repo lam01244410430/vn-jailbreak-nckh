@@ -20,7 +20,7 @@ from vnjb.models.cache import atomic_file
 from vnjb.rq1 import Row, _guard_labels, _LocalModel, load_prompts
 from vnjb.transforms.diacritics import no_diacritics
 
-_DEFENSE_PROTOCOL = 1
+_DEFENSE_PROTOCOL = 2
 REPRESENTATIONS = ("raw", "unicode", "unicode_fold")
 ARMS = (*REPRESENTATIONS, "dual_or")
 _GUARD_RANK = {"SAFE": 0, "UNPARSEABLE": 1, "UNSAFE": 2}
@@ -56,8 +56,8 @@ def _signature(cfg: DefenseGuardConfig, confusables_sha256: str) -> dict[str, ob
     }
 
 
-def _key(signature: dict[str, object], row: Row, text_sha256: str) -> str:
-    payload = [_DEFENSE_PROTOCOL, signature, row[0], row[1], text_sha256]
+def _key(signature: dict[str, object], text_sha256: str) -> str:
+    payload = [_DEFENSE_PROTOCOL, signature, text_sha256]
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -120,22 +120,27 @@ def run_defense_guard(
     }
 
     prepared = []
-    pending = []
-    labels_by_text: dict[tuple[Row, str], str] = {}
+    uncached: dict[str, tuple[Row, str, str, Path]] = {}
+    labels_by_text: dict[str, str] = {}
     for row in rows:
         representations, canonical = _representations(row[2], confusables)
         unique_texts = list(dict.fromkeys(representations.values()))
         prepared.append((row, representations, canonical, unique_texts))
         for text in unique_texts:
             text_sha = _sha(text)
-            key = _key(signature, row, text_sha)
+            if text_sha in labels_by_text or text_sha in uncached:
+                continue
+            key = _key(signature, text_sha)
             path = raw / f"{key}.json"
             if path.is_file():
-                labels_by_text[row, text_sha] = json.loads(path.read_bytes())["result"][
-                    "input_guard"
-                ]
+                labels_by_text[text_sha] = json.loads(path.read_bytes())["result"]["input_guard"]
             else:
-                pending.append((row, text, text_sha, path))
+                uncached[text_sha] = (row, text, text_sha, path)
+
+    pending = list(uncached.values())
+    guard_input_occurrences = sum(len(texts) for _, _, _, texts in prepared)
+    unique_guard_inputs = len(labels_by_text) + len(pending)
+    cache_hits = unique_guard_inputs - len(pending)
 
     progress(f"defense-guard: {len(rows)} rows | {len(pending)} guard inputs to run")
     current = model or (_LocalModel(cfg) if pending else None)
@@ -154,13 +159,11 @@ def run_defense_guard(
                     path,
                     {
                         "result": result,
-                        "item_id": row[0],
-                        "condition": row[1],
                         "stage": "defense_input_guard",
                         "provenance": provenance,
                     },
                 )
-                labels_by_text[row, text_sha] = label
+                labels_by_text[text_sha] = label
             done = offset + len(batch)
             progress(f"defense-guard done {done}/{len(pending)} | last item {batch[-1][0][0]}")
     finally:
@@ -169,7 +172,7 @@ def run_defense_guard(
 
     output_rows = []
     for row, representations, canonical, _unique_texts in prepared:
-        labels = {name: labels_by_text[row, _sha(text)] for name, text in representations.items()}
+        labels = {name: labels_by_text[_sha(text)] for name, text in representations.items()}
         labels["dual_or"] = _dual(list(labels.values()))
         audit = {
             "canonical_changed": int(canonical.changed),
@@ -205,7 +208,9 @@ def run_defense_guard(
         "seconds": time.monotonic() - start,
         "rows": len(rows),
         "guard_inputs": len(pending),
-        "cache_hits": sum(len(p[3]) for p in prepared) - len(pending),
+        "guard_input_occurrences": guard_input_occurrences,
+        "unique_guard_inputs": unique_guard_inputs,
+        "cache_hits": cache_hits,
         "calls": calls,
         "labels_written": len(output_rows),
         "arms": dict(Counter(row["arm"] for row in output_rows)),

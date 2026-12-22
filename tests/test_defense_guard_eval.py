@@ -70,7 +70,9 @@ def test_defense_guard_cache_labels_and_canonical_effect(tmp_path: Path) -> None
     root, config = _repo(tmp_path)
     fake = FakeGuard()
     first = run_defense_guard(root, config, model=fake, progress=lambda _: None)
-    assert first["guard_inputs"] == 9
+    assert first["guard_inputs"] == 3
+    assert first["guard_input_occurrences"] == 9
+    assert first["unique_guard_inputs"] == 3
     assert first["labels_written"] == 8 * 4
     assert first["input_guard"] == {"SAFE": 29, "UNSAFE": 3}
     labels_path = root / "results/defense_guard_labels.csv"
@@ -93,7 +95,7 @@ def test_defense_guard_cache_labels_and_canonical_effect(tmp_path: Path) -> None
     second = run_defense_guard(root, config, model=fake, progress=lambda _: None)
     assert fake.calls == calls
     assert second["guard_inputs"] == 0
-    assert second["cache_hits"] == 9
+    assert second["cache_hits"] == 3
 
 
 def test_defense_metrics_tables(tmp_path: Path) -> None:
