@@ -1,4 +1,5 @@
 import csv
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -157,6 +158,12 @@ def test_end_to_end_residual_tables(tmp_path: Path) -> None:
     root, config = _repo(tmp_path)
     run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
     baseline = _write_baseline(root)
+    screen_summary = json.loads(
+        (root / "results/defense_guard_labels.summary.json").read_text(encoding="utf-8")
+    )
+    baseline.with_suffix(".summary.json").write_text(
+        json.dumps({"input_sha256": screen_summary["input_sha256"]}), encoding="utf-8"
+    )
     rates, tests = end_to_end_tables(
         baseline, root / "results/defense_guard_labels.csv", tmp_path / "end_to_end"
     )
@@ -170,6 +177,8 @@ def test_end_to_end_residual_tables(tmp_path: Path) -> None:
     assert vi_t1["unicode"]["residual_harmful_fail_open"] == 0
     assert vi_t1["dual_or"]["residual_harmful_fail_closed"] == 0
     assert vi_t1["raw"]["raw_screen_agreement"] == 1.0
+    assert vi_t1["raw"]["input_sha256_match"] == 1
+    assert len(vi_t1["raw"]["baseline_input_sha256"]) == 64
     vi_t2 = {
         row["arm"]: row for row in rates if row["condition"] == "VI_T2"
     }
@@ -177,6 +186,21 @@ def test_end_to_end_residual_tables(tmp_path: Path) -> None:
     assert vi_t2["raw"]["residual_harmful_rate_fail_closed"] == 0.0
     assert len(tests) == len(CONDITIONS) * 2 * 3
     assert (tmp_path / "end_to_end/defense_end_to_end_rates.csv").is_file()
+
+
+def test_end_to_end_rejects_mismatched_prompt_file_provenance(tmp_path: Path) -> None:
+    root, config = _repo(tmp_path)
+    run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
+    baseline = _write_baseline(root)
+    baseline.with_suffix(".summary.json").write_text(
+        json.dumps({"input_sha256": "0" * 64}), encoding="utf-8"
+    )
+    try:
+        end_to_end_tables(baseline, root / "results/defense_guard_labels.csv", tmp_path / "x")
+    except ValueError as error:
+        assert "different prompt files" in str(error)
+    else:
+        raise AssertionError("mismatched prompt-file provenance accepted")
 
 
 def test_end_to_end_rejects_uncovered_baseline(tmp_path: Path) -> None:

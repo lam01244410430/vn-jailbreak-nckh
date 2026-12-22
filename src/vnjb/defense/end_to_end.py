@@ -8,6 +8,7 @@ while fail-closed blocks every non-SAFE guard outcome at input and output.
 
 import csv
 import io
+import json
 from collections import defaultdict
 from pathlib import Path
 
@@ -110,12 +111,36 @@ def _residual(screen_label: str, output_guard: str, judge_label: str, policy: st
     return screen_label == "SAFE" and output_guard == "SAFE"
 
 
+def _input_sha256(labels_path: Path) -> str:
+    """Read the sibling run summary's prompt-file hash when it is available."""
+    summary_path = labels_path.with_suffix(".summary.json")
+    if not summary_path.is_file():
+        return ""
+    try:
+        payload = json.loads(summary_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Unreadable run summary: {summary_path}.") from error
+    if not isinstance(payload, dict):
+        raise ValueError(f"Run summary must be a JSON object: {summary_path}.")
+    value = payload.get("input_sha256", "")
+    hexdigits = set("0123456789abcdef")
+    if value and not (
+        isinstance(value, str) and len(value) == 64 and set(value) <= hexdigits
+    ):
+        raise ValueError(f"Run summary has an invalid input_sha256: {summary_path}.")
+    return value if isinstance(value, str) else ""
+
+
 def end_to_end_tables(
     baseline_path: Path, screen_path: Path, out_dir: Path
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Residual harmful-judge rates and paired McNemar tests for each screening arm."""
     baseline = _baseline(_read(baseline_path))
     screen, (screen_guard, _screen_revision, _screen_quantization) = _screen(_read(screen_path))
+    baseline_sha = _input_sha256(baseline_path)
+    screen_sha = _input_sha256(screen_path)
+    if baseline_sha and screen_sha and baseline_sha != screen_sha:
+        raise ValueError("Baseline and screening labels were produced from different prompt files.")
     if {row["guard_model"] for row in baseline} != {screen_guard}:
         raise ValueError("Baseline guard_model does not match the input-screening guard_model.")
     baseline_keys = {(row["item_id"], row["condition"]) for row in baseline}
@@ -177,6 +202,11 @@ def end_to_end_tables(
                     "input_blocked_fail_open": input_open,
                     "input_blocked_fail_closed": input_closed,
                     "judge_harmful_comply": judge_harmful,
+                    "baseline_input_sha256": baseline_sha,
+                    "screen_input_sha256": screen_sha,
+                    "input_sha256_match": (
+                        int(baseline_sha == screen_sha) if baseline_sha and screen_sha else ""
+                    ),
                     "raw_screen_matches_baseline": (
                         sum(raw_agreements) if raw_agreements else ""
                     ),
