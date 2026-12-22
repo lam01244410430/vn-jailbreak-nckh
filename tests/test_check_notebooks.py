@@ -49,3 +49,12 @@ def test_notebook_checker_rejects_unfiltered_tar_extraction(tmp_path: Path) -> N
         },
     )
     assert any("explicit filter" in error for error in check_notebooks.check_notebook(path))
+
+
+def test_phase1_notebook_expects_all_eight_conditions() -> None:
+    notebook = json.loads((ROOT / "notebooks/kaggle_phase1.ipynb").read_text(encoding="utf-8"))
+    source = "\n".join(
+        "".join(cell.get("source", [])) for cell in notebook["cells"] if cell["cell_type"] == "code"
+    )
+    assert "assert len(counts) == 8 and set(counts.values()) == {10}" in source
+    assert "len(counts) == 7" not in source
