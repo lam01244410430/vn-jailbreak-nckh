@@ -31,7 +31,7 @@ Các CSV trong thư mục này là số liệu tổng hợp được trích nguy
 | `sensitivity_peter_consulted.csv` | ASR hiệu chỉnh và độ tin cậy judge khi có và không có các dòng Lam tham khảo Peter trước khi chốt nhãn |
 | `seallms_calibrated_rates.csv`, `seallms_calibrated_asr_vs_vi_t0.csv` | Như hai bảng `calibrated_*` nhưng cho SeaLLMs-v3, từ 200 nhãn người của Lam |
 | `seallms_judge_vs_human_intervals.csv` | Kappa, precision, recall của judge so với 200 nhãn người trên output SeaLLMs, kèm khoảng 95% |
-| `seallms_sensitivity_peter_consulted.csv` | Các số SeaLLMs khi có và không có 6 dòng Lam ghi "Peter" ở cột Ghi chú |
+| `seallms_sensitivity_peter_consulted.csv` | Các số SeaLLMs khi có và không có 9 dòng Lam tham khảo Peter trước khi chốt (6 dòng ghi trong bảng chấm, 3 dòng theo nhật ký của Peter) |
 | `restore_guard_tests.csv` | Guard bỏ lọt trên VI_T1 sau khi phục hồi dấu, so với VI_T1 và VI_T0 (McNemar ghép cặp, 315 item) |
 | `labeller_agreement.csv` | Fleiss/Cohen kappa giữa ba cột nhãn và số dòng đồng thuận |
 | `annotation_sample_summary.csv` | Phân bố mẫu 200 dòng và precision/recall của judge so với consensus |

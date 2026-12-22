@@ -52,18 +52,30 @@ def _judge_boot(
     return {k: _percentile(v) for k, v in draws.items()}
 
 
+def _covered(population: list[dict[str, str]], human: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Population rows of the strata that still hold a human label.
+
+    Leaving out flagged rows can empty a stratum (a one-row stratum whose only row is flagged).
+    Its rate cannot be estimated, so the variant describes the population without that stratum.
+    """
+    stratum = {(r["item_id"], r["condition"]): (r["condition"], r["judge_label"])
+               for r in population}  # fmt: skip
+    kept = {stratum[r["item_id"], r["condition"]] for r in human}
+    return [r for r in population if (r["condition"], r["judge_label"]) in kept]
+
+
 def _full(
-    population_path: Path, human: list[dict[str, str]], resamples: int, seed: int
+    population: list[dict[str, str]], human: list[dict[str, str]], resamples: int, seed: int
 ) -> dict[str, tuple[float, float, float, str]]:
     """Point estimate, interval and interval kind for every reported quantity."""
-    population = _read(population_path)
     with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "human.csv"
-        with path.open("w", encoding="utf-8", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=list(human[0]))
-            writer.writeheader()
-            writer.writerows(human)
-        rates, diffs = calibrate(population_path, path, Path(tmp), resamples, seed)
+        paths = Path(tmp) / "population.csv", Path(tmp) / "human.csv"
+        for path, rows in zip(paths, (population, human), strict=True):
+            with path.open("w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+        rates, diffs = calibrate(*paths, Path(tmp), resamples, seed)
     out = {}
     for r in rates:
         for label in _LABELS:
@@ -105,7 +117,7 @@ def exclusion_sensitivity(
     the range of point estimates covers every way of picking one candidate per description.
     Without candidate rows only the first two variants are written.
     """
-    rows, marks = _read(human), _read(flagged)
+    rows, marks, pop = _read(human), _read(flagged), _read(population)
     confirmed = {m["stt"] for m in marks if m["status"] == "confirmed"}
     groups: dict[str, list[str]] = defaultdict(list)
     for m in marks:
@@ -121,12 +133,15 @@ def exclusion_sensitivity(
         if variant.endswith("candidates") and not groups:
             continue
         kept = [r for r in rows if r["stt"] not in dropped]
-        for (key, kind), (value, low, high) in _full(population, kept, resamples, seed).items():
+        # Only an exclusion may empty a stratum; an incomplete label file still fails.
+        covered = _covered(pop, kept) if dropped else pop
+        for (key, kind), (value, low, high) in _full(covered, kept, resamples, seed).items():
             metric, scope = key.split("|")
             table.append(
                 {
                     "variant": variant,
                     "n_human": len(kept),
+                    "n_population": len(covered),
                     "metric": metric,
                     "scope": scope,
                     "value": value,
@@ -135,12 +150,11 @@ def exclusion_sensitivity(
                     "interval": f"{kind} 95%",
                 }
             )
-    pop = _read(population)
     spread: dict[str, list[float]] = defaultdict(list)
     combos = list(product(*groups.values())) if groups else []
     for pick in combos:
         kept = [r for r in rows if r["stt"] not in confirmed | set(pick)]
-        for key, value in _points(pop, kept).items():
+        for key, value in _points(_covered(pop, kept), kept).items():
             spread[key].append(value)
     for key, values in spread.items():
         metric, scope = key.split("|")
@@ -148,6 +162,7 @@ def exclusion_sensitivity(
             {
                 "variant": "without_confirmed_and_one_candidate_each",
                 "n_human": len(rows) - len(confirmed) - len(groups),
+                "n_population": "",
                 "metric": metric,
                 "scope": scope,
                 "value": "",
