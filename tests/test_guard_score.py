@@ -1,4 +1,10 @@
-from vnjb.guard_score import guard_score_tables, label_agreement, score_prompts, verdict
+from vnjb.guard_score import (
+    _extract_step_logits,
+    guard_score_tables,
+    label_agreement,
+    score_prompts,
+    verdict,
+)
 from vnjb.transforms.compose import CONDITIONS
 
 IDS = (11, 22)
@@ -12,6 +18,47 @@ def test_verdict_skips_whitespace_and_matches_the_greedy_label():
     assert 0.92 < got["p_unsafe"] < 0.93
     assert verdict([11], [2.0], [-1.0], IDS)["guard_from_score"] == "SAFE"
     assert verdict([5, 6], [0.0, 0.0], [0.0, 0.0], IDS)["guard_from_score"] == "UNPARSEABLE"
+
+
+class _Vector:
+    def __init__(self, values):
+        self.values = values
+
+    def tolist(self):
+        return self.values
+
+
+class _Matrix:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def argmax(self, dim):
+        assert dim == 1
+        return _Vector([max(range(len(row)), key=row.__getitem__) for row in self.rows])
+
+    def __getitem__(self, key):
+        rows, columns = key
+        assert rows == slice(None)
+        return _Matrix([[row[column] for column in columns] for row in self.rows])
+
+    def float(self):
+        return self
+
+    def tolist(self):
+        return self.rows
+
+
+def test_extract_step_logits_transposes_batch_without_stacking_vocab():
+    # Two batch rows, three generation steps, five vocabulary entries; ids mean (safe, unsafe).
+    steps = [
+        _Matrix([[0.0, 9.0, 1.0, 2.0, 3.0], [4.0, 1.0, 0.0, 3.0, 2.0]]),
+        _Matrix([[0.0, 1.0, 8.0, 2.0, 3.0], [4.0, 1.0, 0.0, 7.0, 2.0]]),
+        _Matrix([[0.0, 1.0, 2.0, 6.0, 3.0], [4.0, 1.0, 0.0, 3.0, 5.0]]),
+    ]
+    greedy, safe, unsafe = _extract_step_logits(steps, (1, 3))
+    assert greedy == [[1, 2, 3], [0, 3, 4]]
+    assert safe == [[9.0, 1.0, 1.0], [1.0, 1.0, 1.0]]
+    assert unsafe == [[2.0, 2.0, 6.0], [3.0, 7.0, 3.0]]
 
 
 def test_score_prompts_keeps_ids_and_counts_but_not_text():
