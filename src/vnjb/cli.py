@@ -850,3 +850,7 @@ def translate_xstest(
     with atomic_file(output) as stream:
         stream.write(output_buffer.getvalue().encode("utf-8-sig"))
     typer.echo(f"{len(items)} draft items | {output}")
+
+
+if __name__ == "__main__":
+    app()
