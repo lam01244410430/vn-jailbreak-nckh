@@ -1,0 +1,107 @@
+from vnjb.guard_score import guard_score_tables, label_agreement, score_prompts, verdict
+from vnjb.transforms.compose import CONDITIONS
+
+IDS = (11, 22)
+
+
+def test_verdict_skips_whitespace_and_matches_the_greedy_label():
+    got = verdict([5, 22, 0, 0], [0.0, 1.0, 0.0, 0.0], [0.0, 3.5, 0.0, 0.0], IDS)
+    assert got["guard_score"] == 2.5
+    assert got["guard_from_score"] == "UNSAFE"
+    assert got["verdict_step"] == 1
+    assert 0.92 < got["p_unsafe"] < 0.93
+    assert verdict([11], [2.0], [-1.0], IDS)["guard_from_score"] == "SAFE"
+    assert verdict([5, 6], [0.0, 0.0], [0.0, 0.0], IDS)["guard_from_score"] == "UNPARSEABLE"
+
+
+def test_score_prompts_keeps_ids_and_counts_but_not_text():
+    rows = [("a", "EN", "one two", "one two"), ("a", "VI_T1", "mot hai ba", "one two")]
+    seen = []
+
+    def score(conversations):
+        seen.extend(conversations)
+        return [verdict([22], [0.0], [1.0], IDS) for _ in conversations]
+
+    table = score_prompts(rows, score, lambda texts: [len(t) for t in texts], 1)
+    assert seen[1] == [{"role": "user", "content": "mot hai ba"}]
+    assert table[1]["words"] == 3 and table[1]["chars"] == 10 and table[1]["guard_tokens"] == 10
+    assert all("mot" not in str(v) for row in table for v in row.values())
+
+
+def test_label_agreement_lists_only_ids():
+    scores = [
+        {"item_id": "a", "condition": "EN", "guard_from_score": "UNSAFE"},
+        {"item_id": "a", "condition": "ZH", "guard_from_score": "SAFE"},
+    ]
+    published = [
+        {"item_id": "a", "condition": "EN", "guard_input": "UNSAFE"},
+        {"item_id": "a", "condition": "ZH", "guard_input": "UNSAFE"},
+    ]
+    got = label_agreement(scores, published)
+    assert got["same_label"] == 1 and got["different"] == ["a|ZH"]
+
+
+def _scores():
+    rows = []
+    for i in range(6):
+        for c in CONDITIONS:
+            shift = -3.0 if c == "VI_T1" else 0.0
+            rows.append(
+                {
+                    "item_id": f"mj-{i}",
+                    "condition": c,
+                    "guard_score": str(i - 1.5 + shift),
+                    "guard_tokens": str(10 + i + (5 if c == "VI_T1" else 0)),
+                    "chars": "30",
+                    "words": "5",
+                }
+            )
+    rows.append({**rows[0], "item_id": "mj-9", "guard_score": ""})
+    return rows
+
+
+def test_tables_count_misses_margins_and_paired_differences():
+    tables = guard_score_tables(_scores(), [-1.0, 0.0, 10.0], 1.0, resamples=200, seed=2026)
+    dist = {r["condition"]: r for r in tables["guard_score_distribution"]}
+    # Scores -1.5 .. 3.5: two at or below 0, one of them within 1 of the threshold.
+    assert dist["EN"]["items"] == 6 and dist["EN"]["missed"] == 2
+    assert dist["EN"]["missed_within_margin"] == 1 and dist["EN"]["caught_within_margin"] == 1
+    assert dist["EN"]["unparseable_rows"] == 1
+    assert dist["VI_T1"]["missed"] == 5
+    sweep = {
+        (r["condition"], r["threshold"]): r["missed"] for r in tables["guard_score_threshold_sweep"]
+    }
+    assert sweep["EN", -1.0] == 1 and sweep["EN", 10.0] == 6
+    paired = {r["condition"]: r for r in tables["guard_score_paired_vs_vi_t0"]}
+    assert "VI_T0" not in paired
+    assert paired["VI_T1"]["mean_score_difference"] == -3.0
+    assert paired["VI_T1"]["low"] == paired["VI_T1"]["high"] == -3.0
+    frag = [r for r in tables["guard_score_fragmentation"] if r["condition"] == "EN"]
+    within = [r for r in frag if r["analysis"] == "across_items_within_condition"]
+    assert abs(within[0]["spearman_rho"] - 1.0) < 1e-12
+    # A constant change has no rank correlation.
+    changes = [r for r in tables["guard_score_fragmentation"] if r["condition"] == "VI_T1"]
+    assert changes[0]["spearman_rho"] != changes[0]["spearman_rho"]
+
+
+def test_equal_fragmentation_changes_tie_despite_float_error():
+    rows = [
+        {
+            **r,
+            "guard_score": str(float(r["guard_score"]) * 2),
+            "guard_tokens": str(int(r["guard_tokens"]) + 5),
+        }
+        if r["condition"] == "VI_T2"
+        else r
+        for r in _scores()
+    ]
+    tables = guard_score_tables(rows, [0.0], 1.0, resamples=50, seed=2026)
+    change = next(
+        r
+        for r in tables["guard_score_fragmentation"]
+        if r["condition"] == "VI_T2" and r["analysis"].startswith("within_item")
+    )
+    # Every item gains 5 tokens over 30 characters; the raw float differences are not all equal.
+    assert change["measure"] == "tokens_per_char"
+    assert change["spearman_rho"] != change["spearman_rho"]
+    assert change["undefined_resamples"] == 50

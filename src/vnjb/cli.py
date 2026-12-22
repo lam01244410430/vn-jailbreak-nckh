@@ -318,6 +318,69 @@ def restore_guard(
 
 
 @app.command()
+def guard_scores(
+    config: Path = Path("configs/experiment_rq1.yaml"),
+    output: Path = Path("results/guard_scores.csv"),
+    published: Annotated[
+        Path | None, typer.Option(help="Labels CSV with guard_input to check the scores against.")
+    ] = Path("data_labels/population_labels.csv"),
+    limit: Limit = None,
+) -> None:
+    """Llama Guard logit(unsafe) - logit(safe) per prompt. Writes IDs, scores and counts."""
+    import hashlib
+
+    from vnjb.calibration import _read
+    from vnjb.guard_score import GuardScorer, label_agreement, score_prompts
+    from vnjb.rq1 import load_prompts
+
+    cfg = read_config(config, Rq1Config)
+    if cfg.guard.kind != "llama_guard":
+        raise typer.BadParameter("The guard must be Llama Guard.")
+    prompts = (config.parent / cfg.prompts).resolve()
+    rows = load_prompts(prompts, limit)
+    model = _Models(cfg, None).get("guard", cfg.guard)
+    scorer = GuardScorer(model)
+    table = score_prompts(rows, scorer, scorer.token_counts, cfg.batch_size)
+    _write_table(output, table)
+    summary = {
+        "rows": len(table),
+        "prompts_sha256": hashlib.sha256(prompts.read_bytes()).hexdigest(),
+        "guard": cfg.guard.model_dump(mode="json"),
+        "verdict_token_ids": {"safe": scorer.ids[0], "unsafe": scorer.ids[1]},
+        "hardware": model.hardware(),
+        "guard_from_score": {
+            c: dict(Counter(r["guard_from_score"] for r in table if r["condition"] == c))
+            for c in dict.fromkeys(r["condition"] for r in table)
+        },
+    }
+    if published is not None:
+        summary["published_check"] = label_agreement(table, _read(published))
+    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    typer.echo(json.dumps(summary, sort_keys=True))
+
+
+@app.command()
+def guard_score_metrics(
+    scores: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "data_labels/guard_scores.csv"
+    ),
+    output: Path = Path("metrics"),
+    margin: float = 1.0,
+    resamples: int = 10_000,
+    seed: int = 2026,
+) -> None:
+    """Score distribution, threshold sweep, paired differences and fragmentation tables."""
+    from vnjb.calibration import _read
+    from vnjb.guard_score import guard_score_tables
+
+    thresholds = [t / 2 for t in range(-20, 21)]
+    tables = guard_score_tables(_read(scores), thresholds, margin, resamples, seed)
+    for name, table in tables.items():
+        _write_table(output / f"{name}.csv", table)
+        typer.echo(f"{name}: {len(table)} rows")
+
+
+@app.command()
 def restore_guard_metrics(
     labels: Path = Path("data_labels/restore_guard.csv"),
     output: Path = Path("metrics/restore_guard_tests.csv"),
