@@ -3,6 +3,7 @@
 import io
 import subprocess
 import tarfile
+import zipfile
 from pathlib import Path
 
 from scripts.check_release_boundary import check_tracked_file, csv_header_problem, path_problem
@@ -41,6 +42,35 @@ def test_release_boundary_checks_uppercase_csv_and_tar_csv_headers(tmp_path: Pat
         info.size = len(payload)
         archive.addfile(info, io.BytesIO(payload))
     assert check_tracked_file(str(archive_path))
+
+
+def test_release_boundary_checks_zip_tgz_and_nested_archives(tmp_path: Path) -> None:
+    payload = b"item_id,response_text,label\n1,x,y\n"
+
+    tgz_path = tmp_path / "ARCHIVE.TGZ"
+    with tarfile.open(tgz_path, "w:gz") as archive:
+        info = tarfile.TarInfo("snapshot/OUT.CSV")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    assert check_tracked_file(str(tgz_path))
+
+    zip_path = tmp_path / "ARCHIVE.ZIP"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        archive.writestr("snapshot/out.csv", payload)
+        archive.writestr("nested/in.zip", b"not a real archive")
+    errors = check_tracked_file(str(zip_path))
+    assert any("response_text" in error for error in errors)
+    assert any("nested archive" in error for error in errors)
+
+    opaque = tmp_path / "artifact.7z"
+    opaque.write_bytes(b"opaque")
+    assert path_problem(str(opaque))
+
+    broken = tmp_path / "broken.zip"
+    broken.write_bytes(b"not a zip")
+    assert check_tracked_file(str(broken)) == [
+        f"{broken}: unreadable zip archive cannot be inspected"
+    ]
 
 
 def test_current_tracked_files_satisfy_release_boundary() -> None:
