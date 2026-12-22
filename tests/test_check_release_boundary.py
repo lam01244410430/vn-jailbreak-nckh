@@ -135,6 +135,13 @@ def test_release_boundary_fails_closed_on_non_utf8_and_reads_other_delimiters(
     semicolon.write_text("item_id;prompt;label\n", encoding="utf-8")
     assert any("prompt" in error for error in check_tracked_file(str(semicolon)))
 
+    quoted_semicolon = tmp_path / "quoted-semicolon.csv"
+    quoted_semicolon.write_text('item_id;"response_text";label\n', encoding="utf-8")
+    assert any(
+        "response_text" in error
+        for error in check_tracked_file(str(quoted_semicolon))
+    )
+
     tabbed = tmp_path / "tabbed.csv"
     tabbed.write_text("item_id\tresponse_text\tlabel\n", encoding="utf-8")
     assert any("response_text" in error for error in check_tracked_file(str(tabbed)))
