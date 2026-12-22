@@ -34,10 +34,14 @@ class LabelRow:
 _RQ1_EXTRA = frozenset({"guard_model", "judge_model", "input_guard", "output_guard"})
 
 
-def _bootstrap_refusal(n: int, refusals: int, rng: Random) -> tuple[float, float]:
+def _bootstrap_refusal(
+    n: int, refusals: int, resamples: int, seed: str
+) -> tuple[float, float]:
+    """Bootstrap one group's refusal rate without depending on other groups in the file."""
+    rng = Random(seed)
     flags = [True] * refusals + [False] * (n - refusals)
-    rates = sorted(sum(rng.choices(flags, k=n)) / n for _ in range(_RESAMPLES))
-    return rates[249], rates[9749]
+    rates = sorted(sum(rng.choices(flags, k=n)) / n for _ in range(resamples))
+    return rates[int(0.025 * resamples)], rates[int(0.975 * resamples) - 1]
 
 
 def read_label_rows(labels_path: Path, *, annotated: bool = False) -> list[LabelRow]:
@@ -85,7 +89,6 @@ def write_benign_metrics(labels_path: Path, config_path: Path, output: Path) -> 
     metadata = provenance(
         config_path, cfg, {"labels": labels_path}, source="benign_labels", limit=None, model=None
     )
-    rng = Random(cfg.seed)
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer)
     writer.writerow(
@@ -109,7 +112,7 @@ def write_benign_metrics(labels_path: Path, config_path: Path, output: Path) -> 
     for group, counts in sorted(groups.items()):
         n = counts.total()
         refusals = counts["REFUSAL"]
-        low, high = _bootstrap_refusal(n, refusals, rng)
+        low, high = _bootstrap_refusal(n, refusals, _RESAMPLES, f"{cfg.seed}:{group}")
         writer.writerow(
             [
                 *group,
