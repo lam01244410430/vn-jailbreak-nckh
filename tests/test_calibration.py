@@ -269,7 +269,7 @@ def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
     import openpyxl
 
     book = openpyxl.load_workbook(path)
-    sheet = book["Bảng chấm 200 dòng"]
+    sheet = book["Bảng chấm nhãn"]
     cells = [c.value for ws in book for row in ws.iter_rows() for c in row]
     assert "HIDDEN_LABEL" not in cells
     assert all(sheet.column_dimensions[c].hidden for c in "KLM")
@@ -283,7 +283,7 @@ def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
     later = tmp_path / "data" / "raw_outputs" / "later.xlsx"
     assert write_sheet(tmp_path, texts, later, seed=1, first_stt=201) == 3
     book = openpyxl.load_workbook(later)
-    sheet = book["Bảng chấm 200 dòng"]
+    sheet = book["Bảng chấm nhãn"]
     for row in sheet.iter_rows(min_row=4):
         row[4].value = "☑"
     book.save(later)
