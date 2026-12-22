@@ -14,7 +14,8 @@ From the repository root, using Python 3.11:
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
-ruff check src tests scripts
+ruff check src tests scripts notebooks
+ruff format --check notebooks
 pytest -q
 vnjb build-dataset --config configs/phase1.yaml --dry-run --limit 10 --seed 2026
 ```
