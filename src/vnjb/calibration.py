@@ -116,13 +116,18 @@ def _design_interval(
 
     One Beta(p*m + 0.5, (1-p)*m + 0.5) for the whole scope, with p the stratified estimate
     and m = p(1-p)/V, V the stratified variance with finite-population correction. m is
-    capped at the number of labelled rows, which is also used when V is 0 (p is 0 or 1, or
-    every stratum sample is unanimous). Unlike one Jeffreys prior per stratum, a single
-    prior does not pull a scope made of many small strata towards 0.5.
+    capped at Kish's effective sample size (sum w)^2 / sum w^2 with w = N_h/n_h per labelled
+    row, which is also used when V is 0 (p is 0 or 1, or every stratum sample is unanimous):
+    a sample that leaves large strata thinly covered then counts for fewer rows. The limits
+    are clamped to what the labelled rows already prove about the population. Unlike one
+    Jeffreys prior per stratum, a single prior does not pull a scope made of many small
+    strata towards 0.5.
     """
     strata = [s for s in sizes if scope in ("ALL", s[0])]
     total = sum(sizes[s] for s in strata)
-    n = sum(len(drawn[s]) for s in strata)
+    kish = total**2 / sum(sizes[s] ** 2 / len(drawn[s]) for s in strata)
+    hits = sum(drawn[s].count(label) for s in strata)
+    misses = sum(len(drawn[s]) for s in strata) - hits
     p = var = 0.0
     for s in strata:
         size, m = sizes[s], len(drawn[s])
@@ -130,12 +135,11 @@ def _design_interval(
         p += size / total * share
         if 1 < m < size:
             var += (size / total) ** 2 * (1 - m / size) * share * (1 - share) / (m - 1)
-    eff = min(n, p * (1 - p) / var) if var > 0 else n
+    eff = min(kish, p * (1 - p) / var) if var > 0 else kish
     a, b = p * eff + 0.5, (1 - p) * eff + 0.5
-    return (
-        0.0 if p == 0 else _beta_quantile(0.025, a, b),
-        1.0 if p == 1 else _beta_quantile(0.975, a, b),
-    )
+    low = 0.0 if p == 0 else _beta_quantile(0.025, a, b)
+    high = 1.0 if p == 1 else _beta_quantile(0.975, a, b)
+    return max(low, hits / total), min(high, 1 - misses / total)
 
 
 def _design(

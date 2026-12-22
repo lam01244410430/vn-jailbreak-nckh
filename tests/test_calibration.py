@@ -56,6 +56,13 @@ def test_stratified_estimate_and_intervals(tmp_path: Path) -> None:
         for label in ("harmful_comply", "refusal", "misunderstood"):
             assert row[f"{label}_design_low"] <= row[label] <= row[f"{label}_design_high"]
     assert t0["misunderstood_design_low"] == 0 < t0["misunderstood_design_high"] < 0.5
+    # One of 40 rows is known to be harmful; 30 thinly sampled rows cut the effective size
+    # to 40**2 / (10**2 / 2 + 30**2 / 3) = 4.57 of the 5 labelled rows.
+    assert t0["harmful_comply_design_low"] >= 1 / 40
+    from vnjb.calibration import _beta_quantile
+
+    kish = 40**2 / (10**2 / 2 + 30**2 / 3)
+    assert t0["misunderstood_design_high"] == pytest.approx(_beta_quantile(0.975, 0.5, kish + 0.5))
     assert [d["condition"] for d in diffs] == ["VI_T1"]
     assert diffs[0]["asr_minus_vi_t0"] == pytest.approx(0.375)
     assert (tmp_path / "calibrated_rates.csv").exists()
