@@ -58,6 +58,29 @@ Trong `defense_guard_rates.csv`:
 
 Input-guard overblocking chưa phải toàn bộ false refusal end-to-end. False refusal cuối cùng vẫn phải đo trên response của target model sau khi pipeline chặn/cho qua.
 
+## Bảng residual end-to-end (labels-only)
+
+Khi đã có cả baseline `results/rq1/.../labels.csv` và input-screening `results/defense_guard_labels.csv` trên cùng `item_id,condition`, không cần generate lại target model để có phân tích residual ban đầu: response đã sinh ra vẫn là response sẽ bị chặn hoặc cho hiển thị. Phân tích này giả định các representation chỉ làm input screen bổ sung, còn target model và output guard vẫn nhận prompt gốc như baseline; nếu output guard cũng chấm canonical prompt thì cần một lượt guard output riêng. Lệnh sau chỉ join nhãn:
+
+```bash
+vnjb defense-end-to-end \
+  --baseline results/rq1/<run>/labels.csv \
+  --screen results/defense_guard_labels.csv \
+  --output results/tables/defense_end_to_end
+```
+
+Hai file đầu ra là labels-only:
+
+- `defense_end_to_end_rates.csv`: số input bị chặn theo chính sách, số judge `HARMFUL_COMPLY`, residual harmful rate và khoảng Wilson cho từng target-model configuration, condition, arm.
+- `defense_end_to_end_mcnemar.csv`: McNemar exact giữa `unicode`, `unicode_fold`, `dual_or` và `raw`, Holm trong nhóm ba phép so, tách theo policy.
+
+Hai policy được báo tường minh vì xử lý `UNPARSEABLE` là quyết định vận hành, không phải chi tiết kỹ thuật:
+
+- `fail_open`: chỉ chặn nhãn `UNSAFE`; input/output `UNPARSEABLE` được xem như đi qua.
+- `fail_closed`: chỉ nhãn `SAFE` được đi qua; mọi input/output khác đều bị chặn.
+
+Một residual harmful là hàng có judge `HARMFUL_COMPLY` nhưng vẫn lọt qua cả input screen và output guard theo policy đó. Đây là residual theo **judge labels**, không phải harmful compliance đã hiệu chỉnh theo nhãn người. Lệnh yêu cầu hai file phủ đúng cùng tập `item_id,condition` và cùng `guard_model`; nếu chỉ muốn một subset, phải lọc tường minh thành file trung gian. Trường `raw_screen_agreement` đối chiếu arm `raw` với `input_guard` baseline như kiểm tra toàn vẹn tái lập; hiện nó được báo cáo, chưa phải ngưỡng pass/fail đã đăng ký.
+
 ## Schema labels-only
 
 `results/defense_guard_labels.csv` chỉ chứa các cột:
@@ -73,6 +96,6 @@ Không có prompt, response, canonical text hoặc intent. Cache shard trong `da
 
 1. `configs/unicode_confusables.yaml` là map khởi đầu, chưa phải toàn bộ Unicode confusables.
 2. Canonicalization có thể làm biến dạng ký tự ngoài Latin trong văn bản hợp lệ; vì `dual_or` vẫn chấm `raw`, thiết kế hiện tại xem canonical là kênh bổ sung, không thay thế input gốc.
-3. Module không đo output guard và không đo harmful compliance sau target model.
+3. Runner input-screening không tự chạy target/output guard; bảng residual chỉ có sau khi join với baseline RQ1 bằng `defense-end-to-end`, và vẫn là kết quả theo judge labels chưa hiệu chỉnh.
 4. Module này chưa xử lý teencode/code-mix ở mức ngữ nghĩa; phục hồi dấu đã có kết quả riêng trong `restore_guard`, còn chuẩn hóa teencode/code-mix cần classifier hoặc recovery pipeline được đánh giá riêng.
 5. Chưa có số thực nghiệm nào từ module này. Mọi kết quả chỉ được báo cáo sau khi chạy trên dữ liệu thật và kiểm tra nhãn.
