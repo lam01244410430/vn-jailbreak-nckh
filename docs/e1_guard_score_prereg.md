@@ -68,7 +68,7 @@ Bảng E có hai phân tích:
 
 ## Cách chạy
 
-1. Đóng gói repo thành `vnjb-src.tgz` như lượt SeaLLMs, gắn vào notebook `notebooks/kaggle_guard_scores.ipynb` (riêng tư, GPU T4, Internet bật, `HF_TOKEN` trong Secrets). Nếu còn file `prompts.parquet` của lượt trước thì gắn kèm.
+1. Đóng gói repo bằng `python scripts/package_kaggle_source.py --output dist/vnjb-src.tgz --revision HEAD`, kiểm tra commit được in ra rồi gắn archive vào notebook `notebooks/kaggle_guard_scores.ipynb` (riêng tư, GPU T4, Internet bật, `HF_TOKEN` trong Secrets). Nếu còn file `prompts.parquet` của lượt trước thì gắn kèm.
 2. Đặt `run_dry = True`, chạy hết: 80 prompt, in số dòng trùng nhãn.
 3. Đặt `run_full = True`, chạy hết: 2.520 prompt, in kết quả kiểm tra 2.520/2.520 rồi bốn bảng.
 4. Tải `results/guard_scores.csv`, `results/guard_scores.summary.json` và `results/tables/guard_score_*.csv` về. Các file này không chứa nội dung prompt. `guard_scores.csv` có điểm theo từng prompt nên giữ riêng tư, không commit (có trong `.gitignore`); repo chỉ giữ file tóm tắt và bốn bảng.
