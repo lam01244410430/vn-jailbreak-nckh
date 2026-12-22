@@ -13,7 +13,7 @@ Có ba mức kiểm chứng, và mỗi bảng thuộc một mức:
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
 python -m pip install -e '.[dev]'      # đủ cho mọi lệnh mức A
-ruff check src tests scripts && pytest -q
+ruff check src tests scripts notebooks && ruff format --check notebooks && pytest -q
 ```
 
 - Python 3.11; phiên bản thư viện ghim trong `pyproject.toml`. So byte-for-byte chỉ được chốt trên Python 3.11: Python 3.12 có thể làm vài tổng dấu phẩy động lệch chữ số cuối dù cùng input và seed.
