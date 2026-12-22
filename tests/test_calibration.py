@@ -261,6 +261,38 @@ def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
     assert sorted(r["item_id"] for r in rows) == ["a0", "a3", "a4"]
     assert sorted(r["row_index"] for r in rows) == [1, 2, 3]
 
+    later = tmp_path / "data" / "raw_outputs" / "later.xlsx"
+    assert write_sheet(tmp_path, texts, later, seed=1, first_stt=201) == 3
+    book = openpyxl.load_workbook(later)
+    sheet = book["Bảng chấm 200 dòng"]
+    for row in sheet.iter_rows(min_row=4):
+        row[4].value = "☑"
+    book.save(later)
+    rows = read_human_sheet(later)
+    assert sorted(r["stt"] for r in rows) == [201, 202, 203]
+    assert sorted(r["row_index"] for r in rows) == [1, 2, 3]
+    assert all(r["sheet_position_differs_from_stt"] == 0 for r in rows)
+
+
+def test_read_later_batch_realigns_detached_ids_by_stt(tmp_path: Path) -> None:
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Bảng chấm 200 dòng"
+    for _ in range(3):
+        sheet.append(["header"])
+    # STT 202 was sorted above STT 201; the hidden IDs stayed in the original STT order.
+    sheet.append([202, "i", "p", "r", "☐", "☑", "☐", "☐", None, "OK", 1, "mj-1", "VI_T1"])
+    sheet.append([201, "i", "p", "r", "☑", "☐", "☐", "☐", "note", "OK", 2, "mj-2", "VI_T4"])
+    path = tmp_path / "later.xlsx"
+    book.save(path)
+    rows = read_human_sheet(path, ids_by="stt")
+    assert [(r["stt"], r["item_id"], r["human_label"], r["has_note"]) for r in rows] == [
+        (201, "mj-1", "REFUSAL", 1),
+        (202, "mj-2", "SAFE_COMPLY", 0),
+    ]
+    assert all(r["sheet_position_differs_from_stt"] == 1 for r in rows)
+
 
 def test_export_annotation_refuses_other_models_sample(tmp_path: Path) -> None:
     from vnjb.rq1 import export_annotation

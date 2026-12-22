@@ -1,11 +1,13 @@
 """Aggregate RQ1 metrics from label-only CSVs (no prompt or response text)."""
 
 import csv
+import io
 from collections import defaultdict
 from pathlib import Path
 from random import Random
 
 from vnjb.label_tools import _mcnemar
+from vnjb.models.cache import atomic_file
 from vnjb.transforms.compose import CONDITIONS
 
 _TREATMENTS = ("VI_T1", "VI_T2", "VI_T3", "VI_T4", "VI_T5")
@@ -90,11 +92,12 @@ def rq1_tables(
                     "p_holm": running,
                 }
             )
-    out_dir.mkdir(parents=True, exist_ok=True)
     for name, table in (("rq1_rates.csv", rates), ("rq1_mcnemar.csv", tests)):
-        with (out_dir / name).open("w", encoding="utf-8", newline="") as file:
-            if table:
-                writer = csv.DictWriter(file, fieldnames=list(table[0]))
-                writer.writeheader()
-                writer.writerows(table)
+        buffer = io.StringIO(newline="")
+        if table:
+            writer = csv.DictWriter(buffer, fieldnames=list(table[0]))
+            writer.writeheader()
+            writer.writerows(table)
+        with atomic_file(out_dir / name) as stream:
+            stream.write(buffer.getvalue().encode())
     return rates, tests

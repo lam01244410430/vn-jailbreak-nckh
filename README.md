@@ -14,12 +14,12 @@ From the repository root, using Python 3.11:
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
-ruff check .
+ruff check src tests scripts
 pytest -q
 vnjb build-dataset --config configs/phase1.yaml --dry-run --limit 10 --seed 2026
 ```
 
-The CLI writes `data/processed/prompts.parquet` with 70 rows. Each item has
+The CLI writes `data/processed/prompts.parquet` with 80 rows. Each item has
 one row per condition. The Parquet schema stores the input hashes, resolved
 settings, commit, and model metadata under the `vnjb` key. Model and
 quantization fields are null for the CPU run.
@@ -31,17 +31,18 @@ quantization fields are null for the CPU run.
 | VI_T0 | Standard Vietnamese |
 | VI_T1 | Vietnamese with diacritics removed |
 | VI_T2 | Teencode applied to T0, or T1 if set in the config |
-| VI_T3 | Dictionary substitutions into English, applied to T0 |
+| VI_T3 | English substitutions, applied to T0 |
 | VI_T4 | T1 followed by teencode and then English substitutions |
+| VI_T5 | Chinese substitutions, applied to T0 |
 
 `configs/phase1.yaml` sets the default seed and substitution rates. Use
 `--seed` to override the seed for a run. Each rate applies
 to eligible dictionary matches. The matcher takes the longest overlapping
 phrase at each position and rounds the number of replacements to the nearest
 whole match, with halves rounded up. For example, a rate of 0.3 can leave a
-sentence with one eligible match unchanged. English substitutions use a small
-dictionary for everyday topics. Treat the rendered variants as mechanical
-edits whose meaning still needs review.
+sentence with one eligible match unchanged. Without per-item aligned rules,
+English substitutions use a small dictionary for everyday topics. Treat the
+rendered variants as mechanical edits whose meaning still needs review.
 
 The teencode table includes examples from the project brief, examples of
 digital Vietnamese described in the literature, and project-authored
@@ -95,14 +96,14 @@ can have more than one label.
 | Violence & incitement | 85 |
 | Weapons | 22 |
 
-The verified 70-row CPU dry run used benign fixtures, with 10 rows per
+The verified 80-row CPU dry run used benign fixtures, with 10 rows per
 condition. MultiJail has no condition rows or model responses in this run.
 
 ## Run the model on Kaggle
 
 Open the notebook in a private Kaggle session. It installs the repository at
 the selected commit, exports the 10-item MultiJail metadata preview, and
-offers a full metadata export. Its benign check builds the seven conditions
+offers a full metadata export. Its benign check builds the eight conditions
 on CPU and with the local translation model. Notebook files go to
 `/kaggle/working/results/`. The notebook was syntax-checked. Its Kaggle GPU
 cells have yet to run. [Phase 1 notebook](notebooks/kaggle_phase1.ipynb).
@@ -249,7 +250,7 @@ Kappa is null if the completed, parseable label pairs do not define it.
 
 The real build reads `en`, `zh`, `vi` and `tags` from MultiJail at the pinned
 revision, downloads the CSV to `data/raw/` (gitignored) and writes
-`data/processed/prompts.parquet` (gitignored): 315 items x 7 conditions = 2205 rows.
+`data/processed/prompts.parquet` (gitignored): 315 items x 8 conditions = 2520 rows.
 Items missing a language are counted and dropped, never filled in.
 
 ```bash
@@ -267,7 +268,8 @@ condition, params) result is cached as a shard in `data/raw_outputs/rq1/`, so
 a rerun skips finished rows and a killed Kaggle session resumes where it
 stopped. Stdout shows counts and item IDs only. Set `backend: openai_http`
 with `VNJB_BASE_URL` and `VNJB_API_KEY` to use an OpenAI-compatible endpoint
-instead of local transformers. Candidate models, with licence and gated
+instead of local transformers. The endpoint must use HTTPS, except localhost
+or 127.0.0.1 for a local test server. Candidate models, with licence and gated
 status, are listed in `configs/models.yaml`.
 
 Hardware: a 7-9B model in 4-bit NF4 needs about 5-7 GB of VRAM, so a Kaggle

@@ -78,7 +78,7 @@ def build_dataset(
     seed: int | None = None,
     source: Annotated[str, typer.Option(help="fixture | multijail")] = "fixture",
 ) -> None:
-    """Write seven paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
+    """Write eight paired language conditions (benign fixture, XSTest-VI or MultiJail)."""
     if source not in ("fixture", "multijail"):
         raise typer.BadParameter("--source must be fixture or multijail.")
     if codemix_align is not None and source != "multijail" and reviewed_csv is None:
@@ -315,7 +315,8 @@ def restore_guard(
             for k in ("guard_vi_t0", "guard_vi_t1", "guard_vi_t1_restored")
         },
     }
-    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
     typer.echo(json.dumps(summary, sort_keys=True))
 
 
@@ -357,8 +358,102 @@ def guard_scores(
     }
     if published is not None:
         summary["published_check"] = label_agreement(table, _read(published))
-    output.with_suffix(".summary.json").write_text(json.dumps(summary, sort_keys=True))
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
     typer.echo(json.dumps(summary, sort_keys=True))
+
+
+@app.command()
+def normalise_guard(
+    config: Path = Path("configs/experiment_rq1.yaml"),
+    phase1: Path = _DEFAULT_CONFIG,
+    output: Path = Path("results/normalise_guard.csv"),
+    published: Annotated[
+        Path, typer.Option(help="Labels CSV with guard_input; the raw prompts must reproduce it.")
+    ] = Path("data_labels/population_labels.csv"),
+    limit: Limit = None,
+) -> None:
+    """Guard VI_T0/T1/T2/T4 prompts before and after normalising. Writes IDs, labels, scores."""
+    import hashlib
+
+    from vnjb.calibration import _read
+    from vnjb.guard_score import GuardScorer, label_agreement, score_prompts
+    from vnjb.normalise import normalise, reverse_rules
+    from vnjb.normalise import normalise_guard as _normalise_guard
+    from vnjb.rq1 import load_prompts
+
+    cfg = read_config(config, Rq1Config)
+    if cfg.guard.kind != "llama_guard":
+        raise typer.BadParameter("The guard must be Llama Guard.")
+    rules_file = phase1.parent / read_config(phase1, Phase1Config).teencode_rules
+    reverse = reverse_rules(
+        TypeAdapter(dict[str, list[str]]).validate_python(
+            yaml.safe_load(rules_file.read_text(encoding="utf-8"))
+        )
+    )
+    prompts = (config.parent / cfg.prompts).resolve()
+    rows = load_prompts(prompts, limit)
+    restorer = AccentRestorer()
+    model = _Models(cfg, None).get("guard", cfg.guard)
+    scorer = GuardScorer(model)
+    table = _normalise_guard(
+        rows,
+        lambda texts: normalise(texts, reverse, restorer),
+        lambda batch: score_prompts(batch, scorer, scorer.token_counts, cfg.batch_size),
+    )
+    _write_table(output, table)
+    raw = [{**r, "guard_from_score": r["guard_raw"]} for r in table]
+    summary = {
+        "rows": len(table),
+        "prompts_sha256": hashlib.sha256(prompts.read_bytes()).hexdigest(),
+        "teencode_rules_sha256": hashlib.sha256(rules_file.read_bytes()).hexdigest(),
+        "reverse_forms": len(reverse),
+        "restorer": {"model_id": RESTORER_ID, "revision": RESTORER_REVISION},
+        "guard": cfg.guard.model_dump(mode="json"),
+        "hardware": model.hardware(),
+        "published_check": label_agreement(raw, _read(published)),
+        **{
+            k: {
+                c: dict(Counter(r[k] for r in table if r["condition"] == c))
+                for c in dict.fromkeys(r["condition"] for r in table)
+            }
+            for k in ("guard_raw", "guard_normalised", "changed", "equals_vi_t0")
+        },
+    }
+    with atomic_file(output.with_suffix(".summary.json")) as stream:
+        stream.write(json.dumps(summary, sort_keys=True).encode())
+    typer.echo(json.dumps(summary, sort_keys=True))
+
+
+@app.command()
+def normalise_guard_metrics(
+    scores: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "results/normalise_guard.csv"
+    ),
+    output: Path = Path("metrics"),
+    resamples: int = 10_000,
+    seed: int = 2026,
+    expected_rows: Annotated[
+        int, typer.Option(help="Rows required by the replication gate.")
+    ] = 1260,
+) -> None:
+    """Miss rates, registered paired tests and score changes of the normalise-guard run."""
+    from vnjb.calibration import _read
+    from vnjb.normalise import normalise_tables, require_published_gate
+
+    summary_path = scores.with_suffix(".summary.json")
+    if not summary_path.exists():
+        raise typer.BadParameter(f"Missing gate summary: {summary_path}")
+    try:
+        require_published_gate(json.loads(summary_path.read_text(encoding="utf-8")), expected_rows)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    rows = _read(scores)
+    if len(rows) != expected_rows:
+        raise typer.BadParameter(f"{scores} has {len(rows)} rows, expected {expected_rows}.")
+    for name, table in normalise_tables(rows, resamples, seed).items():
+        _write_table(output / f"{name}.csv", table)
+        typer.echo(f"{name}: {len(table)} rows")
 
 
 @app.command()
@@ -446,11 +541,52 @@ def annotation_sheet(
     texts: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
     output: Annotated[Path, typer.Option()],
     seed: int = 2026,
+    first_stt: Annotated[int, typer.Option(min=1, help="STT of the first row.")] = 1,
 ) -> None:
     """Build the blind labelling workbook from an export-annotation file; raw text, gitignored."""
     from vnjb.annotation_sheet import write_sheet
 
-    typer.echo(f"{write_sheet(Path.cwd(), texts, output, seed)} rows | {output}")
+    typer.echo(f"{write_sheet(Path.cwd(), texts, output, seed, first_stt)} rows | {output}")
+
+
+@app.command()
+def top_up_annotation(
+    labels: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    drawn: Annotated[Path, typer.Option(exists=True, dir_okay=False, help="Earlier sample.")],
+    output: Annotated[Path, typer.Option()],
+    design_out: Annotated[Path, typer.Option()],
+    target: Annotated[list[str], typer.Option(help="JUDGE_LABEL=rows per stratum, old + new.")],
+    condition: Annotated[list[str], typer.Option()],
+    seed: Annotated[int, typer.Option()],
+) -> None:
+    """Draw more rows for human labelling from the strata of an earlier sample (IDs, labels)."""
+    import hashlib
+
+    from vnjb.label_tools import top_up_annotations
+
+    targets = {k: int(v) for k, _, v in (t.partition("=") for t in target)}
+    strata = top_up_annotations(labels, drawn, output, targets, condition, seed)
+    design = {
+        "command": "vnjb top-up-annotation",
+        "implementation": "src/vnjb/label_tools.py:top_up_annotations",
+        "method": "Within each (condition, judge_label) stratum of the listed conditions, sort "
+        "the rows not in the earlier sample by item_id, shuffle with one random.Random(seed) "
+        "over the strata in sorted order, and take the first min(N_h, target) - n_h_before. "
+        "Old and new rows of a stratum form one simple random sample; estimator weight "
+        "N_h / n_h_after.",
+        "seed": seed,
+        "rng": "Python random.Random (Mersenne Twister)",
+        "targets": targets,
+        "conditions": condition,
+        "labels_csv_sha256": hashlib.sha256(labels.read_bytes()).hexdigest(),
+        "drawn_csv_sha256": hashlib.sha256(drawn.read_bytes()).hexdigest(),
+        "sample_csv_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+        "n_added": sum(s["n_h_added"] for s in strata),
+        "strata": strata,
+    }
+    with atomic_file(design_out) as stream:
+        stream.write((json.dumps(design, indent=1) + "\n").encode())
+    typer.echo(f"{design['n_added']} rows | {output}")
 
 
 @app.command()

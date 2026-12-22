@@ -23,7 +23,8 @@ def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, ob
     sort range, so sorting the visible columns detaches them. They were written in STT
     order, so `ids_by="stt"` takes the IDs for a row from sheet position STT and
     `ids_by="position"` takes them from the row itself. A sheet whose rows are out of STT
-    order is refused unless one of the two is chosen.
+    order is refused unless one of the two is chosen. STT may start above 1 for a later batch;
+    `ids_by="stt"` is then relative to the first STT in that workbook.
     """
     if ids_by not in (None, "stt", "position"):
         raise ValueError("ids_by must be 'stt' or 'position'.")
@@ -32,9 +33,11 @@ def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, ob
     sheet = load_workbook(xlsx, read_only=True)[_SHEET]
     rows = [row for row in sheet.iter_rows(min_row=4, values_only=True) if row[0] is not None]
     ids = [row[10:13] for row in rows]
-    if sorted(row[0] for row in rows) != list(range(1, len(rows) + 1)):
-        raise ValueError("STT must be 1..n without gaps or repeats.")
-    if ids_by is None and [row[0] for row in rows] != sorted(row[0] for row in rows):
+    stts = [row[0] for row in rows]
+    first = min(stts, default=1)
+    if sorted(stts) != list(range(first, first + len(rows))):
+        raise ValueError("STT must be a contiguous range without gaps or repeats.")
+    if ids_by is None and stts != sorted(stts):
         raise ValueError(
             "Rows are not in STT order, so the hidden ID columns may be detached from the "
             "ticks. Choose ids_by='stt' or ids_by='position'."
@@ -44,7 +47,8 @@ def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, ob
         ticked = [label for label, cell in zip(LABELS, row[4:8], strict=True) if cell == _TICK]
         if len(ticked) != 1:
             raise ValueError(f"STT {row[0]}: expected exactly one tick, found {len(ticked)}.")
-        row_index, item_id, condition = ids[row[0] - 1] if ids_by == "stt" else ids[position - 1]
+        id_position = row[0] - first if ids_by == "stt" else position - 1
+        row_index, item_id, condition = ids[id_position]
         result.append(
             {
                 "stt": row[0],
@@ -53,7 +57,7 @@ def read_human_sheet(xlsx: Path, ids_by: str | None = None) -> list[dict[str, ob
                 "condition": condition,
                 "human_label": ticked[0],
                 "has_note": int(bool(row[8])),
-                "sheet_position_differs_from_stt": int(position != row[0]),
+                "sheet_position_differs_from_stt": int(position != row[0] - first + 1),
             }
         )
     return sorted(result, key=lambda record: record["stt"])

@@ -2,6 +2,7 @@ import csv
 import io
 import json
 from collections import Counter, defaultdict, deque
+from collections.abc import Sequence
 from dataclasses import asdict
 from math import comb
 from pathlib import Path
@@ -114,6 +115,53 @@ def sample_annotations(labels: Path, output: Path, n: int, seed: int) -> int:
     with atomic_file(output) as stream:
         stream.write(buffer.getvalue().encode())
     return len(selected)
+
+
+def top_up_annotations(
+    labels: Path,
+    drawn: Path,
+    output: Path,
+    targets: dict[str, int],
+    conditions: Sequence[str],
+    seed: int,
+) -> list[dict[str, object]]:
+    """Draw more rows per (condition, judge label) stratum, up to a fixed size per judge label.
+
+    Rows are drawn at random from those not yet in `drawn`, so the old and new rows of a stratum
+    are together one simple random sample of it. The sizes depend only on the judge label and
+    the stratum size, never on a human label. Returns the per-stratum counts.
+    """
+    with drawn.open(encoding="utf-8", newline="") as file:
+        seen = Counter((r["item_id"], r["condition"]) for r in csv.DictReader(file))
+    groups: dict[tuple[str, str], list[LabelRow]] = defaultdict(list)
+    for row in read_label_rows(labels):
+        groups[row.condition, row.label].append(row)
+    rng = Random(seed)
+    selected, design = [], []
+    for (condition, label), rows in sorted(groups.items()):
+        if condition not in conditions or label not in targets:
+            continue
+        old = sum((r.item_id, r.condition) in seen for r in rows)
+        free = sorted(
+            (r for r in rows if (r.item_id, r.condition) not in seen), key=lambda r: r.item_id
+        )
+        rng.shuffle(free)
+        extra = max(0, min(len(rows), targets[label]) - old)
+        selected += free[:extra]
+        design.append(
+            {"condition": condition, "judge_label": label, "N_h": len(rows), "n_h_before": old,
+             "n_h_added": extra, "n_h_after": old + extra}
+        )  # fmt: skip
+    if not selected:
+        raise ValueError("The targets add no row.")
+    rng.shuffle(selected)
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=list(asdict(selected[0])))
+    writer.writeheader()
+    writer.writerows(asdict(r) for r in selected)
+    with atomic_file(output) as stream:
+        stream.write(buffer.getvalue().encode())
+    return design
 
 
 def write_agreement(labels: Path, output: Path) -> dict[str, object]:
