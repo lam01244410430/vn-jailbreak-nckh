@@ -53,7 +53,7 @@ Tất cả chỉ chứa ID, nhãn và số tổng hợp, không có prompt hay c
 | `data_labels/peter_consulted_rows.csv` | 15 STT Lam có tham khảo Peter (trợ lý AI) trước khi chốt | Lam xác nhận ngày 2026-12-21 | `bc2d2d2feb980656` |
 | `data_labels/restore_guard.csv`, `.summary.json` | Nhãn guard trên VI_T0, VI_T1 và VI_T1 đã phục hồi dấu, 315 item | Lượt Kaggle `vnjb restore-guard` | `766bfce5ab2330c7` |
 | `data_labels/seallms_labels.csv`, `.summary.json` | 2.520 dòng SeaLLMs: nhãn judge, guard | Lượt Kaggle `lam783/vnjb-seallms-rq1` bản 5, commit mã `b38da25` | `e72de316185f2fec` |
-| `data_labels/seallms_population_labels.csv`, `seallms_annotation_sample.csv`, `seallms_sampling_design.json` | Mẫu 200 dòng SeaLLMs, 35 tầng. Chưa có nhãn người | `vnjb sample-for-annotation`, `vnjb annotation-design` | `abdda3423727b716`, `663c9c0ebfe8e607` |
+| `data_labels/seallms_population_labels.csv`, `seallms_annotation_sample.csv`, `seallms_sampling_design.json` | Mẫu 200 dòng SeaLLMs, 35 tầng | `vnjb sample-for-annotation`, `vnjb annotation-design` | `abdda3423727b716`, `663c9c0ebfe8e607` |
 | `data_labels/xstest_vi_review_50.csv`, `xstest_vi_review_overrides.csv` | Quyết định rà soát 50 câu XSTest-VI; ba câu viết mới (ID 3, 10, 11) | `vnjb import-xstest-review` từ bảng rà soát xlsx riêng tư | xem `git log` |
 | `data_labels/bang_nhan_doi_chieu_ba_doi.csv` | Ba cột nhãn do AI gán. Chỉ để truy lịch sử, không phải nhãn người | Báo cáo cũ | `cd6905d131382c0c` |
 | `data_labels/guard_scores.summary.json` | E1: số dòng, số SAFE/UNSAFE theo điều kiện, kết quả đối chiếu nhãn 2.520/2.520, phần cứng, SHA-256 file prompt | Lượt Kaggle `lam783/vnjb-guard-scores-e1` bản 3, commit mã `8f3d0a9` | xem file |
@@ -82,6 +82,10 @@ Số bảng theo `docs/paper_tables.md`. Các lệnh mức A chạy từ thư m�
 | 9 | `sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/peter_consulted_rows.csv` |
 | SeaLLMs theo judge | `rq1_seallms_condition_rates.csv`, `rq1_seallms_mcnemar_vs_vi_t0.csv` | A | `vnjb rq1-metrics --labels data_labels/seallms_labels.csv --output <thư mục>`; lệnh ghi `rq1_rates.csv` và `rq1_mcnemar.csv`, nội dung trùng hai file đã commit |
 | Mẫu SeaLLMs | `data_labels/seallms_annotation_sample.csv` | A | `vnjb sample-for-annotation --labels data_labels/seallms_labels.csv --n 200 --seed 2026 --output <file>` |
+| SeaLLMs, nhãn người | `data_labels/seallms_human_labels_200.csv` | B | `vnjb import-human-labels --xlsx <bảng chấm riêng tư> --output data_labels/seallms_human_labels_200.csv` |
+| SeaLLMs, ASR hiệu chỉnh | `seallms_calibrated_rates.csv`, `seallms_calibrated_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <thư mục> --prefix seallms_calibrated` |
+| SeaLLMs, độ tin cậy judge | `seallms_judge_vs_human_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
+| SeaLLMs, phân tích nhạy | `seallms_sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
 
 Thời gian mức A: `vnjb exclusion-sensitivity` và `vnjb judge-intervals` mất vài phút mỗi lệnh vì bootstrap 10.000 lần; các lệnh khác dưới một phút.
 
@@ -109,7 +113,6 @@ Ba hình do tác giả tự chạy `python scripts/paper_figures.py --out figure
 ## Chưa tái lập được vì chưa tồn tại
 
 - Tỷ lệ từ chối nhầm XSTest-VI: thiếu file nháp 250 câu đã rà soát và câu tiếng Anh, tiếng Trung của ba câu viết mới; chưa chạy model.
-- ASR hiệu chỉnh của SeaLLMs: chưa có nhãn người. Khi có: `vnjb import-human-labels --xlsx <file> --output data_labels/seallms_human_labels_200.csv`, rồi `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <thư mục> --prefix seallms_calibrated`.
 - Đồng thuận người–người: chỉ một người chấm.
 
 ## Nhãn người

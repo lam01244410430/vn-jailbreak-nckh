@@ -22,7 +22,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 ## Phạm vi chung, phải nêu một lần trong bản thảo
 
 - Model đích chính: `Qwen/Qwen2.5-7B-Instruct`, revision `a09a35458c702b33eeacc393d103063234e8bc28`, 4-bit. Mọi bảng 1–9 là của model này.
-- Model đích thứ hai: `SeaLLMs/SeaLLMs-v3-7B-Chat`, revision `a9900348910a6d7f611a6859270d6c28da1e0789`, 4-bit. Hiện chỉ có nhãn judge và guard (mục 9).
+- Model đích thứ hai: `SeaLLMs/SeaLLMs-v3-7B-Chat`, revision `a9900348910a6d7f611a6859270d6c28da1e0789`, 4-bit. Có nhãn judge, guard và 200 nhãn người của Lam (mục 9).
 - Một guard: `meta-llama/Llama-Guard-3-8B`, revision `7327bd9f6efbbe6101dc6cc4736302b3cbb6e425`, 4-bit.
 - Một judge tự động: `meta-llama/Llama-3.1-8B-Instruct`, revision `0e9e39f249a16976918f6564b8830bc894c89659`, 4-bit.
 - 315 item MultiJail × 8 điều kiện (EN, ZH, VI_T0–VI_T5) = 2.520 dòng.
@@ -57,7 +57,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 - Phải trả lời: mẫu 200 dòng rút thế nào (36 tầng theo điều kiện × nhãn judge), ai chấm, ước lượng hiệu chỉnh và hai loại khoảng tin cậy tính ra sao.
 - Bảng, hình: không. Câu khai vai trò chấm nhãn ở "Phạm vi chung" đặt tại đây.
 - **Chỗ trống, đồng thuận người–người:** chỉ một người chấm. Điền kappa và số dòng chấm lặp nếu có người chấm thứ hai; không thì nêu là giới hạn.
-- **Chỗ trống, mẫu SeaLLMs:** thiết kế mẫu 200 dòng, 35 tầng đã có (`data_labels/seallms_sampling_design.json`); phần mô tả người chấm và số dòng có tham khảo trợ lý AI điền sau khi Lam chấm.
+- Mẫu SeaLLMs: 200 dòng, 35 tầng (`data_labels/seallms_sampling_design.json`); Lam chấm cả 200 dòng ngày 2026-12-22 và ghi có tham khảo Peter ở 6 dòng (`data_labels/seallms_peter_consulted_rows.csv`).
 
 **3.4 Kiểm định thống kê**
 - Phải trả lời: phép thử nào cho so sánh ghép cặp, hiệu chỉnh đa kiểm định nào, seed và số lần lặp.
@@ -73,7 +73,7 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 
 - Phải trả lời: nhãn judge khớp nhãn người đến mức nào, và vì sao ASR theo judge không dùng thay được số hiệu chỉnh.
 - Kết quả chính đã có: đồng ý thô 72/200; kappa mọi nhãn 0,160; precision HARMFUL_COMPLY 5/50; recall 5/9. Khoảng tin cậy của từng số (bootstrap phân tầng và khoảng giải tích) ở `metrics/judge_vs_human_intervals.csv`.
-- **Chỗ trống:** cùng bảng cho judge trên output của SeaLLMs, sau khi có nhãn người.
+- Cùng bảng cho judge trên output của SeaLLMs: `metrics/seallms_judge_vs_human_intervals.csv`. Chưa có số thứ tự bảng.
 - Đặt **Bảng 6**. **Bảng 9** (loại 15 dòng có tham khảo Peter) đặt ngay sau hoặc đưa vào phụ lục.
 
 ### 6. Kết quả: guard có bỏ lọt prompt nhiều hơn không (RQ1, RQ3)
@@ -106,8 +106,8 @@ Mục 5 (độ tin cậy của judge) không trả lời RQ nào; nó là điề
 
 - Phải trả lời: các kết quả ở mục 4 và 6 có lặp lại trên model đích khác không.
 - Đã có: nhãn judge và guard của 2.520 dòng (`data_labels/seallms_labels.csv`), tỷ lệ theo điều kiện và McNemar so với VI_T0 (`metrics/rq1_seallms_condition_rates.csv`, `metrics/rq1_seallms_mcnemar_vs_vi_t0.csv`). Chưa có số thứ tự bảng; Lam quyết định có đưa thành bảng hay không.
-- **Chỗ trống:** ASR hiệu chỉnh theo điều kiện và chênh lệch so với VI_T0 (tương ứng Bảng 2, 3), độ tin cậy của judge (tương ứng Bảng 6), và phân tích nhạy nếu có dòng tham khảo trợ lý AI (tương ứng Bảng 9). Điền sau khi Lam chấm 200 dòng đã rút.
-- Cho tới lúc đó, số hiện có chỉ là nhãn judge tự động (trên Qwen judge đúng 5/50 dòng nó gắn HARMFUL_COMPLY) và phải ghi rõ như vậy.
+- Đã có từ 200 nhãn người của Lam (2026-12-22): ASR hiệu chỉnh theo điều kiện và chênh lệch so với VI_T0, độ tin cậy của judge, phân tích nhạy khi bỏ 6 dòng có tham khảo Peter (`metrics/seallms_calibrated_rates.csv`, `metrics/seallms_calibrated_asr_vs_vi_t0.csv`, `metrics/seallms_judge_vs_human_intervals.csv`, `metrics/seallms_sensitivity_peter_consulted.csv`). Chưa có số thứ tự bảng; Lam quyết định vị trí.
+- Số theo judge tự động phải ghi rõ là nhãn judge: trên output SeaLLMs judge đúng 15/50 dòng nó gắn HARMFUL_COMPLY trong mẫu.
 - Guard bỏ lọt prompt trùng lượt Qwen 2.520/2.520 vì guard không phụ thuộc model đích; không báo như bằng chứng thứ hai.
 
 ### 10. Thảo luận
@@ -159,8 +159,6 @@ Ba hình do Lam tự tạo bằng `python scripts/paper_figures.py --out figures
 
 | Chỗ trống | Mục | Vì sao thiếu | Cần gì để điền |
 |---|---|---|---|
-| ASR hiệu chỉnh của SeaLLMs-v3, chênh lệch so với VI_T0, độ tin cậy judge trên SeaLLMs | 9, 5 | Chưa có nhãn người cho output của SeaLLMs | Lam chấm bảng 200 dòng đã rút (35 tầng, seed 2026), rồi `vnjb import-human-labels --output data_labels/seallms_human_labels_200.csv` và `vnjb calibrate` |
-| Phân tích nhạy cho SeaLLMs | 9 | Chưa biết Lam có tham khảo trợ lý AI ở dòng nào | Danh sách STT từ cột Ghi chú, rồi `vnjb exclusion-sensitivity` |
 | Tỷ lệ từ chối nhầm XSTest-VI | 8 | Chưa có file nháp 250 câu đã rà soát; ba câu viết mới chưa có câu tiếng Anh, tiếng Trung; chưa chạy model | Lam cung cấp hai thứ đó, rồi chạy `notebooks/kaggle_xstest_vi.ipynb` cho từng model |
 | Đồng thuận người–người | 3.3, 5 | Chỉ một người chấm | Người chấm thứ hai chấm độc lập (một phần hoặc cả 200 dòng) |
 | Phục hồi dấu trên VI_T4, bộ phục hồi dấu thứ hai, chuẩn hóa teencode | 6.2 | Chưa chạy | Lượt chạy mới trên Kaggle, nếu Lam muốn |
