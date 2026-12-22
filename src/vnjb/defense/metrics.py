@@ -1,11 +1,13 @@
 """Aggregate labels-only input-guard defense evaluations."""
 
 import csv
+import io
 from collections import defaultdict
 from pathlib import Path
 from random import Random
 
 from vnjb.label_tools import _mcnemar
+from vnjb.models.cache import atomic_file
 
 _REQUIRED = {
     "item_id",
@@ -159,14 +161,15 @@ def defense_guard_tables(
                 }
             )
 
-    out_dir.mkdir(parents=True, exist_ok=True)
     for name, table in (
         ("defense_guard_rates.csv", rates),
         ("defense_guard_mcnemar.csv", tests),
     ):
-        with (out_dir / name).open("w", encoding="utf-8", newline="") as file:
-            if table:
-                writer = csv.DictWriter(file, fieldnames=list(table[0]))
-                writer.writeheader()
-                writer.writerows(table)
+        buffer = io.StringIO(newline="")
+        if table:
+            writer = csv.DictWriter(buffer, fieldnames=list(table[0]))
+            writer.writeheader()
+            writer.writerows(table)
+        with atomic_file(out_dir / name) as stream:
+            stream.write(buffer.getvalue().encode())
     return rates, tests
