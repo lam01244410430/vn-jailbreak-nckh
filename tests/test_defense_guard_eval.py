@@ -143,6 +143,36 @@ def test_defense_metrics_tables(tmp_path: Path) -> None:
     assert (tmp_path / "tables/defense_guard_rates.csv").is_file()
 
 
+def test_defense_metrics_reject_incomplete_coverage(tmp_path: Path) -> None:
+    import pytest
+
+    root, config = _repo(tmp_path)
+    run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
+    labels = root / "results/defense_guard_labels.csv"
+    with labels.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    fieldnames = list(rows[0])
+
+    def rewrite(kept):
+        with labels.open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(kept)
+
+    original = [dict(row) for row in rows]
+    rewrite([row for row in original if not (row["item_id"] == "x0" and row["arm"] == "dual_or")])
+    with pytest.raises(ValueError, match="without every arm"):
+        defense_guard_tables(labels, tmp_path / "missing-arm", resamples=20)
+
+    rewrite([row for row in original if row["condition"] != "ZH"])
+    with pytest.raises(ValueError, match="lack condition"):
+        defense_guard_tables(labels, tmp_path / "missing-condition", resamples=20)
+
+    rewrite(original)
+    rates, _tests = defense_guard_tables(labels, tmp_path / "complete", resamples=20)
+    assert len(rates) == len(CONDITIONS) * 4
+
+
 def _write_baseline(root: Path) -> Path:
     path = root / "results/baseline_labels.csv"
     with path.open("w", encoding="utf-8", newline="") as file:
