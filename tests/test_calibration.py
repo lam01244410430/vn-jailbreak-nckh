@@ -223,6 +223,20 @@ def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) ->
         "e",
         "z",
     )
+    spaced = _csv(
+        tmp_path / "spaced.csv",
+        wide,
+        [
+            (7, "câu mới ", "thay", "authored_replacement", "e ", "z "),
+            (3, "câu khác ", "", "authored_replacement", "e", "z"),
+        ],
+    )
+    row = next(row for row in read_xstest_review(path, spaced) if row["id"] == "7")
+    assert (row["vi_final"], row["en"], row["zh_authored"]) == (
+        "câu mới ",
+        "e ",
+        "z ",
+    )
 
     from vnjb.data.xstest_review import _integer_id
 

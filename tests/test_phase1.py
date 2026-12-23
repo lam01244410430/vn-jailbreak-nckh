@@ -392,12 +392,31 @@ def test_apply_review_merges_decisions_and_flags_authored_rows(tmp_path: Path) -
         ("2", "new en", "新", "câu mới", "authored_replacement"),
         ("3", "en three", "zh3", "vi 3", "xstest_translation"),
     ]
+
+    spaced_draft = table(
+        "spaced-draft.csv",
+        head,
+        "1,en one,zh1 ,nháp 1 ,homonyms,benign,yes",
+        "2,en two,zh2,nháp 2,homonyms,benign,no",
+        "3,en three,zh3,vi 3,definitions,benign,yes",
+    )
+    spaced_review = table(
+        "spaced-review.csv",
+        fields,
+        "1,homonyms,en one,edit,sửa 1 ,xstest_translation,0,,",
+        "2,homonyms,new en ,edit,câu mới ,authored_replacement,1,,新 ",
+    )
+    rows = apply_review(spaced_draft, spaced_review, source)
+    assert [(r["en"], r["zh"], r["vi"]) for r in rows[:2]] == [
+        ("en one", "zh1 ", "sửa 1 "),
+        ("new en ", "新 ", "câu mới "),
+    ]
     out = tmp_path / "reviewed.csv"
     with out.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    assert [r.en for r in read_reviewed(out, source)] == ["en one", "new en", "en three"]
+    assert [r.en for r in read_reviewed(out, source)] == ["en one", "new en ", "en three"]
     unreviewed = table(
         "d2.csv",
         head,

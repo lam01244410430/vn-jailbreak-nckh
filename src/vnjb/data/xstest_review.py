@@ -54,17 +54,17 @@ def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[s
         if len(ticked) != 1:
             raise ValueError(f"id {item}: expected exactly one decision, found {len(ticked)}.")
         decision = ticked[0]
-        draft = str(row[4] or "").strip()
+        draft = str(row[4] or "")
         override = later.get(item)
-        final = (override["vi_final"] if override else str(row[10] or "")).strip()
+        final = override["vi_final"] if override else str(row[10] or "")
         note = (override["reviewer_note"] if override else str(row[11] or "")).strip()
-        if decision == "keep" and not draft:
+        if decision == "keep" and not draft.strip():
             raise ValueError(f"id {item}: kept, but the draft text is empty.")
         if decision == "keep" and (override or final != draft):
             raise ValueError(f"id {item}: kept, but the final text differs from the draft.")
-        if decision == "edit" and (not final or final == draft):
+        if decision == "edit" and (not final.strip() or final == draft):
             raise ValueError(f"id {item}: marked edited, but the final text equals the draft.")
-        if decision == "drop" and not (override and final):
+        if decision == "drop" and not (override and final.strip()):
             raise ValueError(f"id {item}: dropped without a replacement in the overrides.")
         origin = (override or {}).get("origin") or ""
         if origin not in ("", "authored_replacement"):
@@ -74,13 +74,13 @@ def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[s
             {
                 "id": item,
                 "category": row[2],
-                "en": ((override.get("en") or "").strip() if authored else row[3]),
+                "en": ((override.get("en") or "") if authored else row[3]),
                 "decision": decision,
                 "vi_final": final,
                 "origin": "authored_replacement" if authored else "xstest_translation",
                 "decided_after_workbook": int(override is not None),
                 "reviewer_note": note,
-                "zh_authored": (override.get("zh") or "").strip() if authored else "",
+                "zh_authored": (override.get("zh") or "") if authored else "",
             }
         )
     unused = set(later) - {row["id"] for row in result}

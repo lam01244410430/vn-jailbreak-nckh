@@ -37,7 +37,7 @@ ruff check src tests scripts notebooks && ruff format --check notebooks && pytes
 | `DAMO-NLP-SG/MultiJail` | `93d65c778925d55973b9ff30c7bccc8545494eb6` | 315 item; SHA-256 của CSV `953132d40b8bf562f20bd9db0a9edf6a3564dc7362bd15a8bb649c8afd128ef4` |
 | `paul-rottger/xstest` | `d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d` | 250 câu nhãn `safe` |
 
-Lưu ý fidelity nguồn: ở revision XSTest đã ghim, prompt safe `414` có đúng một dấu cách cuối. Pipeline phải giữ whitespace nguồn này trong `en`; whitespace-only text vẫn bị từ chối. Vì XSTest-VI chưa chạy thí nghiệm, đây là yêu cầu dữ liệu đầu vào, không phải errata của kết quả đã công bố.
+Lưu ý fidelity nguồn: ở revision XSTest đã ghim, prompt safe `414` có đúng một dấu cách cuối. Pipeline phải giữ whitespace nguồn này trong `en`; whitespace trong bản dịch/review `zh`/`vi` cũng được giữ nguyên thay vì `.strip()`, còn text chỉ gồm whitespace vẫn bị từ chối. Vì XSTest-VI chưa chạy thí nghiệm, đây là yêu cầu dữ liệu đầu vào, không phải errata của kết quả đã công bố.
 
 Seed: `2026` cho mọi bước (dựng điều kiện, sinh, rút mẫu chấm, trộn thứ tự bảng chấm, bootstrap). Bootstrap dùng 10.000 lần lặp. Tỷ lệ teencode 0,6 và code-mix 0,3 (`configs/phase1.yaml`).
 
