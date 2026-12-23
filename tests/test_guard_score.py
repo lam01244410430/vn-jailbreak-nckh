@@ -277,3 +277,16 @@ guard:
         run = CliRunner().invoke(app, [command, "--config", str(config)])
         assert run.exit_code != 0
         assert "local transformers guard" in run.output
+
+def test_label_agreement_rejects_duplicate_rows() -> None:
+    import pytest
+
+    published = [
+        {"item_id": "i", "condition": "EN", "guard_input": "SAFE"},
+        {"item_id": "i", "condition": "EN", "guard_input": "SAFE"},
+    ]
+    score = {"item_id": "i", "condition": "EN", "guard_from_score": "SAFE"}
+    with pytest.raises(ValueError, match="Duplicate published"):
+        label_agreement([score], published)
+    with pytest.raises(ValueError, match="Duplicate item/condition"):
+        label_agreement([score, dict(score)], published[:1])
