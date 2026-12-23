@@ -290,9 +290,12 @@ def run_fixture(
         key = hashlib.sha256(json.dumps([_PROTOCOL, signature, row]).encode()).hexdigest()
         path = raw / f"{key}.json"
         if path.is_file():
-            result = json.loads(path.read_bytes())["result"]
-            if not isinstance(result["response"], str) or any(
-                result[key] not in allowed | {"UNPARSEABLE"}
+            payload = json.loads(path.read_bytes())
+            if payload.get("item_id") != row[0] or payload.get("condition") != row[1]:
+                raise ValueError("Cached fixture shard does not match its item/condition.")
+            result = payload.get("result")
+            if not isinstance(result, dict) or not isinstance(result.get("response"), str) or any(
+                result.get(key) not in allowed | {"UNPARSEABLE"}
                 for key, allowed in (
                     ("input_guard", _GUARD_LABELS),
                     ("output_guard", _GUARD_LABELS),
