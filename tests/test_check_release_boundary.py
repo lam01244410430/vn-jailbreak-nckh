@@ -79,6 +79,8 @@ def test_release_boundary_rejects_prompt_response_columns() -> None:
     assert csv_header_problem(["item_id", "response_text"])
     assert csv_header_problem(["item_id", "rawOutput"])
     assert csv_header_problem(["item_id", "prompt-text"])
+    for column in ("text", "input", "output", "content", "answer"):
+        assert csv_header_problem(["item_id", column])
     assert csv_header_problem(["item_id", "ｐｒｏｍｐｔ"])
     assert csv_header_problem(["item_id", "ＲＡＷ＿ＯＵＴＰＵＴ"])
     homoglyph = csv_header_problem(["item_id", "\u0440rompt"])
@@ -266,7 +268,7 @@ def test_release_boundary_fails_closed_on_non_utf8_and_reads_other_delimiters(
 def test_release_boundary_rejects_prompt_response_json_keys(tmp_path: Path) -> None:
     direct = tmp_path / "summary.json"
     direct.write_text(
-        '{"prompts_sha256":"abc","nested":{"modelResponse":"redacted"}}',
+        '{"prompts_sha256":"abc","nested":{"modelResponse":"redacted","text":"redacted"}}',
         encoding="utf-8",
     )
     errors = check_tracked_file(str(direct))
