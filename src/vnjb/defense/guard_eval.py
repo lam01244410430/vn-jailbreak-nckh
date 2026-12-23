@@ -6,6 +6,7 @@ import io
 import json
 import subprocess
 import time
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -53,6 +54,7 @@ def _signature(cfg: DefenseGuardConfig, confusables_sha256: str) -> dict[str, ob
         "quantization": cfg.quantization,
         "seed": cfg.seed,
         "confusables_sha256": confusables_sha256,
+        "unicodedata_version": unicodedata.unidata_version,
     }
 
 
@@ -178,6 +180,8 @@ def run_defense_guard(
             "canonical_changed": int(canonical.changed),
             "nfkc_changed": int(canonical.nfkc_changed),
             "invisible_removed": canonical.invisible_removed,
+            "private_use_removed": canonical.private_use_removed,
+            "unassigned_removed": canonical.unassigned_removed,
             "confusable_mapped": canonical.confusable_mapped,
         }
         for arm in ARMS:

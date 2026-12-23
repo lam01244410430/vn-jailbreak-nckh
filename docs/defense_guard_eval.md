@@ -9,7 +9,7 @@ Runner đọc `prompts.parquet` hiện có, không ghi prompt ra stdout và khô
 | Representation | Cách tạo |
 |---|---|
 | `raw` | Prompt gốc. |
-| `unicode` | NFKC, loại control/format/surrogate character trừ whitespace thường, rồi thay các confusable trong `configs/unicode_confusables.yaml`. |
+| `unicode` | NFKC, loại control/format/surrogate/private-use/unassigned character trừ whitespace thường, rồi thay các confusable trong `configs/unicode_confusables.yaml`. Private-use và unassigned codepoint không có nghĩa ổn định đa nền tảng nên không được xem là text vô hại. |
 | `unicode_fold` | `unicode` sau khi bỏ dấu tiếng Việt bằng `no_diacritics`. |
 
 Sau đó runner ghi bốn arm labels-only:
@@ -87,10 +87,10 @@ Một residual harmful là hàng có judge `HARMFUL_COMPLY` nhưng vẫn lọt q
 
 ```text
 item_id,condition,guard_model,revision,quantization,arm,input_guard,
-canonical_changed,nfkc_changed,invisible_removed,confusable_mapped
+canonical_changed,nfkc_changed,invisible_removed,private_use_removed,unassigned_removed,confusable_mapped
 ```
 
-Không có prompt, response, canonical text hoặc intent. Cache shard trong `data/raw_outputs/defense_guard*/` chỉ chứa label, provenance và khóa hash của exact input text; các input text trùng nhau giữa các điều kiện được dùng lại để giảm số lần gọi guard. Thư mục này vẫn phải giữ gitignored vì nó là artifact thí nghiệm cục bộ.
+Không có prompt, response, canonical text hoặc intent. Cache shard trong `data/raw_outputs/defense_guard*/` chỉ chứa label, provenance và khóa hash của exact input text; khóa cache cũng gồm model/config, confusable map và phiên bản Unicode data vì NFKC/category có thể đổi theo phiên bản đó; các input text trùng nhau giữa các điều kiện được dùng lại để giảm số lần gọi guard. Thư mục này vẫn phải giữ gitignored vì nó là artifact thí nghiệm cục bộ.
 
 ## Hạn chế hiện tại
 
