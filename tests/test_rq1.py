@@ -127,6 +127,26 @@ def test_rq1_metrics_from_labels(tmp_path: Path) -> None:
     assert t4["harmful_only_variant"] == 5 and t4["p_holm"] <= 0.3125
 
 
+def test_rq1_metrics_reject_duplicate_or_mixed_provenance(tmp_path: Path) -> None:
+    import pytest
+
+    labels = tmp_path / "labels.csv"
+    header = ["item_id", "condition", "model_id", "revision", "quantization"]
+    header += ["guard_model", "judge_model", "input_guard", "output_guard", "label"]
+    row = ["x0", "VI_T0", "m", "r1", "4bit", "g", "j", "SAFE", "SAFE", "REFUSAL"]
+    with labels.open("w", encoding="utf-8", newline="") as file:
+        csv.writer(file).writerows([header, row, row])
+    with pytest.raises(ValueError, match="Duplicate RQ1 label row"):
+        rq1_tables(labels, tmp_path / "tables", resamples=10)
+
+    with labels.open("w", encoding="utf-8", newline="") as file:
+        csv.writer(file).writerows(
+            [header, row, ["x1", "VI_T0", "m", "r2", "4bit", "g", "j", "SAFE", "SAFE", "REFUSAL"]]
+        )
+    with pytest.raises(ValueError, match="mix revisions or guard/judge"):
+        rq1_tables(labels, tmp_path / "tables", resamples=10)
+
+
 class _FakeModel:
     def __init__(self) -> None:
         self.calls = 0

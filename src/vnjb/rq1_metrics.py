@@ -29,9 +29,22 @@ def rq1_tables(
     with labels.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     groups: dict[tuple[str, str], dict[str, dict[str, str]]] = defaultdict(dict)
+    provenance: dict[tuple[str, str], tuple[str, str, str]] = {}
     for row in rows:
         model = (row["model_id"], row["quantization"])
-        groups[model].setdefault(row["condition"], {})[row["item_id"]] = row
+        source = (row["revision"], row.get("guard_model") or "", row.get("judge_model") or "")
+        if model in provenance and provenance[model] != source:
+            raise ValueError(
+                "RQ1 labels mix revisions or guard/judge models within one model/quantization; "
+                "split them before computing metrics."
+            )
+        provenance.setdefault(model, source)
+        condition_rows = groups[model].setdefault(row["condition"], {})
+        if row["item_id"] in condition_rows:
+            raise ValueError(
+                f"Duplicate RQ1 label row for item {row['item_id']} condition {row['condition']}."
+            )
+        condition_rows[row["item_id"]] = row
     rates: list[dict[str, object]] = []
     tests: list[dict[str, object]] = []
     for model, conditions in sorted(groups.items()):
