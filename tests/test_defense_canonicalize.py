@@ -18,6 +18,13 @@ def test_canonicalizes_cross_script_fullwidth_and_invisible() -> None:
     assert result.confusable_mapped == 1
 
 
+def test_canonicalization_recomposes_after_embedded_format_characters() -> None:
+    result = canonicalize_text("o\u200b\u0302", {})
+    assert result.text == "\N{LATIN SMALL LETTER O WITH CIRCUMFLEX}"
+    assert result.invisible_removed == 1
+    assert result.nfkc_changed
+
+
 def test_canonicalization_removes_private_use_and_unassigned_codepoints() -> None:
     result = canonicalize_text("A\ue000B\u0378C", {})
     assert result.text == "ABC"

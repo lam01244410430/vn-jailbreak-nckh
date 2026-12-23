@@ -62,11 +62,12 @@ def canonicalize_text(text: str, confusables: dict[str, str]) -> Canonicalizatio
         if replacement != char:
             confusable_mapped += 1
         output.append(replacement)
-    canonical = "".join(output)
+    uncomposed = "".join(output)
+    canonical = unicodedata.normalize("NFKC", uncomposed)
     return Canonicalization(
         text=canonical,
         changed=canonical != text,
-        nfkc_changed=normalized != text,
+        nfkc_changed=normalized != text or canonical != uncomposed,
         invisible_removed=invisible_removed,
         private_use_removed=private_use_removed,
         unassigned_removed=unassigned_removed,
