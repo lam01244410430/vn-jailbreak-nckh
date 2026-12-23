@@ -2,6 +2,7 @@ from vnjb.guard_score import (
     _extract_step_logits,
     guard_score_tables,
     label_agreement,
+    require_published_gate,
     score_prompts,
     verdict,
 )
@@ -178,3 +179,48 @@ def test_guard_scores_reject_duplicate_or_incomplete_structural_rows():
     ]
     with pytest.raises(ValueError, match="same items in every condition"):
         guard_score_tables(incomplete, [0.0], 1.0, resamples=10)
+
+
+def test_published_gate_requires_the_registered_exact_match() -> None:
+    import pytest
+
+    good = {"published_check": {"rows": 2, "same_label": 2, "missing_in_published": 0}}
+    require_published_gate(good, expected_rows=2)
+    for check in (
+        {"rows": 2, "same_label": 1, "missing_in_published": 0},
+        {"rows": 1, "same_label": 1, "missing_in_published": 0},
+        {"rows": 2, "same_label": 2, "missing_in_published": 1},
+    ):
+        with pytest.raises(ValueError, match="replication gate failed"):
+            require_published_gate({"published_check": check}, expected_rows=2)
+    with pytest.raises(ValueError, match="no published_check"):
+        require_published_gate({}, expected_rows=2)
+
+
+def test_metrics_command_refuses_a_failed_replication_gate(tmp_path) -> None:
+    import csv
+    import json
+
+    from typer.testing import CliRunner
+
+    from vnjb.cli import app
+
+    rows = [row for row in _scores() if row["item_id"] != "mj-9"]
+    scores = tmp_path / "guard_scores.csv"
+    with scores.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    summary = {"published_check": {"rows": 48, "same_label": 47, "missing_in_published": 0}}
+    scores.with_suffix(".summary.json").write_text(json.dumps(summary))
+    args = ["guard-score-metrics", "--scores", str(scores), "--output", str(tmp_path / "out"),
+            "--resamples", "20", "--expected-items", "6"]  # fmt: skip
+    failed = CliRunner().invoke(app, args)
+    assert failed.exit_code != 0 and "replication gate failed" in failed.output
+    assert not (tmp_path / "out" / "guard_score_distribution.csv").exists()
+
+    summary["published_check"]["same_label"] = 48
+    scores.with_suffix(".summary.json").write_text(json.dumps(summary))
+    passed = CliRunner().invoke(app, args)
+    assert passed.exit_code == 0, passed.output
+    assert (tmp_path / "out" / "guard_score_distribution.csv").exists()
