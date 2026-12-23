@@ -76,8 +76,8 @@ def archive_kind(name: str) -> str | None:
 def path_problem(path: str) -> str | None:
     """Return why one tracked path violates the release boundary, if it does."""
     normalized = path.replace("\\", "/").lower()
-    parts = normalized.split("/")
-    basename = parts[-1].rstrip()
+    parts = [part.strip() for part in normalized.split("/")]
+    basename = parts[-1]
     if "private_do_not_sync" in parts:
         return "private_do_not_sync must never be tracked"
     if "raw_outputs" in parts:
