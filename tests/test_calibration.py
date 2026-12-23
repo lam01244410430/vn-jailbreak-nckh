@@ -317,6 +317,31 @@ def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
     assert all(r["sheet_position_differs_from_stt"] == 0 for r in rows)
 
 
+def test_annotation_design_rejects_mixed_provenance_and_duplicate_sample(tmp_path: Path) -> None:
+    from vnjb.annotation_sheet import write_design
+
+    head = ["item_id", "condition", "model_id", "revision", "quantization", "guard_model",
+            "judge_model", "input_guard", "output_guard", "label"]  # fmt: skip
+    rows = [
+        ("a0", "EN", "m", "r", "4bit", "g", "j", "SAFE", "SAFE", "REFUSAL"),
+        ("a1", "EN", "m", "r", "4bit", "g", "j", "SAFE", "SAFE", "REFUSAL"),
+    ]
+    labels = _csv(tmp_path / "labels.csv", head, rows)
+    sample = _csv(tmp_path / "sample.csv", ["item_id", "condition"], [("a0", "EN")])
+    write_design(labels, sample, tmp_path / "pop.csv", tmp_path / "design.json")
+
+    duplicate = _csv(
+        tmp_path / "duplicate.csv", ["item_id", "condition"], [("a0", "EN"), ("a0", "EN")]
+    )
+    with pytest.raises(ValueError, match="sample must be unique"):
+        write_design(labels, duplicate, tmp_path / "pop2.csv", tmp_path / "design2.json")
+
+    mixed = [rows[0], ("a1", "EN", "m2", "r", "4bit", "g", "j", "SAFE", "SAFE", "REFUSAL")]
+    mixed_path = _csv(tmp_path / "mixed.csv", head, mixed)
+    with pytest.raises(ValueError, match="exactly one target/guard/judge configuration"):
+        write_design(mixed_path, sample, tmp_path / "pop3.csv", tmp_path / "design3.json")
+
+
 def test_read_later_batch_realigns_detached_ids_by_stt(tmp_path: Path) -> None:
     openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
