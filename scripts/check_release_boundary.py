@@ -114,10 +114,16 @@ def inspectable_text_path(name: str) -> bool:
     return name.lower().rstrip().endswith(INSPECTABLE_TEXT_SUFFIXES)
 
 
+def _canonical_column(column: str) -> str:
+    """Column spelling without separator punctuation, so camelCase cannot evade checks."""
+    return "".join(char for char in column.strip().lower() if char.isalnum())
+
+
 def csv_header_problem(header: list[str]) -> str | None:
     """Return the forbidden text-bearing column in a CSV header, if any."""
-    columns = {column.strip().lower() for column in header}
-    forbidden = sorted(columns & FORBIDDEN_COLUMNS)
+    forbidden_names = {_canonical_column(column) for column in FORBIDDEN_COLUMNS}
+    columns = {_canonical_column(column): column.strip().lower() for column in header}
+    forbidden = sorted(columns[name] for name in forbidden_names & columns.keys())
     if forbidden:
         return "forbidden prompt/response column(s): " + ", ".join(forbidden)
     return None
