@@ -73,6 +73,6 @@ Bảng E có hai phân tích:
 3. Đặt `run_full = True`, chạy hết: 2.520 prompt, in kết quả kiểm tra 2.520/2.520 rồi bốn bảng.
 4. Tải `results/guard_scores.csv`, `results/guard_scores.summary.json` và `results/tables/guard_score_*.csv` về. Các file này không chứa nội dung prompt. `guard_scores.csv` có điểm theo từng prompt nên giữ riêng tư, không commit (có trong `.gitignore`); repo chỉ giữ file tóm tắt và bốn bảng.
 
-Chạy lại bốn bảng trên CPU từ file điểm: `vnjb guard-score-metrics --scores data_labels/guard_scores.csv --output metrics` (khoảng 80 giây với 2.520 dòng trên máy dựng mã).
+Chạy lại bốn bảng trên CPU từ file điểm: `vnjb guard-score-metrics --scores data_labels/guard_scores.csv --output metrics` (khoảng 80 giây với 2.520 dòng trên máy dựng mã). `data_labels/guard_scores.summary.json` phải nằm cạnh file điểm; lệnh đọc summary đó và dừng ngay nếu gate công bố không đúng 2.520/2.520.
 
 Chi phí GPU chưa đo. Mỗi prompt cần một lượt giải mã tối đa 4 token, ít hơn nhiều so với bước guard của lượt chính (10 token cho cả đầu vào lẫn đầu ra), nhưng mình chưa có số phút để ghi.
