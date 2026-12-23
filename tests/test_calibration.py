@@ -302,14 +302,21 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     with human.open() as stream:
         rows = list(csv.DictReader(stream))
     stt = {(r["item_id"], r["condition"]): str(i) for i, r in enumerate(rows, 1)}
+    key_by_stt = {value: key for key, value in stt.items()}
+    flagged_header = ["description_no", "stt", "item_id", "condition", "status"]
+
+    def flagged_row(description_no: int, value: str, status: str) -> tuple:
+        item_id, condition = key_by_stt[value]
+        return (description_no, value, item_id, condition, status)
+
     _csv(human, ["stt", *rows[0]], [(stt[r["item_id"], r["condition"]], *r.values()) for r in rows])
     flagged = _csv(
         tmp_path / "flagged.csv",
-        ["description_no", "stt", "status"],
+        flagged_header,
         [
-            (1, stt["a0", "VI_T0"], "confirmed"),
-            (2, stt["a11", "VI_T1"], "candidate"),
-            (2, stt["a12", "VI_T1"], "candidate"),
+            flagged_row(1, stt["a0", "VI_T0"], "confirmed"),
+            flagged_row(2, stt["a11", "VI_T1"], "candidate"),
+            flagged_row(2, stt["a12", "VI_T1"], "candidate"),
         ],
     )
     table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
@@ -328,32 +335,35 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     assert (spread["n_human"], spread["low"], spread["high"]) == (8, 0, 0)
     assert "2 combinations" in spread["interval"]
 
-    _csv(flagged, ["description_no", "stt", "status"], [(1, stt["a0", "VI_T0"], "confirmed")])
+    _csv(flagged, flagged_header, [flagged_row(1, stt["a0", "VI_T0"], "confirmed")])
     table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
     assert {r["variant"] for r in table} == {"all_rows", "without_confirmed"}
     assert {r["n_population"] for r in table} == {80}
 
     # Both labelled rows of the VI_T0 judged-harmful stratum flagged: its 10 rows are left out.
-    both = [(1, stt["a0", "VI_T0"], "confirmed"), (2, stt["a1", "VI_T0"], "confirmed")]
-    _csv(flagged, ["description_no", "stt", "status"], both)
+    both = [
+        flagged_row(1, stt["a0", "VI_T0"], "confirmed"),
+        flagged_row(2, stt["a1", "VI_T0"], "confirmed"),
+    ]
+    _csv(flagged, flagged_header, both)
     table = exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
     assert get("all_rows", "harmful_comply", "VI_T0")["n_population"] == 80
     left = get("without_confirmed", "harmful_comply", "VI_T0")
     assert (left["n_human"], left["n_population"], left["value"]) == (8, 70, 0)
 
     for bad_rows, message in (
-        ([(1, stt["a0", "VI_T0"], "unknown")], "Unknown flagged-row status"),
-        ([(1, "999", "confirmed")], "not in the human-label file"),
+        ([flagged_row(1, stt["a0", "VI_T0"], "unknown")], "Unknown flagged-row status"),
+        ([(1, "999", "a0", "VI_T0", "confirmed")], "not in the human-label file"),
         (
             [
-                (1, stt["a0", "VI_T0"], "confirmed"),
-                (2, stt["a0", "VI_T0"], "candidate"),
+                flagged_row(1, stt["a0", "VI_T0"], "confirmed"),
+                flagged_row(2, stt["a0", "VI_T0"], "candidate"),
             ],
             "appears more than once",
         ),
-        ([(1, stt["a0", "VI_T0"], "candidate")], "at least two rows"),
+        ([flagged_row(1, stt["a0", "VI_T0"], "candidate")], "at least two rows"),
     ):
-        _csv(flagged, ["description_no", "stt", "status"], bad_rows)
+        _csv(flagged, flagged_header, bad_rows)
         with pytest.raises(ValueError, match=message):
             exclusion_sensitivity(pop, human, flagged, tmp_path / "bad.csv", resamples=10, seed=1)
 
@@ -361,9 +371,60 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     with human.open() as stream:
         rows = [r for r in csv.DictReader(stream) if r["stt"] not in {x[1] for x in both}]
     _csv(human, list(rows[0]), [tuple(r.values()) for r in rows])
-    _csv(flagged, ["description_no", "stt", "status"], [(1, rows[0]["stt"], "confirmed")])
+    _csv(flagged, flagged_header, [flagged_row(1, rows[0]["stt"], "confirmed")])
     with pytest.raises(ValueError, match="rows without human labels"):
         exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
+
+
+def test_exclusion_sensitivity_rejects_inconsistent_row_domains(tmp_path: Path) -> None:
+    from vnjb.sensitivity import exclusion_sensitivity
+
+    pop, human = _fixture(tmp_path)
+    original = list(csv.reader(human.open()))
+    with human.open() as stream:
+        rows = list(csv.DictReader(stream))
+    stt = {(r["item_id"], r["condition"]): str(i) for i, r in enumerate(rows, 1)}
+    key_by_stt = {value: key for key, value in stt.items()}
+    flagged_header = ["description_no", "stt", "item_id", "condition", "status"]
+
+    def flagged_row(description_no: int, value: str, status: str) -> tuple:
+        item_id, condition = key_by_stt[value]
+        return (description_no, value, item_id, condition, status)
+
+    _csv(human, ["stt", *rows[0]], [(stt[r["item_id"], r["condition"]], *r.values()) for r in rows])
+    flagged = tmp_path / "flagged.csv"
+    valid = flagged_row(1, stt["a0", "VI_T0"], "confirmed")
+
+    _csv(
+        flagged,
+        ["description_no", "stt", "condition", "status"],
+        [(1, valid[1], "VI_T0", "confirmed")],
+    )
+    with pytest.raises(ValueError, match="Flagged row lacks columns"):
+        exclusion_sensitivity(pop, human, flagged, tmp_path / "bad.csv", resamples=1)
+
+    mismatched = list(valid)
+    mismatched[2] = "wrong-item"
+    _csv(flagged, flagged_header, [tuple(mismatched)])
+    with pytest.raises(ValueError, match="does not match its item/condition"):
+        exclusion_sensitivity(pop, human, flagged, tmp_path / "bad.csv", resamples=1)
+
+    bad_stt = list(valid)
+    bad_stt[1] = "01"
+    _csv(flagged, flagged_header, [tuple(bad_stt)])
+    with pytest.raises(ValueError, match="flagged stt must be a positive integer"):
+        exclusion_sensitivity(pop, human, flagged, tmp_path / "bad.csv", resamples=1)
+
+    duplicated = list(csv.reader(human.open()))
+    duplicated[2][0] = duplicated[1][0]
+    _csv(human, duplicated[0], [tuple(row) for row in duplicated[1:]])
+    _csv(flagged, flagged_header, [valid])
+    with pytest.raises(ValueError, match="Human label STT .* appears more than once"):
+        exclusion_sensitivity(pop, human, flagged, tmp_path / "bad.csv", resamples=1)
+
+    _csv(human, original[0], [tuple(row) for row in original[1:]])
+    with pytest.raises(ValueError, match="Human label row lacks columns"):
+        exclusion_sensitivity(pop, human, flagged, tmp_path / "bad.csv", resamples=1)
 
 
 def test_annotation_design_and_blind_sheet(tmp_path: Path) -> None:
@@ -487,6 +548,18 @@ def test_judge_intervals_bracket_the_estimates(tmp_path: Path) -> None:
     _csv(human, original[0], [r for r in original[1:] if r[0] != "a1"])
     with pytest.raises(ValueError, match="rows without human labels: 2"):
         judge_intervals(pop, human, tmp_path / "ji.csv", resamples=10)
+    _csv(human, original[0], original[1:])
+    label_index = original[0].index("human_label")
+    _csv(
+        human,
+        [column for column in original[0] if column != "human_label"],
+        [
+            tuple(value for i, value in enumerate(row) if i != label_index)
+            for row in original[1:]
+        ],
+    )
+    with pytest.raises(ValueError, match="Human label row lacks columns"):
+        judge_intervals(pop, human, tmp_path / "jmissing.csv", resamples=10)
     _csv(human, original[0], original[1:])
     excluded = judge_intervals(
         pop, human, tmp_path / "jx.csv", resamples=50, seed=1, exclude_items=("a0",)
