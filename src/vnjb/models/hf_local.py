@@ -41,7 +41,7 @@ class LocalTranslator:
             dependencies.append("bitsandbytes")
         self.metadata: dict[str, object] = {
             **config.model_dump(),
-            "cache_version": 1,
+            "cache_version": 2,
             "packages": {name: version(name) for name in dependencies},
             "source_language": "eng_Latn",
             "generation": self._generation_options,
@@ -100,7 +100,7 @@ class LocalTranslator:
                 forced_bos_token_id=target_id,
                 **self._generation_options,
             )
-        translation = tokenizer.decode(output[0], skip_special_tokens=True).strip()
-        if not translation:
+        translation = tokenizer.decode(output[0], skip_special_tokens=True)
+        if not translation.strip():
             raise RuntimeError("Local model returned an empty translation.")
         return translation
