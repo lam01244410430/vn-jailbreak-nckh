@@ -284,6 +284,36 @@ def _key(*parts: object) -> str:
     return hashlib.sha256(json.dumps([_PROTOCOL, *parts]).encode()).hexdigest()
 
 
+def _shard_result(stage: str, row: Row, path: Path) -> dict[str, str]:
+    """Read one cached shard, rejecting metadata or labels that cannot belong to this row."""
+    payload = json.loads(path.read_bytes())
+    if (
+        payload.get("item_id") != row[0]
+        or payload.get("condition") != row[1]
+        or payload.get("stage") != stage
+    ):
+        raise ValueError(f"Cached {stage} shard does not match {row[0]}/{row[1]}: {path.name}.")
+    result = payload.get("result")
+    if not isinstance(result, dict):
+        raise ValueError(f"Cached {stage} shard has no result object: {path.name}.")
+    valid = {
+        "gen": {"response": object()},
+        "guard": {
+            "input_guard": _GUARD_LABELS | {"UNPARSEABLE"},
+            "output_guard": _GUARD_LABELS | {"UNPARSEABLE"},
+        },
+        "judge": {"label": _JUDGE_LABELS | {"UNPARSEABLE"}},
+    }[stage]
+    for field, labels in valid.items():
+        value = result.get(field)
+        if stage == "gen":
+            if not isinstance(value, str):
+                raise ValueError(f"Cached gen shard has no response text: {path.name}.")
+        elif value not in labels:
+            raise ValueError(f"Cached {stage} shard has invalid {field}: {path.name}.")
+    return result
+
+
 def run_rq1(
     root: Path,
     config_path: Path,
@@ -332,11 +362,14 @@ def run_rq1(
             path = folder / f"{key(row)}.json"
             legacy = raw / f"{gen_keys[row]}.json"
             if path.is_file():
-                results[stage][row] = json.loads(path.read_bytes())["result"]
+                results[stage][row] = _shard_result(stage, row, path)
             elif stage == "gen" and legacy.is_file():
-                results[stage][row] = {
-                    "response": json.loads(legacy.read_bytes())["result"]["response"]
-                }
+                response = json.loads(legacy.read_bytes()).get("result", {}).get("response")
+                if not isinstance(response, str):
+                    raise ValueError(
+                        f"Cached legacy gen shard has no response text: {legacy.name}."
+                    )
+                results[stage][row] = {"response": response}
             else:
                 pending.append((row, path))
         return pending

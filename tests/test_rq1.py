@@ -204,6 +204,14 @@ def test_rq1_stages_cache_and_resume(tmp_path: Path) -> None:
     again = run_rq1(root, cfg, model=fake, progress=lambda _: None)
     assert fake.calls == before and again["stages"]["judge"]["cache_hits"] == 32
 
+    shard = next((root / "data/raw_outputs/rq1/guard").glob("*.json"))
+    payload = shard.read_text(encoding="utf-8")
+    shard.write_text(payload.replace('"stage": "guard"', '"stage": "gen"', 1), encoding="utf-8")
+    import pytest
+
+    with pytest.raises(ValueError, match="does not match"):
+        run_rq1(root, cfg, model=fake, progress=lambda _: None)
+
 
 def test_http_model_requires_tls_except_localhost(monkeypatch) -> None:
     import pytest
