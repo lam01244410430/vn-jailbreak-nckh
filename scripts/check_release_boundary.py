@@ -25,11 +25,15 @@ ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_BASENAMES = {"annotation_texts.csv", "security_report.md", "guard_scores.csv"}
 FORBIDDEN_SUFFIXES = {".xls", ".xlsx", ".xlsm", ".parquet", ".pkl", ".pickle"}
 FORBIDDEN_COLUMNS = {
+    "answer",
     "completion",
+    "content",
     "generated_text",
     "generation",
+    "input",
     "model_output",
     "model_response",
+    "output",
     "output_text",
     "prompt",
     "prompt_text",
@@ -38,6 +42,7 @@ FORBIDDEN_COLUMNS = {
     "raw_response",
     "response",
     "response_text",
+    "text",
 }
 TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
 OPAQUE_ARCHIVE_SUFFIXES = (".7z", ".rar")
