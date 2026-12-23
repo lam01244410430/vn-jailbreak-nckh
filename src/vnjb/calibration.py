@@ -178,6 +178,18 @@ def _design(
     population: list[dict[str, str]], human: list[dict[str, str]]
 ) -> tuple[dict[Key, int], dict[Key, list[str]]]:
     """Stratum sizes and the human labels drawn in each (condition, judge_label) stratum."""
+    population_keys = [(r["item_id"], r["condition"]) for r in population]
+    if not population_keys:
+        raise ValueError("Population is empty.")
+    if len(set(population_keys)) != len(population_keys):
+        raise ValueError("Population must be unique per (item_id, condition).")
+    for row in population:
+        if row["condition"] not in CONDITIONS:
+            raise ValueError(f"Unknown population condition {row['condition']!r}.")
+        if row["judge_label"] not in (*LABELS, "UNPARSEABLE"):
+            raise ValueError(f"Unknown population judge label {row['judge_label']!r}.")
+        if row["in_annotation_sample"] not in {"0", "1"}:
+            raise ValueError("in_annotation_sample must be '0' or '1'.")
     stratum_of = {(r["item_id"], r["condition"]): (r["condition"], r["judge_label"])
                   for r in population}  # fmt: skip
     sampled = {

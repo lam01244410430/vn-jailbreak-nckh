@@ -96,6 +96,33 @@ def test_drop_noted_and_validation(tmp_path: Path) -> None:
         calibrate(pop, human, tmp_path, resamples=50)
 
 
+def test_calibrate_rejects_malformed_population_structure(tmp_path: Path) -> None:
+    pop, human = _fixture(tmp_path)
+    with pop.open() as stream:
+        rows = list(csv.DictReader(stream))
+    header = list(rows[0])
+
+    def write(rows):
+        return _csv(pop, header, [tuple(row.values()) for row in rows])
+
+    duplicate = [*rows, dict(rows[0])]
+    write(duplicate)
+    with pytest.raises(ValueError, match="unique per"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+    unknown_label = [dict(row) for row in rows]
+    unknown_label[0]["judge_label"] = "UNKNOWN"
+    write(unknown_label)
+    with pytest.raises(ValueError, match="Unknown population judge label"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+    bad_flag = [dict(row) for row in rows]
+    bad_flag[0]["in_annotation_sample"] = "yes"
+    write(bad_flag)
+    with pytest.raises(ValueError, match="in_annotation_sample"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+
 def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
     openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
