@@ -295,6 +295,18 @@ def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) ->
         read_xstest_review(path, both)
 
 
+def test_candidate_spread_undefined_estimates_cannot_depend_on_order() -> None:
+    # Python's min/max propagate or skip NaN depending on which element comes first.
+    # Candidate-spread ranges therefore filter undefined estimates explicitly, like the bootstrap.
+    from vnjb.sensitivity import _defined_min_max
+
+    undefined = float("nan")
+    for values in ((undefined, 0.5, 0.25), (0.5, undefined, 0.25), (0.25, 0.5, undefined)):
+        assert _defined_min_max(list(values)) == (0.25, 0.5, 1)
+    low, high, undefined_count = _defined_min_max([undefined, undefined])
+    assert low != low and high != high and undefined_count == 2
+
+
 def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     from vnjb.sensitivity import exclusion_sensitivity
 
