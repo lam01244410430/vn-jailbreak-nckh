@@ -89,9 +89,10 @@ Hai lệnh kiểm tra chung, đều chỉ ghi vào thư mục tạm:
 ```bash
 python scripts/check_reproducibility.py        # các bảng/mẫu nhanh, cũng chạy trong CI
 python scripts/check_reproducibility.py --full # thêm các bảng bootstrap mất nhiều phút
+python scripts/check_reproducibility.py --jobs 1 # chạy tuần tự khi cần giới hạn CPU hoặc gỡ lỗi
 ```
 
-Với `seallms_sampling_design.json`, checker so phần tính toán lõi; các trường provenance được bổ sung khi curation (`command`, `seed`, `sheet_order_seed`, `source_prompts_parquet_sha256`) không phải output trực tiếp của `vnjb annotation-design`. Các file 442 dòng được so theo nghĩa CSV với dung sai số học rất nhỏ thay vì byte, vì file gốc có khác biệt định dạng float/chữ số cuối từ trước khi lệnh tái lập được chuẩn hoá; mọi CSV còn lại vẫn so byte.
+Checker regenerate các lệnh độc lập song song, mặc định tối đa 4 tiến trình; mọi output vẫn ghi vào thư mục tạm riêng theo lệnh và được so theo thứ tự cố định, nên kết quả so sánh không đổi. Với `seallms_sampling_design.json`, checker so phần tính toán lõi; các trường provenance được bổ sung khi curation (`command`, `seed`, `sheet_order_seed`, `source_prompts_parquet_sha256`) không phải output trực tiếp của `vnjb annotation-design`. Các file 442 dòng được so theo nghĩa CSV với dung sai số học rất nhỏ thay vì byte, vì file gốc có khác biệt định dạng float/chữ số cuối từ trước khi lệnh tái lập được chuẩn hoá; mọi CSV còn lại vẫn so byte.
 
 | Bảng | File trong `metrics/` | Mức | Lệnh |
 |---|---|---|---|

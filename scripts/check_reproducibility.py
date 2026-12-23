@@ -13,9 +13,11 @@ import argparse
 import csv
 import json
 import math
+import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -420,6 +422,22 @@ def _matches(generated: Path, committed: Path, committed_name: str) -> bool:
     return generated.read_bytes() == committed.read_bytes()
 
 
+def _run_check(
+    temp_root: Path, indexed: tuple[int, tuple[list[str], dict[str, str]]]
+) -> tuple[list[str], dict[str, str], Path, subprocess.CompletedProcess[str]]:
+    index, (arguments, filenames) = indexed
+    output = temp_root / str(index)
+    output.mkdir()
+    command = [
+        sys.executable,
+        "-m",
+        "vnjb.cli",
+        *[argument.format(out=output) for argument in arguments],
+    ]
+    result = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True)
+    return arguments, filenames, output, result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -427,28 +445,23 @@ def main() -> int:
         action="store_true",
         help="also regenerate the bootstrap tables that take minutes",
     )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=min(4, os.cpu_count() or 1),
+        help="parallel regeneration jobs (default: at most 4; use 1 for serial execution)",
+    )
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
     checks = [*_QUICK_CHECKS, *(_FULL_CHECKS if args.full else [])]
     mismatches: list[str] = []
     checked = 0
     with tempfile.TemporaryDirectory(prefix="vnjb-repro-") as temporary:
         temp_root = Path(temporary)
-        for index, (arguments, filenames) in enumerate(checks):
-            output = temp_root / str(index)
-            output.mkdir()
-            command = [
-                sys.executable,
-                "-m",
-                "vnjb.cli",
-                *[argument.format(out=output) for argument in arguments],
-            ]
-            result = subprocess.run(
-                command,
-                cwd=ROOT,
-                check=False,
-                capture_output=True,
-                text=True,
-            )
+        with ThreadPoolExecutor(max_workers=min(args.jobs, len(checks))) as pool:
+            results = list(pool.map(lambda check: _run_check(temp_root, check), enumerate(checks)))
+        for arguments, filenames, output, result in results:
             if result.returncode:
                 print(result.stdout, end="")
                 print(result.stderr, end="", file=sys.stderr)
