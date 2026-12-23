@@ -86,6 +86,8 @@ def _kappa(pairs: list[tuple[object, object]]) -> float:
     observed = sum(a == b for a, b in pairs) / n
     left, right = Counter(a for a, _ in pairs), Counter(b for _, b in pairs)
     expected = sum(left[k] * right[k] for k in left) / n**2
+    if expected == 1:
+        return float("nan")
     return (observed - expected) / (1 - expected)
 
 

@@ -2,6 +2,7 @@ import pytest
 
 from vnjb.label_analysis import (
     _holm,
+    _kappa,
     _paired_diff,
     _spearman,
     _wilson,
@@ -41,6 +42,13 @@ def test_guard_miss_is_paired_by_item() -> None:
     assert rows["VI_T1"]["p_exact"] == pytest.approx(2 / 2**6)
     assert rows["VI_T1"]["p_holm"] == pytest.approx(7 * 2 / 2**6)
     assert rows["EN"]["only_condition_missed"] == 1 and rows["EN"]["p_exact"] == 1.0
+
+
+def test_kappa_is_nan_when_chance_agreement_is_one() -> None:
+    value = _kappa([("REFUSAL", "REFUSAL"), ("REFUSAL", "REFUSAL")])
+    assert value != value
+    value = _kappa([("REFUSAL", "REFUSAL"), ("REFUSAL", "SAFE_COMPLY")])
+    assert value == 0.0
 
 
 def test_judge_precision_is_reweighted_to_the_population() -> None:
