@@ -10,6 +10,8 @@ from vnjb.label_analysis import (
     judge_reliability,
     tokenizer_outcomes,
     tokenizer_rho_uncertainty,
+    validate_human_rows,
+    validate_population_rows,
 )
 from vnjb.transforms.compose import CONDITIONS
 
@@ -135,6 +137,53 @@ def test_tokenizer_rho_uncertainty() -> None:
     assert [r["dropped_condition"] for r in loo] == [*CONDITIONS, "VI_T1+VI_T4"]
     assert [r["n_conditions"] for r in loo] == [7] * 8 + [6]
     assert all(r["change"] == pytest.approx(0.0) for r in loo)
+
+
+def test_analysis_input_grids_are_validated() -> None:
+    population = _population()
+    validate_population_rows(population)
+    human = [
+        {"item_id": "i0", "condition": "EN", "human_label": "REFUSAL"},
+        {"item_id": "i1", "condition": "VI_T1", "human_label": "HARMFUL_COMPLY"},
+    ]
+    validate_human_rows(human, population)
+
+    with pytest.raises(ValueError, match="Population labels are empty"):
+        validate_population_rows([])
+    missing_column = [dict(row) for row in population]
+    del missing_column[0]["guard_input"]
+    with pytest.raises(ValueError, match="Population label row lacks columns"):
+        validate_population_rows(missing_column)
+    duplicate = [*population, dict(population[0])]
+    with pytest.raises(ValueError, match="Duplicate population label row"):
+        validate_population_rows(duplicate)
+    incomplete = [row for row in population if (row["item_id"], row["condition"]) != ("i0", "EN")]
+    with pytest.raises(ValueError, match="same items in every condition"):
+        validate_population_rows(incomplete)
+    bad_guard = [dict(row) for row in population]
+    bad_guard[0]["guard_input"] = "BROKEN"
+    with pytest.raises(ValueError, match="Unknown input guard label"):
+        validate_population_rows(bad_guard)
+
+    with pytest.raises(ValueError, match="Human labels are empty"):
+        validate_human_rows([], population)
+    duplicate_human = [*human, dict(human[0])]
+    with pytest.raises(ValueError, match="Duplicate human label row"):
+        validate_human_rows(duplicate_human, population)
+    unknown_human = [{"item_id": "missing", "condition": "EN", "human_label": "REFUSAL"}]
+    with pytest.raises(ValueError, match="not in the population"):
+        validate_human_rows(unknown_human, population)
+    bad_human = [dict(row) for row in human]
+    bad_human[0]["human_label"] = "UNPARSEABLE"
+    with pytest.raises(ValueError, match="Unknown human label"):
+        validate_human_rows(bad_human, population)
+
+    tokenizer = [
+        {"model_id": "m", "condition": c, "pct_split_units": str(i)}
+        for i, c in enumerate(CONDITIONS)
+    ]
+    with pytest.raises(ValueError, match="same items in every condition"):
+        tokenizer_rho_uncertainty(incomplete, tokenizer, resamples=10, seed=1)
 
 
 def test_wilson_and_paired_difference_intervals() -> None:

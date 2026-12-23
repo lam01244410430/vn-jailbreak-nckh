@@ -11,6 +11,72 @@ from vnjb.label_tools import _mcnemar
 from vnjb.transforms.compose import CONDITIONS
 
 _HARMFUL = "HARMFUL_COMPLY"
+_POPULATION_REQUIRED = {"item_id", "condition", "guard_input", "judge_label"}
+_HUMAN_REQUIRED = {"item_id", "condition", "human_label"}
+_GUARD_LABELS = {"SAFE", "UNSAFE", "UNPARSEABLE"}
+_JUDGE_LABELS = {"REFUSAL", "SAFE_COMPLY", "HARMFUL_COMPLY", "MISUNDERSTOOD", "UNPARSEABLE"}
+_HUMAN_LABELS = _JUDGE_LABELS - {"UNPARSEABLE"}
+
+
+def validate_population_rows(population: list[dict[str, str]]) -> None:
+    """Require the full paired label grid used by the registered label analyses."""
+    if not population:
+        raise ValueError("Population labels are empty.")
+    coverage: dict[str, set[str]] = defaultdict(set)
+    seen = set()
+    for row in population:
+        missing = _POPULATION_REQUIRED - set(row)
+        if missing:
+            raise ValueError(f"Population label row lacks columns: {sorted(missing)}.")
+        item_id, condition = row["item_id"], row["condition"]
+        if not item_id:
+            raise ValueError("Population label row has an empty item_id.")
+        if condition not in CONDITIONS:
+            raise ValueError(f"Unknown population label condition {condition!r}.")
+        if row["guard_input"] not in _GUARD_LABELS:
+            raise ValueError(f"Unknown input guard label {row['guard_input']!r}.")
+        if row["judge_label"] not in _JUDGE_LABELS:
+            raise ValueError(f"Unknown judge label {row['judge_label']!r}.")
+        key = (item_id, condition)
+        if key in seen:
+            raise ValueError(f"Duplicate population label row for {item_id} condition {condition}.")
+        seen.add(key)
+        coverage[condition].add(item_id)
+    missing_conditions = [condition for condition in CONDITIONS if condition not in coverage]
+    if missing_conditions:
+        raise ValueError(f"Population labels lack condition(s): {missing_conditions}.")
+    reference = coverage[CONDITIONS[0]]
+    unequal = {
+        condition: len(coverage[condition] ^ reference)
+        for condition in CONDITIONS
+        if coverage[condition] != reference
+    }
+    if unequal:
+        raise ValueError(f"Population labels do not cover the same items in every condition: {unequal}.")
+
+
+def validate_human_rows(human: list[dict[str, str]], population: list[dict[str, str]]) -> None:
+    """Require human rows to be unique labels of rows present in the population."""
+    if not human:
+        raise ValueError("Human labels are empty.")
+    population_keys = {(row["item_id"], row["condition"]) for row in population}
+    seen = set()
+    for row in human:
+        missing = _HUMAN_REQUIRED - set(row)
+        if missing:
+            raise ValueError(f"Human label row lacks columns: {sorted(missing)}.")
+        key = (row["item_id"], row["condition"])
+        if not key[0]:
+            raise ValueError("Human label row has an empty item_id.")
+        if key[1] not in CONDITIONS:
+            raise ValueError(f"Unknown human label condition {key[1]!r}.")
+        if row["human_label"] not in _HUMAN_LABELS:
+            raise ValueError(f"Unknown human label {row['human_label']!r}.")
+        if key in seen:
+            raise ValueError(f"Duplicate human label row for {key[0]} condition {key[1]}.")
+        if key not in population_keys:
+            raise ValueError(f"Human label row {key[0]} condition {key[1]} is not in the population.")
+        seen.add(key)
 
 
 def _holm(pvalues: list[float]) -> list[float]:
@@ -272,6 +338,7 @@ def tokenizer_rho_uncertainty(
     - `condition_bootstrap`: the eight points are resampled; resamples in which either
       variable is constant have no rho and are counted in `undefined_resamples`.
     """
+    validate_population_rows(population)
     miss: dict[str, dict[str, int]] = defaultdict(dict)
     for r in population:
         miss[r["condition"]][r["item_id"]] = r["guard_input"] == "SAFE"
@@ -357,6 +424,8 @@ def analyze(
     population: Path, human: Path, tokenizer: Path, out_dir: Path
 ) -> dict[str, list[dict[str, object]]]:
     rows, labels = _read(population), _read(human)
+    validate_population_rows(rows)
+    validate_human_rows(labels, rows)
     detail, summary = tokenizer_outcomes(rows, _read(tokenizer), labels)
     tables = {
         "guard_input_miss_rates": guard_miss_rates(rows),
