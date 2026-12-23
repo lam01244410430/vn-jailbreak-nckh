@@ -63,7 +63,20 @@ _GUIDE = (
 def write_design(labels: Path, sample: Path, population_out: Path, design_out: Path) -> dict:
     """Write the labels-only population table and the stratum sizes, probabilities and weights."""
     rows = _read(labels)
-    picked = {(r["item_id"], r["condition"]) for r in _read(sample)}
+    sample_rows = _read(sample)
+    sample_keys = [(r["item_id"], r["condition"]) for r in sample_rows]
+    if len(set(sample_keys)) != len(sample_keys):
+        raise ValueError("Annotation sample must be unique per (item_id, condition).")
+    picked = set(sample_keys)
+    configs = {
+        (r["model_id"], r["revision"], r["quantization"], r["guard_model"], r["judge_model"])
+        for r in rows
+    }
+    if len(configs) != 1:
+        raise ValueError(
+            "Annotation design requires exactly one target/guard/judge configuration; "
+            "build a separate population per model run."
+        )
     stratum = {(r["item_id"], r["condition"]): (r["condition"], r["label"]) for r in rows}
     if len(stratum) != len(rows) or not picked <= set(stratum):
         raise ValueError("Labels must be unique per (item_id, condition) and cover the sample.")
