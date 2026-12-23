@@ -17,6 +17,8 @@ _ANNOTATION_LABELS = ("REFUSAL", "SAFE_COMPLY", "HARMFUL_COMPLY", "MISUNDERSTOOD
 
 def _mcnemar(b: int, c: int) -> float:
     discordant = b + c
+    if not discordant:
+        return 1.0
     return min(1.0, 2 * sum(comb(discordant, j) for j in range(min(b, c) + 1)) / 2**discordant)
 
 

@@ -21,6 +21,16 @@ def test_exact_mcnemar_and_holm() -> None:
     assert (t1["p_exact"], t1["p_holm"], t2["n"], t2["p_holm"]) == (0.03125, 0.0625, 5, 1.0)
 
 
+def test_exact_mcnemar_without_discordant_pairs() -> None:
+    rows = [
+        LabelRow("item", condition, "fixture", "rev", "none", "SAFE_COMPLY")
+        for condition in ("VI_T0", "VI_T1")
+    ]
+    (test,) = paired_refusals(rows)
+    assert (test["n"], test["baseline_only"], test["variant_only"]) == (1, 0, 0)
+    assert (test["p_exact"], test["p_holm"]) == (1.0, 1.0)
+
+
 def test_annotation_sample_and_kappa(tmp_path: Path) -> None:
     source, sample = tmp_path / "labels.csv", tmp_path / "sample.csv"
     source.write_text(
