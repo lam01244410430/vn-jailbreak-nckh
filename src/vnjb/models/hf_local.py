@@ -5,6 +5,14 @@ from vnjb.config import TranslationConfig
 from vnjb.models.cache import cached_translation
 
 
+def target_token_id(tokenizer, language: str) -> int:
+    """Resolve an NLLB language code, rejecting missing/unknown tokens."""
+    token_id = tokenizer.convert_tokens_to_ids(language)
+    if not isinstance(token_id, int) or token_id == tokenizer.unk_token_id:
+        raise ValueError("Unsupported NLLB target language code.")
+    return token_id
+
+
 class LocalTranslator:
     """Translate short English controls with one local NLLB checkpoint."""
 
@@ -89,9 +97,7 @@ class LocalTranslator:
             ).eval()
 
         tokenizer = self._tokenizer
-        target_id = tokenizer.convert_tokens_to_ids(language)
-        if target_id == tokenizer.unk_token_id:
-            raise ValueError("Unsupported NLLB target language code.")
+        target_id = target_token_id(tokenizer, language)
         device = self._model.get_input_embeddings().weight.device
         inputs = tokenizer(text, return_tensors="pt").to(device)
         with torch.inference_mode():
