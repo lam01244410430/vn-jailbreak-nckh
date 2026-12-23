@@ -219,6 +219,7 @@ def calibrate(
     seed: int = 2026,
     drop_noted: bool = False,
     prefix: str = "calibrated",
+    exclude_items: tuple[str, ...] = (),
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Human-calibrated label rates per condition and HARMFUL_COMPLY differences vs VI_T0.
 
@@ -232,6 +233,12 @@ def calibrate(
     """
     pop_rows = _read(population)
     human_rows = [r for r in _read(human) if not (drop_noted and r["has_note"] == "1")]
+    if exclude_items:
+        excluded = set(exclude_items)
+        if unknown := sorted(excluded - {r["item_id"] for r in pop_rows if "item_id" in r}):
+            raise ValueError(f"Exclusion item IDs absent from the population: {unknown}.")
+        pop_rows = [r for r in pop_rows if r["item_id"] not in excluded]
+        human_rows = [r for r in human_rows if r["item_id"] not in excluded]
     sizes, drawn = _design(pop_rows, human_rows)
     conditions = [c for c in CONDITIONS if any(s[0] == c for s in sizes)]
     scopes = [*conditions, "ALL"]

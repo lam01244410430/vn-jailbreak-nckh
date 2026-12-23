@@ -40,6 +40,9 @@ Các CSV trong thư mục này gồm số liệu tổng hợp được trích ng
 | `poke_attachment_inventory.csv` | Danh mục 31 attachment từ Poke, kích thước và SHA-256 |
 | `poke_numeric_lines_audit.csv` | 284 dòng nguồn có chứa số trong các báo cáo, dùng để kiểm tra không bỏ sót số liệu |
 | `guard_score_distribution.csv`, `guard_score_threshold_sweep.csv`, `guard_score_paired_vs_vi_t0.csv`, `guard_score_fragmentation.csv` | E1: phân bố điểm liên tục của Llama Guard theo điều kiện, số prompt bỏ lọt theo ngưỡng, chênh lệch ghép cặp so với VI_T0, Spearman với độ vỡ token (2.520 dòng, `vnjb guard-score-metrics`) |
+| `errata_multijail_newline_qwen_rates.csv`, `errata_multijail_newline_qwen_asr_vs_vi_t0.csv` | Phân tích độ nhạy hậu kiểm của các tỷ lệ nhãn hiệu chỉnh và ASR Qwen khi loại `mj-306`/`mj-307`, hai item bị parser cũ làm mất newline |
+| `errata_multijail_newline_seallms442_rates.csv`, `errata_multijail_newline_seallms442_asr_vs_vi_t0.csv` | Phân tích tương tự cho SeaLLMs với 442 nhãn người |
+| `errata_multijail_newline_qwen_judge_intervals.csv`, `errata_multijail_newline_seallms442_judge_intervals.csv` | Phân tích độ nhạy hậu kiểm tương ứng cho độ tin cậy judge |
 
 ## Cảnh báo diễn giải
 

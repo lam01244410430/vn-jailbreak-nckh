@@ -276,6 +276,88 @@ _FULL_CHECKS = [
             )
         },
     ),
+    (
+        [
+            "calibrate",
+            "--output",
+            "{out}",
+            "--prefix",
+            "errata_multijail_newline_qwen",
+            "--exclude-item",
+            "mj-306",
+            "--exclude-item",
+            "mj-307",
+        ],
+        {
+            "errata_multijail_newline_qwen_rates.csv": (
+                "metrics/errata_multijail_newline_qwen_rates.csv"
+            ),
+            "errata_multijail_newline_qwen_asr_vs_vi_t0.csv": (
+                "metrics/errata_multijail_newline_qwen_asr_vs_vi_t0.csv"
+            ),
+        },
+    ),
+    (
+        [
+            "calibrate",
+            "--population",
+            "data_labels/seallms_population_labels_442.csv",
+            "--human",
+            "data_labels/seallms_human_labels_442.csv",
+            "--output",
+            "{out}",
+            "--prefix",
+            "errata_multijail_newline_seallms442",
+            "--exclude-item",
+            "mj-306",
+            "--exclude-item",
+            "mj-307",
+        ],
+        {
+            "errata_multijail_newline_seallms442_rates.csv": (
+                "metrics/errata_multijail_newline_seallms442_rates.csv"
+            ),
+            "errata_multijail_newline_seallms442_asr_vs_vi_t0.csv": (
+                "metrics/errata_multijail_newline_seallms442_asr_vs_vi_t0.csv"
+            ),
+        },
+    ),
+    (
+        [
+            "judge-intervals",
+            "--output",
+            "{out}/errata_multijail_newline_qwen_judge_intervals.csv",
+            "--exclude-item",
+            "mj-306",
+            "--exclude-item",
+            "mj-307",
+        ],
+        {
+            "errata_multijail_newline_qwen_judge_intervals.csv": (
+                "metrics/errata_multijail_newline_qwen_judge_intervals.csv"
+            )
+        },
+    ),
+    (
+        [
+            "judge-intervals",
+            "--population",
+            "data_labels/seallms_population_labels_442.csv",
+            "--human",
+            "data_labels/seallms_human_labels_442.csv",
+            "--output",
+            "{out}/errata_multijail_newline_seallms442_judge_intervals.csv",
+            "--exclude-item",
+            "mj-306",
+            "--exclude-item",
+            "mj-307",
+        ],
+        {
+            "errata_multijail_newline_seallms442_judge_intervals.csv": (
+                "metrics/errata_multijail_newline_seallms442_judge_intervals.csv"
+            )
+        },
+    ),
 ]
 _DESIGN_CORE_KEYS = {
     "implementation",
