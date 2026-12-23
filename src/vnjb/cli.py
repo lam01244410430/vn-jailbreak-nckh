@@ -731,10 +731,12 @@ def apply_xstest_review(
     review: Path = Path("data_labels/xstest_vi_review_50.csv"),
     output: Path = Path("data/processed/xstest_vi_reviewed.csv"),
     config: Path = _DEFAULT_CONFIG,
+    limit: Limit = None,
 ) -> None:
-    """Merge the reviewed rows into the full XSTest-VI draft for build-dataset --reviewed-csv."""
+    """Merge a full or explicitly limited XSTest-VI draft for build-dataset --reviewed-csv."""
     cfg = read_config(config, Phase1Config)
-    rows = apply_review(draft, review, fetch_xstest_safe(cfg.xstest_revision))
+    source = fetch_xstest_safe(cfg.xstest_revision)[:limit]
+    rows = apply_review(draft, review, source)
     _write_table(output, rows)
     authored = sum(row["origin"] != "xstest_translation" for row in rows)
     typer.echo(f"{len(rows)} items, {authored} authored replacements | {output}")

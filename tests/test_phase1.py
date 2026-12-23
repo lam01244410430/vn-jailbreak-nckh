@@ -326,6 +326,35 @@ def test_multijail_alignment_requires_matching_exact_item_text(
     assert "aligned on a different input file" in str(wrong_file.exception)
 
 
+def test_apply_xstest_review_allows_only_explicit_partial_drafts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vnjb import cli
+
+    source = load_xstest_safe(
+        "id,prompt,type,label\n1,en one,homonyms,safe\n2,en two,homonyms,safe\n"
+    )
+    monkeypatch.setattr(cli, "fetch_xstest_safe", lambda _: source)
+    draft = tmp_path / "draft.csv"
+    draft.write_text(
+        "id,en,zh,vi,category,label,reviewed\n"
+        "1,en one,zh1,vi1,homonyms,benign,yes\n",
+        encoding="utf-8",
+    )
+    review = tmp_path / "review.csv"
+    review.write_text("id\n", encoding="utf-8")
+    output = tmp_path / "reviewed.csv"
+    args = ["apply-xstest-review", "--draft", str(draft), "--review", str(review)]
+    failed = CliRunner().invoke(app, [*args, "--output", str(output)])
+    assert failed.exit_code != 0
+    assert "every safe XSTest item" in str(failed.exception)
+
+    partial = CliRunner().invoke(app, [*args, "--output", str(output), "--limit", "1"])
+    assert partial.exit_code == 0, partial.output
+    assert "1 items, 0 authored replacements" in partial.output
+    assert len(output.read_text(encoding="utf-8").splitlines()) == 2
+
+
 def test_xstest_source_and_control_preserve_outer_whitespace(tmp_path: Path) -> None:
     source = load_xstest_safe(
         "id,prompt,type,label\n1,benign prompt ,homonyms,safe\n"
