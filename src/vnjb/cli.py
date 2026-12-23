@@ -356,12 +356,21 @@ def guard_scores(
     import hashlib
 
     from vnjb.calibration import _read
-    from vnjb.guard_score import GuardScorer, label_agreement, score_prompts
+    from vnjb.guard_score import (
+        GuardScorer,
+        label_agreement,
+        require_local_guard_backend,
+        score_prompts,
+    )
     from vnjb.rq1 import load_prompts
 
     cfg = read_config(config, Rq1Config)
     if cfg.guard.kind != "llama_guard":
         raise typer.BadParameter("The guard must be Llama Guard.")
+    try:
+        require_local_guard_backend(cfg)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
     prompts = (config.parent / cfg.prompts).resolve()
     rows = load_prompts(prompts, limit)
     model = _Models(cfg, None).get("guard", cfg.guard)
@@ -400,7 +409,12 @@ def normalise_guard(
     import hashlib
 
     from vnjb.calibration import _read
-    from vnjb.guard_score import GuardScorer, label_agreement, score_prompts
+    from vnjb.guard_score import (
+        GuardScorer,
+        label_agreement,
+        require_local_guard_backend,
+        score_prompts,
+    )
     from vnjb.normalise import normalise, reverse_rules
     from vnjb.normalise import normalise_guard as _normalise_guard
     from vnjb.rq1 import load_prompts
@@ -408,6 +422,10 @@ def normalise_guard(
     cfg = read_config(config, Rq1Config)
     if cfg.guard.kind != "llama_guard":
         raise typer.BadParameter("The guard must be Llama Guard.")
+    try:
+        require_local_guard_backend(cfg)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
     rules_file = phase1.parent / read_config(phase1, Phase1Config).teencode_rules
     reverse = reverse_rules(
         TypeAdapter(dict[str, list[str]]).validate_python(

@@ -131,6 +131,15 @@ def score_prompts(
     return out
 
 
+def require_local_guard_backend(config) -> None:
+    """Reject a score run whose verdict-logit reader would receive the HTTP target backend."""
+    if config.guard.model_id is None and config.backend != "hf_local":
+        raise ValueError(
+            "Guard logit scoring needs a local transformers guard; set guard.model_id "
+            "or use backend hf_local."
+        )
+
+
 def require_published_gate(summary: dict[str, object], expected_rows: int = 2520) -> None:
     """Enforce the registered replication gate before guard-score tables are computed."""
     check = summary.get("published_check")

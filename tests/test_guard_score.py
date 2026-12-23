@@ -2,6 +2,7 @@ from vnjb.guard_score import (
     _extract_step_logits,
     guard_score_tables,
     label_agreement,
+    require_local_guard_backend,
     require_published_gate,
     score_prompts,
     verdict,
@@ -224,3 +225,48 @@ def test_metrics_command_refuses_a_failed_replication_gate(tmp_path) -> None:
     passed = CliRunner().invoke(app, args)
     assert passed.exit_code == 0, passed.output
     assert (tmp_path / "out" / "guard_score_distribution.csv").exists()
+
+
+def test_require_local_guard_backend_rejects_http_target_without_a_separate_guard() -> None:
+    from pathlib import Path
+
+    from vnjb.rq1 import Rq1Config
+
+    base = {
+        "prompts": Path("prompts.parquet"),
+        "raw_outputs": Path("raw"),
+        "labels": Path("labels.csv"),
+        "model_id": "target",
+    }
+    require_local_guard_backend(Rq1Config(**base, backend="hf_local"))
+    require_local_guard_backend(
+        Rq1Config(**base, backend="openai_http", guard={"model_id": "guard"})
+    )
+    import pytest
+
+    with pytest.raises(ValueError, match="local transformers guard"):
+        require_local_guard_backend(Rq1Config(**base, backend="openai_http"))
+
+
+def test_score_commands_fail_clearly_when_the_guard_is_not_local(tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from vnjb.cli import app
+
+    config = tmp_path / "experiment.yaml"
+    config.write_text(
+        """prompts: missing.parquet
+raw_outputs: ../data/raw_outputs/rq1
+labels: ../results/labels.csv
+backend: openai_http
+model_id: target
+quantization: 4bit
+guard:
+  kind: llama_guard
+""",
+        encoding="utf-8",
+    )
+    for command in ("guard-scores", "normalise-guard"):
+        run = CliRunner().invoke(app, [command, "--config", str(config)])
+        assert run.exit_code != 0
+        assert "local transformers guard" in run.output
