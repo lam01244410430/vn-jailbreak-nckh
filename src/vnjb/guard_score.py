@@ -131,6 +131,21 @@ def score_prompts(
     return out
 
 
+def require_published_gate(summary: dict[str, object], expected_rows: int = 2520) -> None:
+    """Enforce the registered replication gate before guard-score tables are computed."""
+    check = summary.get("published_check")
+    if not isinstance(check, dict):
+        raise ValueError("The guard-score summary has no published_check gate result.")
+    rows, same = check.get("rows"), check.get("same_label")
+    missing = check.get("missing_in_published")
+    if rows != expected_rows or same != rows or missing != 0:
+        raise ValueError(
+            "The guard-score replication gate failed: "
+            f"same_label/rows is {same}/{rows}, expected {expected_rows}/{expected_rows}, "
+            f"missing_in_published is {missing}. Do not compute tables."
+        )
+
+
 def label_agreement(
     scores: Sequence[dict[str, object]], published: Sequence[dict[str, str]]
 ) -> dict[str, object]:

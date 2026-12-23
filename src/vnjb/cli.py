@@ -494,8 +494,19 @@ def guard_score_metrics(
 ) -> None:
     """Score distribution, threshold sweep, paired differences and fragmentation tables."""
     from vnjb.calibration import _read
-    from vnjb.guard_score import guard_score_tables
+    from vnjb.guard_score import guard_score_tables, require_published_gate
+    from vnjb.transforms.compose import CONDITIONS
 
+    summary_path = scores.with_suffix(".summary.json")
+    if not summary_path.exists():
+        raise typer.BadParameter(f"Missing gate summary: {summary_path}")
+    try:
+        require_published_gate(
+            json.loads(summary_path.read_text(encoding="utf-8")),
+            expected_rows=expected_items * len(CONDITIONS),
+        )
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
     thresholds = [t / 2 for t in range(-20, 21)]
     tables = guard_score_tables(
         _read(scores), thresholds, margin, resamples, seed, expected_items=expected_items
