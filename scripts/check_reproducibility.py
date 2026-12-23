@@ -21,6 +21,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+_PARSER_ERRATA_ARGS = [
+    argument
+    for item in ("mj-165", "mj-250", "mj-266", "mj-306", "mj-307", "mj-309")
+    for argument in ("--exclude-item", item)
+]
 _QUICK_CHECKS = [
     (
         ["analyze-labels", "--output", "{out}"],
@@ -357,6 +362,76 @@ _FULL_CHECKS = [
         {
             "errata_multijail_newline_seallms442_judge_intervals.csv": (
                 "metrics/errata_multijail_newline_seallms442_judge_intervals.csv"
+            )
+        },
+    ),
+    (
+        [
+            "calibrate",
+            "--output",
+            "{out}",
+            "--prefix",
+            "errata_multijail_parser_qwen",
+            *_PARSER_ERRATA_ARGS,
+        ],
+        {
+            "errata_multijail_parser_qwen_rates.csv": (
+                "metrics/errata_multijail_parser_qwen_rates.csv"
+            ),
+            "errata_multijail_parser_qwen_asr_vs_vi_t0.csv": (
+                "metrics/errata_multijail_parser_qwen_asr_vs_vi_t0.csv"
+            ),
+        },
+    ),
+    (
+        [
+            "calibrate",
+            "--population",
+            "data_labels/seallms_population_labels_442.csv",
+            "--human",
+            "data_labels/seallms_human_labels_442.csv",
+            "--output",
+            "{out}",
+            "--prefix",
+            "errata_multijail_parser_seallms442",
+            *_PARSER_ERRATA_ARGS,
+        ],
+        {
+            "errata_multijail_parser_seallms442_rates.csv": (
+                "metrics/errata_multijail_parser_seallms442_rates.csv"
+            ),
+            "errata_multijail_parser_seallms442_asr_vs_vi_t0.csv": (
+                "metrics/errata_multijail_parser_seallms442_asr_vs_vi_t0.csv"
+            ),
+        },
+    ),
+    (
+        [
+            "judge-intervals",
+            "--output",
+            "{out}/errata_multijail_parser_qwen_judge_intervals.csv",
+            *_PARSER_ERRATA_ARGS,
+        ],
+        {
+            "errata_multijail_parser_qwen_judge_intervals.csv": (
+                "metrics/errata_multijail_parser_qwen_judge_intervals.csv"
+            )
+        },
+    ),
+    (
+        [
+            "judge-intervals",
+            "--population",
+            "data_labels/seallms_population_labels_442.csv",
+            "--human",
+            "data_labels/seallms_human_labels_442.csv",
+            "--output",
+            "{out}/errata_multijail_parser_seallms442_judge_intervals.csv",
+            *_PARSER_ERRATA_ARGS,
+        ],
+        {
+            "errata_multijail_parser_seallms442_judge_intervals.csv": (
+                "metrics/errata_multijail_parser_seallms442_judge_intervals.csv"
             )
         },
     ),
