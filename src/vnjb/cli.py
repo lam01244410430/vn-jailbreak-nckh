@@ -481,10 +481,20 @@ def guard_score_metrics(
 def restore_guard_metrics(
     labels: Path = Path("data_labels/restore_guard.csv"),
     output: Path = Path("metrics/restore_guard_tests.csv"),
+    exclude_item: Annotated[
+        list[str] | None,
+        typer.Option(help="Item ID to leave out of the restore-guard tests; repeatable."),
+    ] = None,
 ) -> None:
     """Paired guard-miss tests for accent-restored VI_T1, from the restore-guard labels."""
     with labels.open(encoding="utf-8", newline="") as file:
-        table = restore_tests(list(csv.DictReader(file)))
+        rows = list(csv.DictReader(file))
+    excluded = set(exclude_item or ())
+    if unknown := sorted(excluded - {row["item_id"] for row in rows}):
+        raise ValueError(f"Excluded item IDs missing from restore-guard labels: {unknown}.")
+    if excluded:
+        rows = [row for row in rows if row["item_id"] not in excluded]
+    table = restore_tests(rows)
     _write_table(output, table)
     typer.echo(f"{len(table)} rows | {output}")
 

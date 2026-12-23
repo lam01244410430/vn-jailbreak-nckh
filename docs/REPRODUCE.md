@@ -61,6 +61,20 @@ Phân tích hậu kiểm chính loại hoàn toàn cả sáu item khỏi populat
 
 Các đại lượng HARMFUL_COMPLY trên thay đổi rất ít, nhưng không phải mọi nhãn phụ ổn định: ở tầng thưa VI_T3, tỷ lệ REFUSAL hiệu chỉnh đổi từ 0,389947 sang 0,326106 với Qwen và từ 0,637037 sang 0,585761 với SeaLLMs. Vì vậy không được dùng phân tích loại-trừ này để khẳng định các kết luận phụ về SAFE_COMPLY/REFUSAL/MISUNDERSTOOD không đổi. Muốn sửa đúng, cần build lại prompt bằng parser đã sửa rồi chạy lại guard/model/judge ở mức B; cho tới khi đó, metrics gốc phải được hiểu là đo trên các item bị lỗi định dạng nêu trên.
 
+### Errata 2026-12-23: accent restoration làm thay đổi whitespace
+
+Trước ngày 2026-12-23, `AccentRestorer` tách prompt bằng `.split()` rồi nối lại bằng một dấu cách, nên restored VI_T1 không chỉ khác ở dấu tiếng Việt mà còn bị nén whitespace lặp/newline. Trong cột `vi` của MultiJail đã ghim, item `49` có một nhóm hai dấu cách; item `306`/`307` có newline nội dung; item `165`/`250`/`266`/`309` có một dấu cách cuối; item `307` còn có một nhóm hai dấu cách không chứa newline. Do errata parser ở trên, whitespace newline/cuối đã bị thay đổi trước khi vào restorer. Lỗi nén whitespace của restorer chắc chắn ảnh hưởng thêm `mj-49`; phần chồng lấn ở `mj-307` không tách được chỉ bằng labels.
+
+Vì vậy phân tích hậu kiểm cho restore-guard loại bảo thủ cả bảy item `mj-49`, `mj-165`, `mj-250`, `mj-266`, `mj-306`, `mj-307`, `mj-309` (308/315 item còn lại). `metrics/restore_guard_tests.csv` gốc không được ghi đè; bảng sensitivity là `metrics/errata_restore_whitespace_tests.csv`. Kết quả chính khi loại bảy item:
+
+| Đại lượng, subset all | Gốc 315 item → loại bảy item |
+|---|---:|
+| Miss rate restored VI_T1 | 0,460317 → 0,461039 |
+| Restored − VI_T1 | −0,149206 → −0,146104 |
+| Restored − VI_T0 | 0,053968 → 0,051948 |
+
+Đây vẫn là phân tích loại-trừ hậu kiểm, không phải kết quả của prompt đúng. Muốn sửa đúng restore-guard, cần build lại input bằng parser đã sửa, chạy lại restorer giữ whitespace rồi chạy lại guard ở mức B.
+
 ## File dữ liệu trong repo
 
 Tất cả chỉ chứa ID, nhãn và số tổng hợp, không có prompt hay câu trả lời.
@@ -103,6 +117,7 @@ Checker regenerate các lệnh độc lập song song, mặc định tối đa 4
 | 2, 3 (bỏ 2 dòng có ghi chú) | `calibrated_drop_noted_*.csv` | A | `vnjb calibrate --output metrics --drop-noted --prefix calibrated_drop_noted` |
 | 4 | `guard_input_miss_rates.csv`, `guard_input_miss_vs_vi_t0.csv` | A | `vnjb analyze-labels` |
 | 5 | `restore_guard_tests.csv` | A | `vnjb restore-guard-metrics`. Nhãn đầu vào là mức B: `vnjb restore-guard` trên Kaggle |
+| Errata whitespace restore-guard | `errata_restore_whitespace_tests.csv` | A | `vnjb restore-guard-metrics --output <file>` + `--exclude-item` cho `mj-49`, `mj-165`, `mj-250`, `mj-266`, `mj-306`, `mj-307`, `mj-309` |
 | 6 | `judge_vs_human.csv` | A | `vnjb analyze-labels` |
 | 6 (khoảng tin cậy) | `judge_vs_human_intervals.csv` | A | `vnjb judge-intervals` |
 | 6 (đối chiếu ba bộ số) | `judge_reliability_reconciliation.csv` | C | Lập tay; bộ B cần bảng chấm xlsx riêng tư, bộ C trùng `judge_vs_human.csv` |
