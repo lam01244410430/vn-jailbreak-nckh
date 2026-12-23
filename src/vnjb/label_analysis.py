@@ -52,7 +52,10 @@ def validate_population_rows(population: list[dict[str, str]]) -> None:
         if coverage[condition] != reference
     }
     if unequal:
-        raise ValueError(f"Population labels do not cover the same items in every condition: {unequal}.")
+        raise ValueError(
+            "Population labels do not cover the same items in every condition: "
+            f"{unequal}."
+        )
 
 
 def validate_human_rows(human: list[dict[str, str]], population: list[dict[str, str]]) -> None:
@@ -75,7 +78,9 @@ def validate_human_rows(human: list[dict[str, str]], population: list[dict[str, 
         if key in seen:
             raise ValueError(f"Duplicate human label row for {key[0]} condition {key[1]}.")
         if key not in population_keys:
-            raise ValueError(f"Human label row {key[0]} condition {key[1]} is not in the population.")
+            raise ValueError(
+                f"Human label row {key[0]} condition {key[1]} is not in the population."
+            )
         seen.add(key)
 
 
