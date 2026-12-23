@@ -106,6 +106,8 @@ def archive_kind(name: str) -> str | None:
 
 def path_problem(path: str) -> str | None:
     """Return why one tracked path violates the release boundary, if it does."""
+    if any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in path):
+        return "non-printing path characters cannot be inspected"
     normalized = _normalized_path(path)
     parts = [part.strip() for part in normalized.split("/")]
     basename = parts[-1]
