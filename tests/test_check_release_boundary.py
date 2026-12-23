@@ -142,6 +142,15 @@ def test_release_boundary_fails_closed_on_non_utf8_and_reads_other_delimiters(
         for error in check_tracked_file(str(quoted_semicolon))
     )
 
+    comma_inside_semicolon = tmp_path / "comma-inside-semicolon.csv"
+    comma_inside_semicolon.write_text(
+        "item_id,note;response_text;label\n", encoding="utf-8"
+    )
+    assert any(
+        "response_text" in error
+        for error in check_tracked_file(str(comma_inside_semicolon))
+    )
+
     tabbed = tmp_path / "tabbed.csv"
     tabbed.write_text("item_id\tresponse_text\tlabel\n", encoding="utf-8")
     assert any("response_text" in error for error in check_tracked_file(str(tabbed)))
