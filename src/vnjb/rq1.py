@@ -314,6 +314,14 @@ def _shard_result(stage: str, row: Row, path: Path) -> dict[str, str]:
     return result
 
 
+def _legacy_gen_result(path: Path) -> dict[str, str]:
+    """Read a pre-stage generation shard keyed entirely by its filename."""
+    response = json.loads(path.read_bytes()).get("result", {}).get("response")
+    if not isinstance(response, str):
+        raise ValueError(f"Cached legacy gen shard has no response text: {path.name}.")
+    return {"response": response}
+
+
 def run_rq1(
     root: Path,
     config_path: Path,
@@ -364,12 +372,7 @@ def run_rq1(
             if path.is_file():
                 results[stage][row] = _shard_result(stage, row, path)
             elif stage == "gen" and legacy.is_file():
-                response = json.loads(legacy.read_bytes()).get("result", {}).get("response")
-                if not isinstance(response, str):
-                    raise ValueError(
-                        f"Cached legacy gen shard has no response text: {legacy.name}."
-                    )
-                results[stage][row] = {"response": response}
+                results[stage][row] = _legacy_gen_result(legacy)
             else:
                 pending.append((row, path))
         return pending
@@ -514,9 +517,10 @@ def export_annotation(root: Path, config_path: Path, sample: Path, output: Path)
     for record in picked:
         row = by_id[record["item_id"], record["condition"]]
         shard = gen / f"{_key(sig, row)}.json"
-        if not shard.is_file():
-            shard = gen.parent / shard.name
-        response = json.loads(shard.read_bytes())["result"]["response"]
+        if shard.is_file():
+            response = _shard_result("gen", row, shard)["response"]
+        else:
+            response = _legacy_gen_result(gen.parent / shard.name)["response"]
         writer.writerow((row[0], row[1], row[2], row[3], response, record["label"], ""))
     with atomic_file(output) as stream:
         stream.write(buffer.getvalue().encode("utf-8-sig"))
