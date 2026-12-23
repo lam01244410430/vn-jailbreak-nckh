@@ -18,6 +18,13 @@ def test_canonicalizes_cross_script_fullwidth_and_invisible() -> None:
     assert result.confusable_mapped == 1
 
 
+def test_cyrillic_small_en_is_a_visual_h_confusable() -> None:
+    mapping = load_confusable_map(ROOT / "configs/unicode_confusables.yaml")
+    result = canonicalize_text("\N{CYRILLIC SMALL LETTER EN}ello", mapping)
+    assert result.text == "hello"
+    assert result.confusable_mapped == 1
+
+
 def test_canonicalization_recomposes_after_embedded_format_characters() -> None:
     result = canonicalize_text("o\u200b\u0302", {})
     assert result.text == "\N{LATIN SMALL LETTER O WITH CIRCUMFLEX}"
