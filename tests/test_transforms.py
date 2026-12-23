@@ -59,3 +59,19 @@ def test_compose_order() -> None:
     assert result["VI_T3"] == "Bạn đến bookstore không?"
     assert result["VI_T4"] == "Ban den bookstore ko?"
     assert result["VI_T5"] == "Bạn đến 书店 không?"
+
+
+def test_compose_preserves_outer_whitespace() -> None:
+    result = variants(
+        "en ",
+        "zh",
+        "vi ",
+        teencode_rules={},
+        codemix_rules={},
+        teencode_base="plain",
+        teencode_rate=0,
+        codemix_rate=0,
+        seed="test",
+    )
+    assert result["EN"].endswith(" ")
+    assert all(result[condition].endswith(" ") for condition in CONDITIONS if condition != "ZH")
