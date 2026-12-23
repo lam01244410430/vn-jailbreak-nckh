@@ -131,6 +131,24 @@ def test_translation_cache_separates_languages_and_reuses_results(tmp_path: Path
         cached_translation(bad_dir, opts, "Book", "vie_Latn", generate)
 
 
+def test_nllb_target_language_rejects_missing_or_unknown_tokens() -> None:
+    from vnjb.models.hf_local import target_token_id
+
+    class Tokenizer:
+        unk_token_id = 3
+
+        def __init__(self, values):
+            self.values = values
+
+        def convert_tokens_to_ids(self, token):
+            return self.values.get(token)
+
+    assert target_token_id(Tokenizer({"vie_Latn": 10}), "vie_Latn") == 10
+    for values in ({"vie_Latn": None}, {"vie_Latn": 3}):
+        with pytest.raises(ValueError, match="Unsupported NLLB target language"):
+            target_token_id(Tokenizer(values), "vie_Latn")
+
+
 def test_model_smoke_uses_only_fixture_and_records_backend(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
