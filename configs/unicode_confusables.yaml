@@ -1,6 +1,8 @@
 # Initial explicit confusable map for defensive canonicalization.
 # NFKC already handles fullwidth and mathematical alphanumeric variants; this
 # map covers common Cyrillic/Greek lookalikes that normalization does not fold.
+# Where Unicode's confusable target is a non-ASCII small-capital letter, this
+# defensive ASCII-only map uses the nearest ordinary ASCII letter.
 "А": "A"
 "В": "B"
 "С": "C"
@@ -22,7 +24,7 @@
 "і": "i"
 "ј": "j"
 "м": "m"
-"н": "n"
+"н": "h"
 "о": "o"
 "р": "p"
 "х": "x"
