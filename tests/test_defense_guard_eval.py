@@ -326,6 +326,40 @@ def test_end_to_end_rejects_mismatched_guard_configuration(tmp_path: Path) -> No
         raise AssertionError("baseline/screen guard mismatch accepted")
 
 
+def test_end_to_end_rejects_label_domain_violations(tmp_path: Path) -> None:
+    import pytest
+
+    root, config = _repo(tmp_path)
+    run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
+    baseline = _write_baseline(root)
+    screen = root / "results/defense_guard_labels.csv"
+
+    def rewrite(path: Path, field: str, value: str) -> None:
+        with path.open(encoding="utf-8", newline="") as file:
+            rows = list(csv.DictReader(file))
+            fieldnames = list(rows[0])
+        rows[0][field] = value
+        with path.open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    for path, field, value, match in (
+        (baseline, "item_id", "", "empty item_id"),
+        (baseline, "condition", "VI_TX", "Unknown baseline-label condition"),
+        (baseline, "quantization", "2bit", "Unknown baseline-label quantization"),
+        (baseline, "input_guard", "MAYBE", "Unknown baseline input_guard"),
+        (screen, "item_id", "", "empty item_id"),
+        (screen, "condition", "VI_TX", "Unknown screening-label condition"),
+        (screen, "quantization", "2bit", "Unknown screening-label quantization"),
+    ):
+        original = path.read_bytes()
+        rewrite(path, field, value)
+        with pytest.raises(ValueError, match=match):
+            end_to_end_tables(baseline, screen, tmp_path / "x")
+        path.write_bytes(original)
+
+
 def test_end_to_end_rejects_uncovered_baseline(tmp_path: Path) -> None:
     root, config = _repo(tmp_path)
     run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
