@@ -8,6 +8,7 @@ from random import Random
 
 from vnjb.label_tools import _mcnemar
 from vnjb.models.cache import atomic_file
+from vnjb.transforms.compose import CONDITIONS
 
 _REQUIRED = {
     "item_id",
@@ -61,6 +62,41 @@ def read_defense_labels(path: Path) -> list[dict[str, str]]:
         seen.add(key)
         if row["arm"] not in _ARMS or row["input_guard"] not in valid:
             raise ValueError("Unknown defense arm or input guard label.")
+        if row["condition"] not in CONDITIONS:
+            raise ValueError(f"Unknown defense-label condition {row['condition']!r}.")
+    coverage: dict[tuple[str, str, str], dict[str, dict[str, set[str]]]] = defaultdict(
+        lambda: defaultdict(lambda: defaultdict(set))
+    )
+    for row in rows:
+        config = (row["guard_model"], row["revision"], row["quantization"])
+        coverage[config][row["condition"]][row["item_id"]].add(row["arm"])
+    for config, by_condition in coverage.items():
+        missing_conditions = [c for c in CONDITIONS if c not in by_condition]
+        if missing_conditions:
+            raise ValueError(
+                f"Defense labels for {config} lack condition(s): {missing_conditions}."
+            )
+        reference = set(by_condition[CONDITIONS[0]])
+        unequal = {
+            c: len(set(by_condition[c]) ^ reference)
+            for c in CONDITIONS
+            if set(by_condition[c]) != reference
+        }
+        if unequal:
+            raise ValueError(
+                f"Defense labels for {config} do not cover the same items in every condition: "
+                f"{unequal} differing item/condition entries."
+            )
+        incomplete = sum(
+            len(arms) != len(_ARMS)
+            for items in by_condition.values()
+            for arms in items.values()
+        )
+        if incomplete:
+            raise ValueError(
+                f"Defense labels for {config} have {incomplete} item/condition keys "
+                "without every arm."
+            )
     return rows
 
 
