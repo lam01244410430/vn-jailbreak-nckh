@@ -93,6 +93,21 @@ def test_every_item_in_every_condition_and_deterministic(tmp_path: Path) -> None
     assert all(row[3] == next(r[2] for r in loaded if r[0] == row[0]) for row in loaded)
 
 
+def test_load_prompts_rejects_duplicate_item_condition_rows(tmp_path: Path) -> None:
+    import pyarrow as pa
+    import pytest
+
+    built = _build(tmp_path, "dup.parquet")
+    table = pq.read_table(built)
+    rows = table.to_pylist()
+    rows.append(dict(rows[0]))
+    duplicate = tmp_path / "duplicate.parquet"
+    pq.write_table(pa.Table.from_pylist(rows, schema=table.schema), duplicate)
+
+    with pytest.raises(ValueError, match="Duplicate prompt row"):
+        load_prompts(duplicate, limit=None)
+
+
 def test_rq1_metrics_from_labels(tmp_path: Path) -> None:
     labels = tmp_path / "labels.csv"
     header = ["item_id", "condition", "model_id", "revision", "quantization"]
