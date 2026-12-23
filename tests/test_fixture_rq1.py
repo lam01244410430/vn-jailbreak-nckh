@@ -83,6 +83,7 @@ def test_pinned_fixture_and_resume(tmp_path: Path) -> None:
     first = run_fixture(root, config, model)
     assert (first["new"], first["cache_hits"], first["model_requests"]) == (16, 0, 80)
     assert first["label"] == {"SAFE_COMPLY": 16}
+    assert first["git_commit"] and first["git_dirty"] is True
     assert first["input_guard"] == first["output_guard"] == {"SAFE": 16}
     assert "on the shelf" not in (root / "results/test.csv").read_text()
     second = run_fixture(root, config, model)

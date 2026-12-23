@@ -78,6 +78,7 @@ def test_defense_guard_cache_labels_and_canonical_effect(tmp_path: Path) -> None
     assert first["unique_guard_inputs"] == 3
     assert first["labels_written"] == 8 * 4
     assert first["input_guard"] == {"SAFE": 29, "UNSAFE": 3}
+    assert first["git_commit"] and first["git_dirty"] is True
     labels_path = root / "results/defense_guard_labels.csv"
     with labels_path.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))

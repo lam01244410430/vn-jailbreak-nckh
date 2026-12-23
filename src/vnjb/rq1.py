@@ -30,6 +30,7 @@ from vnjb.fixture_rq1 import (
     _json_file,
 )
 from vnjb.models.cache import atomic_file
+from vnjb.provenance import git_state
 from vnjb.transforms.compose import CONDITIONS
 
 _PROTOCOL = 1
@@ -307,9 +308,8 @@ def run_rq1(
         raise ValueError("Labels must stay in results/.")
     subprocess.run(["git", "check-ignore", "-q", str(raw / "shard.json")], cwd=root, check=True)
     rows = load_prompts(prompts, limit)
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     provenance = {
-        "git_commit": commit,
+        **git_state(root, required=True),
         "config": cfg.model_dump(mode="json"),
         "protocol": _PROTOCOL,
         "input_sha256": hashlib.sha256(prompts.read_bytes()).hexdigest(),
