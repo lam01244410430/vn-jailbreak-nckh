@@ -16,6 +16,16 @@ from vnjb.transforms.compose import CONDITIONS
 
 Messages = list[dict[str, str]]
 BASE = "VI_T0"
+
+
+def _sigmoid(value: float) -> float:
+    """Numerically stable logistic function for arbitrarily large logit differences."""
+    if value >= 0:
+        return 1 / (1 + exp(-value))
+    z = exp(value)
+    return z / (1 + z)
+
+
 STEPS = 4  # Llama Guard 3 may emit whitespace before the verdict token.
 
 
@@ -28,7 +38,7 @@ def verdict(
             score = unsafe[step] - safe[step]
             return {
                 "guard_score": score,
-                "p_unsafe": 1 / (1 + exp(-score)),
+                "p_unsafe": _sigmoid(score),
                 "guard_from_score": "UNSAFE" if token == ids[1] else "SAFE",
                 "verdict_step": step,
             }

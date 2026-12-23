@@ -58,6 +58,8 @@ def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem("labels.tsv")
     assert path_problem("tensor.npz")
     assert path_problem("analysis.sqlite3")
+    assert path_problem("notes.txt")
+    assert path_problem("notes.TXT ")
     assert path_problem(".env")
     assert path_problem("workbook.xlsx ")
     assert path_problem("labels.jsonl ")
@@ -244,23 +246,23 @@ def test_release_boundary_fails_closed_on_non_utf8_and_reads_other_delimiters(
     assert any("response_text" in error for error in check_tracked_file(str(tabbed)))
 
 
-def test_release_boundary_checks_renamed_csv_text_files(tmp_path: Path) -> None:
+def test_release_boundary_rejects_unstructured_text_files(tmp_path: Path) -> None:
     direct = tmp_path / "labels.txt"
-    direct.write_text("item_id,response_text,label\n", encoding="utf-8")
-    assert any("response_text" in error for error in check_tracked_file(str(direct)))
+    direct.write_text("item_id,label\n", encoding="utf-8")
+    assert any("unstructured text" in error for error in check_tracked_file(str(direct)))
 
     zip_path = tmp_path / "renamed.zip"
     with zipfile.ZipFile(zip_path, "w") as archive:
-        archive.writestr("snapshot/labels.txt", "item_id,prompt,label\n")
-    assert any("prompt" in error for error in check_tracked_file(str(zip_path)))
+        archive.writestr("snapshot/labels.txt", "item_id,label\n")
+    assert any("unstructured text" in error for error in check_tracked_file(str(zip_path)))
 
     tar_path = tmp_path / "renamed.tar.gz"
-    payload = b"item_id,prompt,label\n"
+    payload = b"item_id,label\n"
     with tarfile.open(tar_path, "w:gz") as archive:
         info = tarfile.TarInfo("snapshot/labels.txt")
         info.size = len(payload)
         archive.addfile(info, io.BytesIO(payload))
-    assert any("prompt" in error for error in check_tracked_file(str(tar_path)))
+    assert any("unstructured text" in error for error in check_tracked_file(str(tar_path)))
 
 
 def test_release_boundary_rejects_empty_csv_header(tmp_path: Path) -> None:
