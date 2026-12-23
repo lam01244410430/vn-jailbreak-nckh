@@ -6,6 +6,7 @@ again in the same session so the run can be checked against the published labels
 Only IDs, labels and word counts leave this module.
 """
 
+import re
 from collections.abc import Callable, Sequence
 
 from vnjb.transforms.diacritics import no_diacritics
@@ -15,6 +16,28 @@ RESTORER_ID = "peterhung/vietnamese-accent-marker-xlm-roberta"
 RESTORER_REVISION = "3c8f1900acd785594ba5ffbbf8079424a6a7503d"
 
 Texts = Callable[[Sequence[str]], list[str]]
+
+_WHITESPACE = re.compile(r"\s+")
+
+
+def _split_whitespace(text: str) -> tuple[list[str], list[int], list[str]]:
+    """Split text into pieces, keeping the positions and order of non-whitespace words."""
+    pieces = re.split(r"(\s+)", text)
+    positions = [
+        index for index, piece in enumerate(pieces) if piece and not piece.isspace()
+    ]
+    return pieces, positions, [pieces[index] for index in positions]
+
+
+def _merge_whitespace(pieces: list[str], positions: list[int], words: list[str]) -> str:
+    """Put restored words back into their original whitespace layout."""
+    if len(positions) != len(words):
+        raise ValueError("Restoration changed the word count before whitespace reassembly.")
+    out = list(pieces)
+    for position, word in zip(positions, words, strict=True):
+        out[position] = word
+    return "".join(out)
+
 
 
 def accent(word: str, tags: Sequence[str]) -> str:
@@ -49,7 +72,8 @@ class AccentRestorer:
     def __call__(self, texts: Sequence[str]) -> list[str]:
         out = []
         for offset in range(0, len(texts), self.batch_size):
-            words = [t.split() for t in texts[offset : offset + self.batch_size]]
+            prepared = [_split_whitespace(t) for t in texts[offset : offset + self.batch_size]]
+            words = [row_words for _, _, row_words in prepared]
             inputs = self.tokenizer(
                 words, is_split_into_words=True, padding=True, return_tensors="pt"
             )
@@ -58,12 +82,13 @@ class AccentRestorer:
             with self.torch.inference_mode():
                 logits = self.model(**inputs.to(self.model.device)).logits
             predicted = logits.argmax(dim=2).tolist()
-            for row, row_words in enumerate(words):
+            for row, (pieces, positions, row_words) in enumerate(prepared):
                 tags: list[list[str]] = [[] for _ in row_words]
                 for index, word in zip(predicted[row], inputs.word_ids(row), strict=True):
                     if word is not None:
                         tags[word].append(self.tags[index])
-                out.append(" ".join(accent(w, t) for w, t in zip(row_words, tags, strict=True)))
+                restored = [accent(w, t) for w, t in zip(row_words, tags, strict=True)]
+                out.append(_merge_whitespace(pieces, positions, restored))
         return out
 
 
@@ -80,6 +105,8 @@ def restore_guard(
         want, got = vi.split(), restored[i].split()
         if len(want) != len(got):
             raise ValueError(f"{item_id}: restoration changed the word count.")
+        if _WHITESPACE.findall(stripped[i]) != _WHITESPACE.findall(restored[i]):
+            raise ValueError(f"{item_id}: restoration changed the whitespace.")
         rows.append(
             {
                 "item_id": item_id,

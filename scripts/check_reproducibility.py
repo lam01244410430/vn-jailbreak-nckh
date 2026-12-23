@@ -69,6 +69,28 @@ _QUICK_CHECKS = [
     ),
     (
         [
+            "restore-guard-metrics",
+            "--output",
+            "{out}/errata_restore_whitespace_tests.csv",
+            "--exclude-item",
+            "mj-49",
+            "--exclude-item",
+            "mj-165",
+            "--exclude-item",
+            "mj-250",
+            "--exclude-item",
+            "mj-266",
+            "--exclude-item",
+            "mj-306",
+            "--exclude-item",
+            "mj-307",
+            "--exclude-item",
+            "mj-309",
+        ],
+        {"errata_restore_whitespace_tests.csv": "metrics/errata_restore_whitespace_tests.csv"},
+    ),
+    (
+        [
             "sample-for-annotation",
             "--labels",
             "data_labels/seallms_labels.csv",

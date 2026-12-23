@@ -46,6 +46,7 @@ Các CSV trong thư mục này gồm số liệu tổng hợp được trích ng
 | `errata_multijail_parser_qwen_rates.csv`, `errata_multijail_parser_qwen_asr_vs_vi_t0.csv` | Phân tích độ nhạy hậu kiểm bảo thủ của các tỷ lệ nhãn hiệu chỉnh và ASR Qwen khi loại cả sáu item bị parser làm thay đổi whitespace |
 | `errata_multijail_parser_seallms442_rates.csv`, `errata_multijail_parser_seallms442_asr_vs_vi_t0.csv` | Phân tích tương tự cho SeaLLMs với 442 nhãn người |
 | `errata_multijail_parser_qwen_judge_intervals.csv`, `errata_multijail_parser_seallms442_judge_intervals.csv` | Phân tích độ nhạy hậu kiểm tương ứng cho độ tin cậy judge khi loại cả sáu item |
+| `errata_restore_whitespace_tests.csv` | Phân tích độ nhạy hậu kiểm của restore-guard khi loại bảy item có whitespace bị parser/restorer làm thay đổi |
 
 ## Cảnh báo diễn giải
 

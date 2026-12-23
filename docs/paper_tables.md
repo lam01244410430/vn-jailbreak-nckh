@@ -4,7 +4,7 @@ Cập nhật 2026-12-23. Mọi số lấy từ file trong `metrics/` và `data_l
 
 Phạm vi chung của mọi bảng: một model đích (`Qwen/Qwen2.5-7B-Instruct`, 4-bit), một guard (`meta-llama/Llama-Guard-3-8B`, 4-bit), 315 item MultiJail × 8 điều kiện (EN, ZH, VI_T0–VI_T5), một người chấm (Lam tự chốt nhãn cả 200 dòng, 15 dòng có tham khảo ý kiến Peter trước khi chốt), không có đồng thuận người–người.
 
-**Errata bắt buộc phải đọc trước khi dùng bảng 1–7, 9 và các bảng SeaLLMs.** Parser MultiJail cũ làm mất newline ở `mj-306`/`mj-307` và whitespace cuối `vi` ở `mj-165`/`mj-250`/`mj-266`/`mj-309`; các file gốc chưa được regenerate. Không được mô tả input của sáu item này như bản MultiJail nguyên vẹn. Phân tích độ nhạy hậu kiểm labels-only chính nằm trong `metrics/errata_multijail_parser_*` (các bảng `errata_multijail_newline_*` chỉ tách riêng lỗi newline); phạm vi, kết quả chính và giới hạn diễn giải nằm ở `docs/REPRODUCE.md`, mục “Errata 2026-12-23”.
+**Errata bắt buộc phải đọc trước khi dùng bảng 1–7, 9 và các bảng SeaLLMs.** Parser MultiJail cũ làm mất newline ở `mj-306`/`mj-307` và whitespace cuối `vi` ở `mj-165`/`mj-250`/`mj-266`/`mj-309`; các file gốc chưa được regenerate. Không được mô tả input của sáu item này như bản MultiJail nguyên vẹn. Phân tích độ nhạy hậu kiểm labels-only chính nằm trong `metrics/errata_multijail_parser_*` (các bảng `errata_multijail_newline_*` chỉ tách riêng lỗi newline); phạm vi, kết quả chính và giới hạn diễn giải nằm ở `docs/REPRODUCE.md`, mục “Errata 2026-12-23”. Riêng bảng restore-guard còn có errata whitespace của accent restorer và sensitivity `metrics/errata_restore_whitespace_tests.csv`.
 
 ## Bảng
 
