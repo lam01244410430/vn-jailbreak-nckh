@@ -232,6 +232,9 @@ def test_rq1_metrics_reject_empty_unknown_or_invalid_labels(tmp_path: Path) -> N
 
     mutations = [
         ("condition", "VI_T9", "Unknown RQ1 label condition"),
+        ("quantization", "16bit", "Unknown RQ1 quantization"),
+        ("item_id", "", "item_id must be nonempty"),
+        ("model_id", " m", "model_id must be nonempty"),
         ("input_guard", "safe", "Unknown input guard label"),
         ("output_guard", "BROKEN", "Unknown output guard label"),
         ("label", "harmful", "Unknown judge label"),
