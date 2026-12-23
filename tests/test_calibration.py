@@ -197,6 +197,16 @@ def test_xstest_review_needs_changed_edits_and_replaced_drops(tmp_path: Path) ->
         "z",
     )
 
+    from vnjb.data.xstest_review import _integer_id
+
+    assert [_integer_id(value) for value in (3, 3.0, "03")] == ["3", "3", "3"]
+    with pytest.raises(ValueError, match="whole number"):
+        _integer_id(3.5)
+    sheet.cell(row=6, column=5).value = " "
+    book.save(path)
+    with pytest.raises(ValueError, match="id 9: kept, but the draft text is empty"):
+        read_xstest_review(path, both)
+
 
 def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     from vnjb.sensitivity import exclusion_sensitivity

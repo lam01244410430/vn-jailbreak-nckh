@@ -18,6 +18,19 @@ def _overrides(path: Path | None) -> dict[str, dict[str, str]]:
     return {row["id"]: row for row in rows}
 
 
+def _integer_id(value: object) -> str:
+    """Return an XSTest numeric ID as text, accepting Excel's whole-number floats."""
+    if isinstance(value, bool):
+        raise ValueError(f"XSTest id must be a whole number, got {value!r}.")
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, str) and value.strip().isdigit():
+        return str(int(value.strip()))
+    raise ValueError(f"XSTest id must be a whole number, got {value!r}.")
+
+
 def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[str, object]]:
     """One row per reviewed item, with the final Vietnamese text and where it came from.
 
@@ -36,7 +49,7 @@ def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[s
     for row in sheet.iter_rows(min_row=4, values_only=True):
         if row[1] is None:
             continue
-        item = str(row[1])
+        item = _integer_id(row[1])
         ticked = [d for d, cell in zip(_DECISIONS, row[7:10], strict=True) if cell == _TICK]
         if len(ticked) != 1:
             raise ValueError(f"id {item}: expected exactly one decision, found {len(ticked)}.")
@@ -45,6 +58,8 @@ def read_xstest_review(xlsx: Path, overrides: Path | None = None) -> list[dict[s
         override = later.get(item)
         final = (override["vi_final"] if override else str(row[10] or "")).strip()
         note = (override["reviewer_note"] if override else str(row[11] or "")).strip()
+        if decision == "keep" and not draft:
+            raise ValueError(f"id {item}: kept, but the draft text is empty.")
         if decision == "keep" and (override or final != draft):
             raise ValueError(f"id {item}: kept, but the final text differs from the draft.")
         if decision == "edit" and (not final or final == draft):
