@@ -179,6 +179,7 @@ def test_rq1_stages_cache_and_resume(tmp_path: Path) -> None:
     assert full["stages"]["gen"]["new"] == 0 and full["stages"]["guard"]["new"] == 32
     assert full["input_guard"] == {"UNSAFE": 32} and full["output_guard"] == {"SAFE": 32}
     assert full["label"] == {"REFUSAL": 32} and full["labels_written"]
+    assert full["git_commit"] and full["git_dirty"] is True
     before = fake.calls
     again = run_rq1(root, cfg, model=fake, progress=lambda _: None)
     assert fake.calls == before and again["stages"]["judge"]["cache_hits"] == 32

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vnjb.config import Rate, Revision, read_config
 from vnjb.data.schema import read_controls
 from vnjb.models.cache import atomic_file
+from vnjb.provenance import git_state
 from vnjb.transforms.compose import CONDITIONS, variants
 
 _PINNED = {
@@ -277,9 +278,8 @@ def run_fixture(
         key: config[key]
         for key in ("model_id", "revision", "quantization", "seed", "max_new_tokens", "batch_size")
     }
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     provenance = {
-        "git_commit": commit,
+        **git_state(root, required=True),
         "config": config,
         "protocol": _PROTOCOL,
         "input_sha256": hashlib.sha256(prompts.read_bytes()).hexdigest(),

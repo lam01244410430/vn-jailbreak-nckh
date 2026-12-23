@@ -18,6 +18,7 @@ from vnjb.config import Revision, read_config
 from vnjb.defense.canonicalize import Canonicalization, canonicalize_text, load_confusable_map
 from vnjb.fixture_rq1 import FixtureModel, _json_file
 from vnjb.models.cache import atomic_file
+from vnjb.provenance import git_state
 from vnjb.rq1 import Row, _guard_labels, _LocalModel, load_prompts
 from vnjb.transforms.diacritics import no_diacritics
 
@@ -113,9 +114,8 @@ def run_defense_guard(
     confusables = load_confusable_map(confusables_path)
     rows = load_prompts(prompts, limit)
     signature = _signature(cfg, confusables_sha256)
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     provenance = {
-        "git_commit": commit,
+        **git_state(root, required=True),
         "config": cfg.model_dump(mode="json"),
         "protocol": _DEFENSE_PROTOCOL,
         "input_sha256": hashlib.sha256(prompts.read_bytes()).hexdigest(),

@@ -1,7 +1,6 @@
 import hashlib
 import json
 import platform
-import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -11,6 +10,7 @@ import pyarrow.parquet as pq
 from vnjb.config import Phase1Config
 from vnjb.data.schema import Control
 from vnjb.models.cache import atomic_file
+from vnjb.provenance import git_state
 from vnjb.transforms.compose import variants
 
 _SCHEMA = pa.schema(
@@ -48,30 +48,9 @@ def provenance(
     limit: int | None,
     model: dict[str, object] | None,
 ) -> dict[str, object]:
-    dirty = None
-    try:
-        git = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=config_path.parent,
-            capture_output=True,
-            text=True,
-        )
-        commit = git.stdout.strip() if git.returncode == 0 else None
-        if commit is not None:
-            status = subprocess.run(
-                ["git", "--no-optional-locks", "status", "--porcelain"],
-                cwd=config_path.parent,
-                capture_output=True,
-                text=True,
-            )
-            if status.returncode == 0:
-                dirty = bool(status.stdout.strip())
-    except FileNotFoundError:
-        commit = None
     return {
         "config": config.model_dump(),
-        "git_commit": commit,
-        "git_dirty": dirty,
+        **git_state(config_path.parent),
         "python": platform.python_version(),
         "inputs_sha256": {
             name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in inputs.items()
