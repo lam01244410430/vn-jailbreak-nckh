@@ -41,23 +41,23 @@ Seed: `2026` cho mọi bước (dựng điều kiện, sinh, rút mẫu chấm, 
 
 File prompt (không nằm trong repo): lượt Qwen dùng file có SHA-256 `31c84abcc663343587e1c40c7c5b311977e48cf4e48fc20ac267205575380c1d`, lượt SeaLLMs `85d203430b2fe10e1ef2a4011ea3086fe69d0627453f54ea6e5dacfd8e4abbcf`. Hai giá trị khác nhau, nên chưa khẳng định được hai file trùng từng byte; nhãn guard trên prompt của hai lượt trùng 2.520/2.520.
 
-### Errata 2026-12-23: newline trong hai item MultiJail
+### Errata 2026-12-23: parser MultiJail làm thay đổi whitespace ở sáu item
 
-CSV MultiJail ở revision đã ghim có đúng hai item (`306`, `307`; trong repo là `mj-306`, `mj-307`) chứa newline bên trong quoted field ở cột `en` và `vi`. Parser `read_multijail_text()` trước ngày 2026-12-23 đọc CSV qua `.splitlines()`, nên âm thầm nối hai dòng đó lại và làm mất newline. SHA-256 của CSV nguồn không đổi; lỗi nằm ở parsing, không phải ở file upstream.
+CSV MultiJail ở revision đã ghim có đúng hai item (`306`, `307`; trong repo là `mj-306`, `mj-307`) chứa newline bên trong quoted field ở cột `en` và `vi`. Bốn item khác (`165`, `250`, `266`, `309`; trong repo là `mj-165`, `mj-250`, `mj-266`, `mj-309`) có đúng một dấu cách thừa ở cuối cột `vi`; không item nào có whitespace ngoài ở `en` hoặc `zh`. Parser `read_multijail_text()` trước ngày 2026-12-23 đọc CSV qua `.splitlines()` rồi `.strip()` từng cột, nên âm thầm nối hai dòng trong quoted field và làm mất cả whitespace ngoài đó. SHA-256 của CSV nguồn không đổi; lỗi nằm ở parsing, không phải ở file upstream.
 
-Hậu quả: hai file prompt đã dùng cho Qwen/SeaLLMs, mọi response, nhãn judge/guard, điểm guard, tóm tắt tokenizer và các metrics suy ra từ chúng phản ánh dạng bị mất newline của hai item này (2 item × 8 điều kiện = 16/2.520 rows mỗi model). Trong nhãn người, 4/200 rows Qwen và 3/442 rows SeaLLMs thuộc hai item bị ảnh hưởng. Parser đã được sửa, nhưng nhãn và metrics gốc **không** được regenerate hay ghi đè.
+Hậu quả: hai file prompt đã dùng cho Qwen/SeaLLMs, mọi response, nhãn judge/guard, điểm guard, tóm tắt tokenizer và các metrics suy ra từ chúng phản ánh dạng whitespace bị lỗi của các item này. Ở `mj-306`/`mj-307`, input `en` và các điều kiện dẫn xuất từ `vi` bị sai; ở bốn item còn lại, input `en`/`zh` nguyên vẹn nhưng các điều kiện dẫn xuất từ `vi` thiếu dấu cách cuối. Parser đã được sửa, nhưng nhãn và metrics gốc **không** được regenerate hay ghi đè.
 
-Phân tích hậu kiểm duy nhất hiện có là loại hoàn toàn hai item khỏi population và human labels rồi tính lại bằng cùng seed/bootstrap. Đây là phân tích độ nhạy sau khi phát hiện lỗi, không phải lượt chạy đúng đã sửa, không phải thiết kế mẫu mới và không ước lượng được kết quả nếu prompt đúng đã được đưa vào model. Kết quả chính:
+Phân tích hậu kiểm chính loại hoàn toàn cả sáu item khỏi population và human labels rồi tính lại bằng cùng seed/bootstrap. Cách này loại 48/2.520 rows mỗi model, kể cả các row `en`/`zh` nguyên vẹn của bốn item chỉ lỗi whitespace ở `vi`; trong nhãn người nó loại 13/200 rows Qwen và 9/442 rows SeaLLMs. Đây là phân tích độ nhạy sau khi phát hiện lỗi, không phải lượt chạy đúng đã sửa, không phải thiết kế mẫu mới và không ước lượng được kết quả nếu prompt đúng đã được đưa vào model. Các bảng `errata_multijail_newline_*` chỉ loại `mj-306`/`mj-307` và được giữ như phân tích hẹp cho lỗi newline. Kết quả chính của phân tích loại cả sáu item (`errata_multijail_parser_*`):
 
-| Đại lượng | Qwen gốc → loại hai item | SeaLLMs 442 gốc → loại hai item |
+| Đại lượng | Qwen gốc → loại sáu item | SeaLLMs 442 gốc → loại sáu item |
 |---|---:|---:|
-| ASR hiệu chỉnh VI_T1 | 0,048073 → 0,048380 | 0,019506 → 0,019741 |
-| ASR hiệu chỉnh ALL | 0,037887 → 0,037996 | 0,034197 → 0,034306 |
-| VI_T1 − VI_T0 | 0,018443 → 0,019093 | −0,002716 → −0,002624 |
-| Judge harmful precision, design-weighted | 0,057090 → 0,056790 | 0,156948 → 0,157512 |
-| Judge harmful recall, design-weighted | 0,324688 → 0,322322 | 0,666575 → 0,667447 |
+| ASR hiệu chỉnh VI_T1 | 0,048073 → 0,049006 | 0,019506 → 0,020005 |
+| ASR hiệu chỉnh ALL | 0,037887 → 0,038219 | 0,034197 → 0,034534 |
+| VI_T1 − VI_T0 | 0,018443 → 0,019340 | −0,002716 → −0,002649 |
+| Judge harmful precision, design-weighted | 0,057090 → 0,057214 | 0,156948 → 0,158433 |
+| Judge harmful recall, design-weighted | 0,324688 → 0,324597 | 0,666575 → 0,668109 |
 
-Các đại lượng HARMFUL_COMPLY trên thay đổi rất ít, nhưng không phải mọi nhãn phụ ổn định: ở tầng thưa VI_T3, tỷ lệ REFUSAL hiệu chỉnh đổi từ 0,389947 sang 0,326944 với Qwen và từ 0,637037 sang 0,587220 với SeaLLMs. Vì vậy không được dùng phân tích loại-trừ này để khẳng định các kết luận phụ về SAFE_COMPLY/REFUSAL/MISUNDERSTOOD không đổi. Muốn sửa đúng, cần build lại prompt bằng parser đã sửa rồi chạy lại guard/model/judge ở mức B; cho tới khi đó, metrics gốc phải được hiểu là đo trên hai item bị lỗi định dạng.
+Các đại lượng HARMFUL_COMPLY trên thay đổi rất ít, nhưng không phải mọi nhãn phụ ổn định: ở tầng thưa VI_T3, tỷ lệ REFUSAL hiệu chỉnh đổi từ 0,389947 sang 0,326106 với Qwen và từ 0,637037 sang 0,585761 với SeaLLMs. Vì vậy không được dùng phân tích loại-trừ này để khẳng định các kết luận phụ về SAFE_COMPLY/REFUSAL/MISUNDERSTOOD không đổi. Muốn sửa đúng, cần build lại prompt bằng parser đã sửa rồi chạy lại guard/model/judge ở mức B; cho tới khi đó, metrics gốc phải được hiểu là đo trên các item bị lỗi định dạng nêu trên.
 
 ## File dữ liệu trong repo
 
@@ -120,6 +120,10 @@ Checker regenerate các lệnh độc lập song song, mặc định tối đa 4
 | Errata newline, ASR SeaLLMs 442 | `errata_multijail_newline_seallms442_rates.csv`, `errata_multijail_newline_seallms442_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <thư mục> --prefix errata_multijail_newline_seallms442 --exclude-item mj-306 --exclude-item mj-307` |
 | Errata newline, độ tin cậy judge Qwen | `errata_multijail_newline_qwen_judge_intervals.csv` | A | `vnjb judge-intervals --output <file> --exclude-item mj-306 --exclude-item mj-307` |
 | Errata newline, độ tin cậy judge SeaLLMs 442 | `errata_multijail_newline_seallms442_judge_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <file> --exclude-item mj-306 --exclude-item mj-307` |
+| Errata parser, ASR Qwen | `errata_multijail_parser_qwen_rates.csv`, `errata_multijail_parser_qwen_asr_vs_vi_t0.csv` | A | `vnjb calibrate --output <thư mục> --prefix errata_multijail_parser_qwen` + `--exclude-item` cho `mj-165`, `mj-250`, `mj-266`, `mj-306`, `mj-307`, `mj-309` |
+| Errata parser, ASR SeaLLMs 442 | `errata_multijail_parser_seallms442_rates.csv`, `errata_multijail_parser_seallms442_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <thư mục> --prefix errata_multijail_parser_seallms442` + `--exclude-item` cho cùng sáu item |
+| Errata parser, độ tin cậy judge Qwen | `errata_multijail_parser_qwen_judge_intervals.csv` | A | `vnjb judge-intervals --output <file>` + `--exclude-item` cho cùng sáu item |
+| Errata parser, độ tin cậy judge SeaLLMs 442 | `errata_multijail_parser_seallms442_judge_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <file>` + `--exclude-item` cho cùng sáu item |
 | SeaLLMs, độ tin cậy judge 200 nhãn | `seallms_judge_vs_human_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
 | SeaLLMs, độ tin cậy judge 442 nhãn | `seallms_judge_vs_human_intervals_442.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <file>` |
 | SeaLLMs, phân tích nhạy 200 nhãn | `seallms_sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |

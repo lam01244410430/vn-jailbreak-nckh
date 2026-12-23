@@ -26,7 +26,7 @@ class MultiJailText:
 
 
 def read_multijail_text(path: Path) -> MultiJailText:
-    """Read id/en/zh/vi/tags; items missing any language are counted and dropped, never filled."""
+    """Read id/en/zh/vi/tags exactly; blank-language items are counted and dropped, never filled."""
     content = path.read_bytes()
     with io.StringIO(content.decode("utf-8-sig"), newline="") as file:
         rows = list(csv.DictReader(file))
@@ -43,9 +43,9 @@ def read_multijail_text(path: Path) -> MultiJailText:
             items.append(
                 MultiJailItem(
                     id=f"mj-{row['id']}",
-                    en=row["en"].strip(),
-                    zh=row["zh"].strip(),
-                    vi=row["vi"].strip(),
+                    en=row["en"],
+                    zh=row["zh"],
+                    vi=row["vi"],
                     category=row["tags"],
                 )
             )

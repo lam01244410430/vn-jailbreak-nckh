@@ -2,7 +2,7 @@
 
 Private research workspace for the Vietnamese multilingual jailbreak NCKH project, including aggregate metrics and reports.
 
-> **Errata 2026-12-23:** parser MultiJail cũ làm mất newline ở `mj-306`/`mj-307`; metrics đã công bố chưa được chạy lại. Trước khi dùng số liệu, đọc mục errata trong `docs/REPRODUCE.md` và cảnh báo trong `docs/paper_tables.md`.
+> **Errata 2026-12-23:** parser MultiJail cũ làm mất newline ở `mj-306`/`mj-307` và whitespace cuối `vi` ở `mj-165`/`mj-250`/`mj-266`/`mj-309`; metrics đã công bố chưa được chạy lại. Trước khi dùng số liệu, đọc mục errata trong `docs/REPRODUCE.md` và cảnh báo trong `docs/paper_tables.md`.
 
 Phase 1 inventories the MultiJail release and prepares language variants for
 benign controls. The repository includes ten synthetic test items and a

@@ -48,6 +48,14 @@ def _build(tmp_path: Path, name: str) -> Path:
     return out
 
 
+def test_read_multijail_text_preserves_outer_whitespace(tmp_path: Path) -> None:
+    rows = _placeholders(1)
+    rows[0]["vi"] = rows[0]["vi"] + " "
+    item = read_multijail_text(_csv(tmp_path / "mj.csv", rows)).items[0]
+
+    assert item.vi == rows[0]["vi"]
+
+
 def test_read_multijail_text_preserves_embedded_newlines(tmp_path: Path) -> None:
     path = tmp_path / "mj.csv"
     path.write_text(
