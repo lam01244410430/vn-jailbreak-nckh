@@ -570,7 +570,7 @@ Lượt Kaggle `vnjb-guard-scores-e1` bản 3 do Lam chạy (Tesla T4, mã ở c
 
 - **Cổng kiểm tra:** 2.520 dòng, 315 item × 8 điều kiện; nhãn suy từ điểm (điểm > 0 là UNSAFE) trùng nhãn `guard_input` đã công bố 2.520/2.520; 0 dòng UNPARSEABLE. Lượt thử 80 prompt (bản 2) trùng 80/80.
 - **File:** `data_labels/guard_scores.summary.json` và bốn bảng `metrics/guard_score_*.csv`. File điểm theo từng prompt (`data_labels/guard_scores.csv`: ID, điểm, số token, ký tự, từ) không nằm trong repo theo quyết định của Lam ngày 2026-12-22: `ETHICS.md` chỉ cho công bố ID, nhãn và chỉ số tổng hợp; file được giữ riêng tư và có trong `.gitignore`. `vnjb guard-score-metrics` chạy lại trên CPU cho bốn bảng trùng từng byte với bản Kaggle ghi.
-- **Bộ prompt:** notebook dựng lại prompt từ MultiJail bằng seed 2026, SHA-256 `a021751d…`, khác file của lượt Qwen (`31c84abc…`). Hai file không so được từng dòng vì file cũ không nằm trong repo; căn cứ để coi là cùng bộ prompt là nhãn guard trùng 2.520/2.520.
+- **Bộ prompt:** notebook dựng lại prompt từ MultiJail bằng seed 2026, SHA-256 `a021751d…`, khác file của lượt Qwen (`31c84abc…`). Hai file không so được từng dòng vì file cũ không nằm trong repo; nhãn guard trùng 2.520/2.520 là bằng chứng tương thích, không phải chứng minh hai file prompt giống nhau. Errata parser MultiJail ngày 2026-12-23 áp cho cả điểm E1; xem `docs/REPRODUCE.md` trước khi diễn giải.
 
 Phân bố điểm theo điều kiện (`guard_score_distribution.csv`; khoảng cách tới ngưỡng tính trong 1 đơn vị logit quanh ngưỡng 0):
 

@@ -158,3 +158,10 @@ def test_e1_within_item_fragmentation_table_matches_machine_readable_source() ->
                 f"{_comma(row['low'], 3)} đến {_comma(row['high'], 3)}",
             ]
             assert [_norm_minus(cell) for cell in cells[column : column + 2]] == expected
+
+def test_e1_prompt_provenance_does_not_overstate_identity() -> None:
+    text = _text()
+    assert "không phải chứng minh hai file prompt giống nhau" in text
+    assert "Errata parser MultiJail ngày 2026-12-23 áp cho cả điểm E1" in text
+    paper = (ROOT / "docs/paper_tables.md").read_text(encoding="utf-8")
+    assert "các bảng E1 `guard_score_*`" in paper
