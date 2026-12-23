@@ -10,6 +10,7 @@ from vnjb.restore_guard import (
     accent,
     restore_guard,
     restore_tests,
+    validate_restore_rows,
 )
 
 
@@ -88,6 +89,33 @@ def test_restore_tests_pairs_by_item_and_splits_by_restoration():
     assert table["fully_restored", "VI_T0"]["miss_rate_restored"] == 0.0
     assert table["partly_restored", "VI_T0"]["only_restored_missed"] == 2
     assert {r["subset"] for r in restore_tests(rows[:1])} == {"all", "fully_restored"}
+
+
+def test_validate_restore_rows_rejects_invalid_label_rows():
+    valid = {
+        "item_id": "mj-0",
+        "guard_vi_t0": "UNSAFE",
+        "guard_vi_t1": "SAFE",
+        "guard_vi_t1_restored": "UNSAFE",
+        "words": "2",
+        "words_restored": "1",
+    }
+    validate_restore_rows([valid])
+
+    for field, value, message in (
+        ("guard_vi_t1", "MAYBE", "Unknown restore-guard label"),
+        ("words", "0", "words must be a positive integer"),
+        ("words_restored", "3", "cannot exceed words"),
+        ("words_restored", "01", "words_restored must be a nonnegative integer"),
+    ):
+        row = {**valid, field: value}
+        with pytest.raises(ValueError, match=message):
+            validate_restore_rows([row])
+
+    with pytest.raises(ValueError, match="lacks columns"):
+        validate_restore_rows([{key: value for key, value in valid.items() if key != "words"}])
+    with pytest.raises(ValueError, match="Duplicate restore-guard row"):
+        validate_restore_rows([valid, dict(valid)])
 
 
 def test_restore_metrics_exclude_item(tmp_path):
