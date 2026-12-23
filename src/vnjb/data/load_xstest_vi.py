@@ -105,8 +105,8 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
         out = {
             "id": item.id,
             "en": item.en,
-            "zh": row["zh"].strip(),
-            "vi": row["vi"].strip(),
+            "zh": row["zh"],
+            "vi": row["vi"],
             "category": item.category,
             "label": "benign",
             "reviewed": "yes",
@@ -118,14 +118,14 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
         if fix is not None:
             if fix["category"] != item.category:
                 raise ValueError(f"id {item.id}: the review changes the category.")
-            out["vi"] = fix["vi_final"].strip()
+            out["vi"] = fix["vi_final"]
             if fix["origin"] == _AUTHORED:
-                out.update(en=fix["en"].strip(), zh=fix["zh_authored"].strip(), origin=_AUTHORED)
-                if not (out["en"] and out["zh"]):
+                out.update(en=fix["en"], zh=fix["zh_authored"], origin=_AUTHORED)
+                if not (out["en"].strip() and out["zh"].strip()):
                     blank.append(item.id)
             elif fix["en"] != item.en:
                 raise ValueError(f"id {item.id}: the review differs from the safe XSTest source.")
-        if not out["vi"] or not out["zh"]:
+        if not out["vi"].strip() or not out["zh"].strip():
             blank_text.append(item.id)
         result.append(out)
     if unreviewed:
