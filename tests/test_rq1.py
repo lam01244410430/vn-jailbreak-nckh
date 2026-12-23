@@ -108,6 +108,55 @@ def test_load_prompts_rejects_duplicate_item_condition_rows(tmp_path: Path) -> N
         load_prompts(duplicate, limit=None)
 
 
+def test_export_annotation_validates_cached_generation_shards(tmp_path: Path) -> None:
+    import json
+
+    import pytest
+
+    from vnjb.rq1 import Rq1Config, _key, _signature, export_annotation
+
+    prompts = _build(tmp_path, "prompts.parquet")
+    config = tmp_path / "rq1.yaml"
+    config.write_text(
+        "prompts: prompts.parquet\n"
+        "raw_outputs: raw\n"
+        "labels: labels.csv\n"
+        "model_id: target/model\n",
+        encoding="utf-8",
+    )
+    cfg = read_config(config, Rq1Config)
+    row = next(row for row in load_prompts(prompts, None) if row[:2] == ("mj-0", "EN"))
+    shard = tmp_path / "raw/gen" / f"{_key(_signature(cfg), row)}.json"
+    shard.parent.mkdir(parents=True)
+    payload = {
+        "result": {"response": "placeholder answer"},
+        "item_id": row[0],
+        "condition": row[1],
+        "stage": "gen",
+    }
+    shard.write_text(json.dumps(payload), encoding="utf-8")
+    sample = tmp_path / "sample.csv"
+    sample.write_text("item_id,condition,label\nmj-0,EN,SAFE_COMPLY\n", encoding="utf-8")
+    output = tmp_path / "data/raw_outputs/annotation.csv"
+    output.parent.mkdir(parents=True)
+
+    assert export_annotation(tmp_path, config, sample, output) == 1
+    assert "placeholder answer" in output.read_text(encoding="utf-8-sig")
+
+    payload["item_id"] = "copied-from-another-row"
+    shard.write_text(json.dumps(payload), encoding="utf-8")
+    output.unlink()
+    with pytest.raises(ValueError, match="Cached gen shard does not match"):
+        export_annotation(tmp_path, config, sample, output)
+    assert not output.exists()
+
+    shard.unlink()
+    legacy = tmp_path / "raw" / shard.name
+    legacy.write_text(json.dumps({"result": {"response": "legacy answer"}}), encoding="utf-8")
+    assert export_annotation(tmp_path, config, sample, output) == 1
+    assert "legacy answer" in output.read_text(encoding="utf-8-sig")
+
+
 def test_rq1_metrics_from_labels(tmp_path: Path) -> None:
     labels = tmp_path / "labels.csv"
     header = ["item_id", "condition", "model_id", "revision", "quantization"]
