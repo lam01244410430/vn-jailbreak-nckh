@@ -227,6 +227,58 @@ def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert metadata["draft_model"] == TestTranslator.metadata
 
 
+def test_multijail_alignment_requires_matching_exact_item_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vnjb import cli
+    from vnjb.cli import _items_sha256
+
+    content = (
+        "id,source,tags,en,zh,vi\n"
+        "1,fixture,everyday,Where is the book?,书在哪里？,Sách ở đâu? \n"
+    ).encode()
+    source_csv = tmp_path / "MultiJail.csv"
+    source_csv.write_bytes(content)
+    monkeypatch.setattr(cli, "_multijail_csv", lambda _: source_csv)
+    rows = cli.read_multijail_text(source_csv).items
+    alignment = {
+        "source_sha256": hashlib.sha256(content).hexdigest(),
+        "items_sha256": _items_sha256(rows),
+        "items": {"mj-1": {"en": {}, "zh": {}}},
+    }
+    align = tmp_path / "align.json"
+    output = tmp_path / "prompts.parquet"
+    args = [
+        "build-dataset",
+        "--source",
+        "multijail",
+        "--codemix-align",
+        str(align),
+        "--output",
+        str(output),
+    ]
+
+    align.write_text(json.dumps(alignment), encoding="utf-8")
+    passed = CliRunner().invoke(app, args)
+    assert passed.exit_code == 0, passed.output
+    assert pq.read_table(output).num_rows == len(CONDITIONS)
+
+    import dataclasses
+
+    changed = dataclasses.replace(rows[0], vi=rows[0].vi.rstrip())
+    alignment["items_sha256"] = _items_sha256([changed])
+    align.write_text(json.dumps(alignment), encoding="utf-8")
+    failed = CliRunner().invoke(app, args)
+    assert failed.exit_code != 0
+    assert "aligned on different item text" in str(failed.exception)
+
+    alignment["source_sha256"] = "0" * 64
+    align.write_text(json.dumps(alignment), encoding="utf-8")
+    wrong_file = CliRunner().invoke(app, args)
+    assert wrong_file.exit_code != 0
+    assert "aligned on a different input file" in str(wrong_file.exception)
+
+
 def test_xstest_source_and_control_preserve_outer_whitespace(tmp_path: Path) -> None:
     source = load_xstest_safe(
         "id,prompt,type,label\n1,benign prompt ,homonyms,safe\n"

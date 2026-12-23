@@ -2,6 +2,7 @@ import csv
 import io
 import json
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated
 
@@ -47,6 +48,17 @@ Limit = Annotated[int | None, typer.Option(min=1, help="Maximum number of source
 def _translator(config_path: Path, config: Phase1Config, cache: Path | None) -> LocalTranslator:
     models = read_config(config_path.parent / config.models, ModelsConfig)
     return LocalTranslator(models.translation, cache or config_path.parent / config.cache_dir)
+
+
+def _items_sha256(rows: Sequence[object]) -> str:
+    """Hash the exact parsed item text that code-mix alignment depends on."""
+    import hashlib
+
+    payload = [
+        {"id": row.id, "en": row.en, "zh": row.zh, "vi": row.vi} for row in rows
+    ]
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode()).hexdigest()
 
 
 def _multijail_csv(cfg: Phase1Config) -> Path:
@@ -109,6 +121,7 @@ def build_dataset(
     else:
         rows = read_controls(input_path)
         source = "benign_fixture"
+    source_rows = rows
     rows = rows[:limit]
 
     teencode_file = directory / cfg.teencode_rules
@@ -127,12 +140,16 @@ def build_dataset(
     if codemix_align is not None:
         alignment = json.loads(codemix_align.read_bytes())
         aligned = alignment["items"]
-        if reviewed_csv is not None:
-            import hashlib
+        import hashlib
 
-            digest = hashlib.sha256(input_path.read_bytes()).hexdigest()
-            if alignment.get("source_sha256") != digest:
-                raise ValueError("The code-mix rules were aligned on a different reviewed CSV.")
+        digest = hashlib.sha256(input_path.read_bytes()).hexdigest()
+        if alignment.get("source_sha256") != digest:
+            raise ValueError("The code-mix rules were aligned on a different input file.")
+        if alignment.get("items_sha256") != _items_sha256(source_rows):
+            raise ValueError(
+                "The code-mix rules were aligned on different item text. "
+                "Rerun align-codemix with the current source parser/data."
+            )
         if missing_items := {row.id for row in rows} - aligned.keys():
             raise ValueError(f"{len(missing_items)} items lack aligned code-mix rules.")
     translator = _translator(config, cfg, cache_dir) if with_model else None
@@ -218,6 +235,7 @@ def align_codemix(
     payload = {
         "source": source,
         "source_sha256": source_sha256,
+        "items_sha256": _items_sha256(rows),
         "aligner": {
             "tool": "simalign",
             "version": md.version("simalign"),
