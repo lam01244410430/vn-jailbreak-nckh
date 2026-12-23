@@ -38,6 +38,8 @@ def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem(".env")
     assert path_problem("workbook.xlsx ")
     assert path_problem("labels.jsonl ")
+    assert path_problem("data/raw_outputs /qwen.jsonl")
+    assert path_problem("private_do_not_sync\t/annotation_texts.csv")
 
 
 def test_release_boundary_accepts_labels_and_metrics_paths() -> None:
