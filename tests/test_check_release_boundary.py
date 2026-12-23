@@ -78,6 +78,8 @@ def test_release_boundary_rejects_prompt_response_columns() -> None:
     assert csv_header_problem(["item_id", "response_text"])
     assert csv_header_problem(["item_id", "rawOutput"])
     assert csv_header_problem(["item_id", "prompt-text"])
+    assert csv_header_problem(["item_id", "ｐｒｏｍｐｔ"])
+    assert csv_header_problem(["item_id", "ＲＡＷ＿ＯＵＴＰＵＴ"])
     assert csv_header_problem(["item_id", "human_label"]) is None
     assert csv_header_problem(["dataset", "prompts"]) is None
 
@@ -260,6 +262,15 @@ def test_release_boundary_rejects_prompt_response_json_keys(tmp_path: Path) -> N
     assert "forbidden prompt/response JSON key" in errors[0]
     assert "modelResponse" in errors[0]
     assert "redacted" not in errors[0]
+
+    compatibility = tmp_path / "compatibility.json"
+    compatibility.write_text(
+        '{"safe":{"ｍｏｄｅｌ＿ｒｅｓｐｏｎｓｅ":"redacted"}}',
+        encoding="utf-8",
+    )
+    compatibility_errors = check_tracked_file(str(compatibility))
+    assert len(compatibility_errors) == 1
+    assert "forbidden prompt/response JSON key" in compatibility_errors[0]
 
     allowed = tmp_path / "allowed.json"
     allowed.write_text(

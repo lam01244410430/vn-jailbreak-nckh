@@ -16,6 +16,7 @@ import os
 import stat
 import subprocess
 import tarfile
+import unicodedata
 import zipfile
 from pathlib import Path
 from typing import BinaryIO
@@ -131,8 +132,9 @@ def inspectable_json_path(name: str) -> bool:
 
 
 def _canonical_column(column: str) -> str:
-    """Column spelling without separator punctuation, so camelCase cannot evade checks."""
-    return "".join(char for char in column.strip().lower() if char.isalnum())
+    """Column spelling without separator punctuation or compatibility lookalikes."""
+    normalized = unicodedata.normalize("NFKC", column).strip().casefold()
+    return "".join(char for char in normalized if char.isalnum())
 
 
 def csv_header_problem(header: list[str]) -> str | None:
