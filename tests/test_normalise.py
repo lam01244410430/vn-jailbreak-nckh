@@ -63,6 +63,21 @@ def test_normalise_tables_apply_the_registered_criteria() -> None:
     assert change["VI_T2", "VI_T2 raw"]["mean_score_change"] == 0
 
 
+def test_normalise_tables_reject_incomplete_duplicate_or_unknown_coverage() -> None:
+    complete = _rows(4)
+    duplicate = [*complete, dict(complete[0])]
+    with pytest.raises(ValueError, match="Duplicate normalise-guard row"):
+        normalise_tables(duplicate, resamples=20, seed=1)
+
+    missing = [r for r in complete if not (r["item_id"] == "mj-0" and r["condition"] == "VI_T1")]
+    with pytest.raises(ValueError, match="do not cover the same items"):
+        normalise_tables(missing, resamples=20, seed=1)
+
+    unknown = [dict(r, condition="VI_T5") if i == 0 else r for i, r in enumerate(complete)]
+    with pytest.raises(ValueError, match="Unknown normalise-guard condition"):
+        normalise_tables(unknown, resamples=20, seed=1)
+
+
 def test_normalise_bootstrap_does_not_depend_on_unrelated_missing_scores() -> None:
     def score_row(rows: list[dict[str, str]]) -> dict[str, object]:
         changes = normalise_tables(rows, resamples=200, seed=1)["normalise_guard_score_changes"]

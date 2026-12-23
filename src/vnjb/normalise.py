@@ -148,10 +148,34 @@ def normalise_tables(
     """
     from vnjb.label_analysis import _holm, _wilson
 
-    by = {c: {r["item_id"]: r for r in rows if r["condition"] == c} for c in (CONTROL, *TREATED)}
-    items = sorted(set.intersection(*(set(v) for v in by.values())))
-    if not items:
+    expected = (CONTROL, *TREATED)
+    by: dict[str, dict[str, dict[str, str]]] = {}
+    for row in rows:
+        condition = row["condition"]
+        if condition not in expected:
+            raise ValueError(f"Unknown normalise-guard condition {condition!r}.")
+        condition_rows = by.setdefault(condition, {})
+        item_id = row["item_id"]
+        if item_id in condition_rows:
+            raise ValueError(
+                f"Duplicate normalise-guard row for item {item_id} condition {condition}."
+            )
+        condition_rows[item_id] = row
+    missing_conditions = [c for c in expected if c not in by]
+    if missing_conditions:
+        raise ValueError(f"No normalise-guard row for condition(s): {missing_conditions}.")
+    reference = set(by[CONTROL])
+    unequal = {
+        c: len(set(by[c]) ^ reference) for c in expected if set(by[c]) != reference
+    }
+    if unequal:
+        raise ValueError(
+            "Normalise-guard rows do not cover the same items in every condition: "
+            f"{unequal} differing item/condition entries."
+        )
+    if not reference:
         raise ValueError("No item has a row in every condition.")
+    items = sorted(reference)
     n = len(items)
 
     def column(condition: str, name: str) -> list[str]:
