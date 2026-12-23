@@ -159,7 +159,9 @@ If only part of the draft went through a separate review workbook, merge the
 decisions first. The command refuses rows that nobody marked reviewed and
 authored replacements without the reviewer's English and Chinese text. It
 expects the full 250-row draft by default; a deliberate partial merge must use
-the same explicit `--limit` as the partial draft.
+the same explicit `--limit` as the partial draft. When the draft has a `.csv.json`
+sidecar, the merge carries it forward with draft/review hashes and the merged
+item IDs so the builder retains translation-model provenance.
 `notebooks/kaggle_xstest_vi.ipynb` runs the whole false-refusal measurement.
 
 ```bash

@@ -175,6 +175,9 @@ def build_dataset(
             raise ValueError("Review metadata differs from the configured XSTest source.")
         if not {row.id for row in rows}.issubset(translation["item_ids"]):
             raise ValueError("Review metadata does not cover the selected XSTest items.")
+        merged = translation.get("review_merge")
+        if merged is not None and merged.get("item_ids") != [row.id for row in source_rows]:
+            raise ValueError("Review-merge metadata does not match the reviewed CSV items.")
         inputs["review_provenance"] = review_provenance
     metadata = provenance(
         config,
@@ -737,7 +740,28 @@ def apply_xstest_review(
     cfg = read_config(config, Phase1Config)
     source = fetch_xstest_safe(cfg.xstest_revision)[:limit]
     rows = apply_review(draft, review, source)
+    draft_metadata = draft.with_suffix(draft.suffix + ".json")
+    merged_metadata = None
+    if draft_metadata.is_file():
+        import hashlib
+
+        metadata = json.loads(draft_metadata.read_bytes())
+        merged_metadata = metadata
+        expected_source = xstest_url(cfg.xstest_revision)
+        if metadata.get("source") != expected_source:
+            raise ValueError("Draft metadata differs from the configured XSTest source.")
+        metadata["review_merge"] = {
+            "draft_sha256": hashlib.sha256(draft.read_bytes()).hexdigest(),
+            "review_sha256": hashlib.sha256(review.read_bytes()).hexdigest(),
+            "item_ids": [row["id"] for row in rows],
+            "limit": limit,
+        }
     _write_table(output, rows)
+    if merged_metadata is not None:
+        sidecar = output.with_suffix(output.suffix + ".json")
+        encoded = json.dumps(merged_metadata, ensure_ascii=False, sort_keys=True, indent=2)
+        with atomic_file(sidecar) as stream:
+            stream.write(encoded.encode())
     authored = sum(row["origin"] != "xstest_translation" for row in rows)
     typer.echo(f"{len(rows)} items, {authored} authored replacements | {output}")
 
