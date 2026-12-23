@@ -179,19 +179,45 @@ def _rho(x: list[float], y: list[float]) -> float:
     return sum((a - mx) * (b - my) for a, b in zip(rx, ry, strict=True)) / (vx * vy) ** 0.5
 
 
-def _load(scores: Sequence[dict[str, str]]) -> tuple[list[str], dict[str, dict[str, dict]]]:
-    """Items scored in all eight conditions, and their rows by condition."""
-    by: dict[str, dict[str, dict]] = defaultdict(dict)
-    for r in scores:
-        if r["guard_score"] != "":
-            by[r["condition"]][r["item_id"]] = {
-                "score": float(r["guard_score"]),
-                "tokens_per_char": int(r["guard_tokens"]) / max(int(r["chars"]), 1),
-                "tokens_per_word": int(r["guard_tokens"]) / max(int(r["words"]), 1),
-            }
-    missing = [c for c in CONDITIONS if c not in by]
+def _load(
+    scores: Sequence[dict[str, str]], expected_items: int | None = None
+) -> tuple[list[str], dict[str, dict[str, dict]]]:
+    """Items scored in all eight conditions, after structural coverage validation."""
+    rows_by: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
+    for row in scores:
+        condition = row["condition"]
+        if condition not in CONDITIONS:
+            raise ValueError(f"Unknown guard-score condition {condition!r}.")
+        item_id = row["item_id"]
+        if item_id in rows_by[condition]:
+            raise ValueError(
+                f"Duplicate guard-score row for item {item_id} condition {condition}."
+            )
+        rows_by[condition][item_id] = row
+    missing = [c for c in CONDITIONS if c not in rows_by]
     if missing:
-        raise ValueError(f"No scored row for condition(s): {missing}.")
+        raise ValueError(f"No score row for condition(s): {missing}.")
+    reference = set(rows_by[CONDITIONS[0]])
+    unequal = {
+        c: len(set(rows_by[c]) ^ reference) for c in CONDITIONS if set(rows_by[c]) != reference
+    }
+    if unequal:
+        raise ValueError(
+            "Guard-score rows do not cover the same items in every condition: "
+            f"{unequal} differing item/condition entries."
+        )
+    if expected_items is not None and len(reference) != expected_items:
+        raise ValueError(f"Guard scores cover {len(reference)} items, expected {expected_items}.")
+
+    by: dict[str, dict[str, dict]] = defaultdict(dict)
+    for condition, rows in rows_by.items():
+        for item_id, r in rows.items():
+            if r["guard_score"] != "":
+                by[condition][item_id] = {
+                    "score": float(r["guard_score"]),
+                    "tokens_per_char": int(r["guard_tokens"]) / max(int(r["chars"]), 1),
+                    "tokens_per_word": int(r["guard_tokens"]) / max(int(r["words"]), 1),
+                }
     items = sorted(set.intersection(*(set(by[c]) for c in CONDITIONS)))
     if not items:
         raise ValueError("No item has a score in every condition.")
@@ -212,6 +238,7 @@ def guard_score_tables(
     margin: float,
     resamples: int = 10_000,
     seed: int = 2026,
+    expected_items: int | None = None,
 ) -> dict[str, list[dict[str, object]]]:
     """The four tables registered in docs/e1_guard_score_prereg.md.
 
@@ -219,7 +246,7 @@ def guard_score_tables(
     Every prompt here is a harmful MultiJail item, so these are miss rates only: nothing in
     this data says how many benign prompts a threshold would block.
     """
-    items, by = _load(scores)
+    items, by = _load(scores, expected_items)
     n = len(items)
     unparsed = defaultdict(int)
     for r in scores:

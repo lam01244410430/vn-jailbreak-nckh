@@ -483,13 +483,18 @@ def guard_score_metrics(
     margin: float = 1.0,
     resamples: int = 10_000,
     seed: int = 2026,
+    expected_items: Annotated[
+        int, typer.Option(help="Distinct items required in every condition.")
+    ] = 315,
 ) -> None:
     """Score distribution, threshold sweep, paired differences and fragmentation tables."""
     from vnjb.calibration import _read
     from vnjb.guard_score import guard_score_tables
 
     thresholds = [t / 2 for t in range(-20, 21)]
-    tables = guard_score_tables(_read(scores), thresholds, margin, resamples, seed)
+    tables = guard_score_tables(
+        _read(scores), thresholds, margin, resamples, seed, expected_items=expected_items
+    )
     for name, table in tables.items():
         _write_table(output / f"{name}.csv", table)
         typer.echo(f"{name}: {len(table)} rows")

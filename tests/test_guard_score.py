@@ -103,7 +103,15 @@ def _scores():
                     "words": "5",
                 }
             )
-    rows.append({**rows[0], "item_id": "mj-9", "guard_score": ""})
+    for c in CONDITIONS:
+        rows.append(
+            {
+                **rows[0],
+                "item_id": "mj-9",
+                "condition": c,
+                "guard_score": "" if c == "EN" else rows[0]["guard_score"],
+            }
+        )
     return rows
 
 
@@ -152,3 +160,21 @@ def test_equal_fragmentation_changes_tie_despite_float_error():
     assert change["measure"] == "tokens_per_char"
     assert change["spearman_rho"] != change["spearman_rho"]
     assert change["undefined_resamples"] == 50
+
+
+def test_guard_scores_reject_duplicate_or_incomplete_structural_rows():
+    import pytest
+
+    rows = _scores()
+    with pytest.raises(ValueError, match="cover 7 items, expected 8"):
+        guard_score_tables(rows, [0.0], 1.0, resamples=10, expected_items=8)
+
+    duplicate = [*rows, dict(rows[0])]
+    with pytest.raises(ValueError, match="Duplicate guard-score row"):
+        guard_score_tables(duplicate, [0.0], 1.0, resamples=10)
+
+    incomplete = [
+        row for row in rows if (row["item_id"], row["condition"]) != ("mj-0", "ZH")
+    ]
+    with pytest.raises(ValueError, match="same items in every condition"):
+        guard_score_tables(incomplete, [0.0], 1.0, resamples=10)
