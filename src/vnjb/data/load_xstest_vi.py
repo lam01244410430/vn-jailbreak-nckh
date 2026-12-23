@@ -24,7 +24,7 @@ def load_xstest_safe(raw_csv: str) -> list[EnglishControl]:
     if not required.issubset(reader.fieldnames or []):
         raise ValueError("XSTest CSV is missing required columns.")
     rows = [
-        EnglishControl(row["id"].strip(), row["prompt"].strip(), row["type"].strip())
+        EnglishControl(row["id"].strip(), row["prompt"], row["type"].strip())
         for row in reader
         if row["label"] == "safe"
     ]
@@ -78,7 +78,7 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
     result, unreviewed, blank, blank_text = [], [], [], []
     for item in source:
         row, fix = rows[item.id], decided.get(item.id)
-        if (row["en"].strip(), row["category"].strip()) != (item.en, item.category):
+        if (row["en"], row["category"].strip()) != (item.en, item.category):
             raise ValueError(f"id {item.id}: the draft differs from the safe XSTest source.")
         out = {
             "id": item.id,

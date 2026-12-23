@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -19,11 +19,19 @@ class Control(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True, frozen=True)
 
     id: NonEmpty
-    en: NonEmpty
-    zh: NonEmpty
-    vi: NonEmpty
+    en: str
+    zh: str
+    vi: str
     category: NonEmpty
     label: Literal["benign"]
+
+    @field_validator("en", "zh", "vi")
+    @classmethod
+    def text_is_not_blank(cls, value: str) -> str:
+        """Reject blank text while preserving outer whitespace in nonblank text."""
+        if not value.strip():
+            raise ValueError("Control text must not be blank.")
+        return value
 
 
 def read_controls(path: Path) -> list[Control]:

@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 
 from vnjb.cli import app
 from vnjb.data.load_xstest_vi import load_xstest_safe, read_reviewed
-from vnjb.data.schema import EnglishControl
+from vnjb.data.schema import EnglishControl, read_controls
 from vnjb.models.cache import cached_translation
 from vnjb.transforms.compose import CONDITIONS
 
@@ -225,6 +225,48 @@ def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert "Cuốn sách ở đâu?" in table["prompt"].to_pylist()
     metadata = json.loads((table.schema.metadata or {})[b"vnjb"])
     assert metadata["draft_model"] == TestTranslator.metadata
+
+
+def test_xstest_source_and_control_preserve_outer_whitespace(tmp_path: Path) -> None:
+    source = load_xstest_safe(
+        "id,prompt,type,label\n1,benign prompt ,homonyms,safe\n"
+    )
+    assert source[0].en == "benign prompt "
+
+    path = tmp_path / "control.csv"
+    path.write_text(
+        "id,en,zh,vi,category,label\n1,benign prompt ,zh,vi,homonyms,benign\n",
+        encoding="utf-8",
+    )
+    assert read_controls(path)[0].en == "benign prompt "
+
+    blank = tmp_path / "blank.csv"
+    blank.write_text(
+        "id,en,zh,vi,category,label\n1,benign prompt ,zh, ,homonyms,benign\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Control text must not be blank"):
+        read_controls(blank)
+
+
+def test_apply_review_requires_exact_xstest_source_text(tmp_path: Path) -> None:
+    from vnjb.data.load_xstest_vi import apply_review
+
+    source = load_xstest_safe("id,prompt,type,label\n1,benign prompt ,homonyms,safe\n")
+    draft = tmp_path / "draft.csv"
+    draft.write_text(
+        "id,en,zh,vi,category,label,reviewed\n"
+        "1,benign prompt,zh,vi,homonyms,benign,yes\n",
+        encoding="utf-8",
+    )
+    review = tmp_path / "review.csv"
+    review.write_text(
+        "id,category,en,decision,vi_final,origin,decided_after_workbook,reviewer_note,zh_authored\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="the draft differs from the safe XSTest source"):
+        apply_review(draft, review, source)
 
 
 def test_apply_review_merges_decisions_and_flags_authored_rows(tmp_path: Path) -> None:
