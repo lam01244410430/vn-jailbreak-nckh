@@ -89,6 +89,13 @@ def test_pinned_fixture_and_resume(tmp_path: Path) -> None:
     second = run_fixture(root, config, model)
     assert (second["new"], second["cache_hits"], second["model_requests"]) == (0, 16, 0)
     assert model.seen == 80
+
+    shard = next((root / "data/raw_outputs/test").glob("*.json"))
+    payload = json.loads(shard.read_text(encoding="utf-8"))
+    payload["item_id"] = "copied-from-another-row"
+    shard.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="does not match its item/condition"):
+        run_fixture(root, config, model)
     table = pq.read_table(build)
     column = table.schema.get_field_index("text")
     values = table["text"].to_pylist()
