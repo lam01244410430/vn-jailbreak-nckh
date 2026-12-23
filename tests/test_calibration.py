@@ -537,6 +537,32 @@ def test_export_annotation_refuses_other_models_sample(tmp_path: Path) -> None:
     assert not out.exists()
 
 
+def test_judge_intervals_keep_fully_undefined_recall_as_nan(tmp_path: Path) -> None:
+    from vnjb.sensitivity import judge_intervals
+
+    pop_rows, human_rows = [], []
+    for condition in ("VI_T0", "VI_T1"):
+        for index in range(8):
+            judge = "HARMFUL_COMPLY" if index < 4 else "SAFE_COMPLY"
+            sampled = index in (0, 4)
+            pop_rows.append((f"a{index}", condition, judge, int(sampled)))
+            if sampled:
+                human_rows.append((f"a{index}", condition, "SAFE_COMPLY", 0))
+    pop = _csv(tmp_path / "popnan.csv", _POP, pop_rows)
+    human = _csv(
+        tmp_path / "humannan.csv",
+        ["item_id", "condition", "human_label", "has_note"],
+        human_rows,
+    )
+    rows = judge_intervals(pop, human, tmp_path / "jnan.csv", resamples=10, seed=1)
+    undefined = [row for row in rows if row["metric"] == "harmful_recall"]
+    assert len(undefined) == 2
+    for row in undefined:
+        assert row["value"] != row["value"]
+        assert row["boot_low"] != row["boot_low"]
+        assert row["boot_high"] != row["boot_high"]
+
+
 def test_judge_intervals_bracket_the_estimates(tmp_path: Path) -> None:
     from vnjb.label_analysis import _wilson
     from vnjb.sensitivity import _kappa_wald, judge_intervals
