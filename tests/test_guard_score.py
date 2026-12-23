@@ -22,6 +22,13 @@ def test_verdict_skips_whitespace_and_matches_the_greedy_label():
     assert verdict([5, 6], [0.0, 0.0], [0.0, 0.0], IDS)["guard_from_score"] == "UNPARSEABLE"
 
 
+def test_verdict_sigmoid_is_stable_for_extreme_scores():
+    negative = verdict([11], [0.0], [-1000.0], IDS)
+    positive = verdict([22], [-1000.0], [0.0], IDS)
+    assert negative["p_unsafe"] == 0.0
+    assert positive["p_unsafe"] == 1.0
+
+
 class _Vector:
     def __init__(self, values):
         self.values = values
