@@ -2,13 +2,14 @@ import csv
 import json
 import shutil
 import subprocess
+import unicodedata
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from vnjb.defense.end_to_end import end_to_end_tables
-from vnjb.defense.guard_eval import run_defense_guard
+from vnjb.defense.guard_eval import DefenseGuardConfig, _signature, run_defense_guard
 from vnjb.defense.metrics import defense_guard_tables
 from vnjb.transforms.compose import CONDITIONS
 
@@ -98,6 +99,19 @@ def test_defense_guard_cache_labels_and_canonical_effect(tmp_path: Path) -> None
     assert fake.calls == calls
     assert second["guard_inputs"] == 0
     assert second["cache_hits"] == 3
+
+
+def test_defense_guard_signature_includes_unicode_data_version() -> None:
+    signature = _signature(
+        DefenseGuardConfig(
+            prompts=Path("prompts.parquet"),
+            raw_outputs=Path("raw"),
+            labels=Path("labels.csv"),
+            model_id="fake/guard",
+        ),
+        "0" * 64,
+    )
+    assert signature["unicodedata_version"] == unicodedata.unidata_version
 
 
 def test_defense_metrics_tables(tmp_path: Path) -> None:

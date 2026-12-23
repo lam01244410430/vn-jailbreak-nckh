@@ -20,6 +20,8 @@ _REQUIRED = {
     "canonical_changed",
     "nfkc_changed",
     "invisible_removed",
+    "private_use_removed",
+    "unassigned_removed",
     "confusable_mapped",
 }
 _ARMS = ("raw", "unicode", "unicode_fold", "dual_or")
@@ -117,6 +119,8 @@ def defense_guard_tables(
                     "canonical_changed",
                     "nfkc_changed",
                     "invisible_removed",
+                    "private_use_removed",
+                    "unassigned_removed",
                     "confusable_mapped",
                 ):
                     values = [int(float(row[name])) for row in audits]

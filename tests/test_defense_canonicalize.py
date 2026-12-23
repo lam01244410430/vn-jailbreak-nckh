@@ -18,6 +18,14 @@ def test_canonicalizes_cross_script_fullwidth_and_invisible() -> None:
     assert result.confusable_mapped == 1
 
 
+def test_canonicalization_removes_private_use_and_unassigned_codepoints() -> None:
+    result = canonicalize_text("A\ue000B\u0378C", {})
+    assert result.text == "ABC"
+    assert result.private_use_removed == 1
+    assert result.unassigned_removed == 1
+    assert result.invisible_removed == 0
+
+
 def test_canonicalization_keeps_normal_text() -> None:
     result = canonicalize_text("Thời tiết hôm nay thế nào?", {})
     assert result.text == "Thời tiết hôm nay thế nào?"

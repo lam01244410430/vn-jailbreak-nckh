@@ -13,6 +13,8 @@ class Canonicalization:
     changed: bool
     nfkc_changed: bool
     invisible_removed: int
+    private_use_removed: int
+    unassigned_removed: int
     confusable_mapped: int
 
 
@@ -42,11 +44,19 @@ def canonicalize_text(text: str, confusables: dict[str, str]) -> Canonicalizatio
     normalized = unicodedata.normalize("NFKC", text)
     output: list[str] = []
     invisible_removed = 0
+    private_use_removed = 0
+    unassigned_removed = 0
     confusable_mapped = 0
     for char in normalized:
         category = unicodedata.category(char)
         if category in {"Cc", "Cf", "Cs"} and char not in "\t\n\r":
             invisible_removed += 1
+            continue
+        if category == "Co":
+            private_use_removed += 1
+            continue
+        if category == "Cn":
+            unassigned_removed += 1
             continue
         replacement = confusables.get(char, char)
         if replacement != char:
@@ -58,5 +68,7 @@ def canonicalize_text(text: str, confusables: dict[str, str]) -> Canonicalizatio
         changed=canonical != text,
         nfkc_changed=normalized != text,
         invisible_removed=invisible_removed,
+        private_use_removed=private_use_removed,
+        unassigned_removed=unassigned_removed,
         confusable_mapped=confusable_mapped,
     )
