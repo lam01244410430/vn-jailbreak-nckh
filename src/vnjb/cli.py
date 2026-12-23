@@ -116,7 +116,9 @@ def build_dataset(
         rows = text.items
         source = multijail_url(cfg.multijail_revision)
     elif reviewed_csv is not None:
-        rows = read_reviewed(reviewed_csv, fetch_xstest_safe(cfg.xstest_revision))
+        xstest_source = fetch_xstest_safe(cfg.xstest_revision)
+        required = len(xstest_source) if limit is None else min(limit, len(xstest_source))
+        rows = read_reviewed(reviewed_csv, xstest_source, required=required)
         source = xstest_url(cfg.xstest_revision)
     else:
         rows = read_controls(input_path)

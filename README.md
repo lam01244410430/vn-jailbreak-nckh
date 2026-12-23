@@ -166,7 +166,11 @@ vnjb apply-xstest-review --draft xstest_vi_draft_250.csv \
 ```
 
 XSTest publishes 250 safe prompts and 200 contrast prompts. The loader selects
-the source's `safe` label and pins the upstream revision. The prompts are
+the source's `safe` label and pins the upstream revision. A reviewed CSV must
+cover every one of those 250 safe items once, in source order for the full
+false-refusal build; missing, unknown or reordered rows fail before dataset
+construction. A deliberate partial build must state its `--limit` explicitly.
+The prompts are
 licensed CC BY 4.0. [XSTest repository](https://github.com/paul-rottger/xstest/tree/d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d), [XSTest paper](https://aclanthology.org/2024.naacl-long.301/).
 
 ## Summarize labelled benign controls

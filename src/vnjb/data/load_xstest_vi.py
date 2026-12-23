@@ -33,9 +33,31 @@ def load_xstest_safe(raw_csv: str) -> list[EnglishControl]:
     return rows
 
 
-def read_reviewed(path: Path, source: list[EnglishControl]) -> list[Control]:
+def read_reviewed(
+    path: Path, source: list[EnglishControl], *, required: int | None = None
+) -> list[Control]:
     """Rows marked origin=authored_replacement keep the XSTest id and category only."""
     rows = read_controls(path)
+    expected_order = [row.id for row in source]
+    actual_order = [row.id for row in rows]
+    is_prefix = actual_order == expected_order[: len(actual_order)]
+    if len(actual_order) > len(expected_order) or not is_prefix:
+        missing = sorted(set(expected_order) - set(actual_order))
+        extra = sorted(set(actual_order) - set(expected_order))
+        detail = []
+        if missing:
+            detail.append(f"IDs absent from the reviewed prefix include {missing[:10]}")
+        if extra:
+            detail.append(f"unknown IDs {extra[:10]}")
+        detail.append("reviewed rows must be a prefix of the safe-XSTest source order")
+        raise ValueError("Invalid reviewed XSTest coverage: " + "; ".join(detail) + ".")
+    needed = len(source) if required is None else required
+    if not 0 <= needed <= len(source):
+        raise ValueError("required must fit within the safe XSTest source.")
+    if len(rows) < needed:
+        raise ValueError(
+            f"Reviewed CSV has {len(rows)} safe XSTest rows, but this use requires {needed}."
+        )
     with path.open(encoding="utf-8-sig", newline="") as file:
         records = list(csv.DictReader(file))
     authored = {r["id"].strip() for r in records if r.get("origin") == _AUTHORED}
