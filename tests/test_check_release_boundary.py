@@ -249,6 +249,65 @@ def test_release_boundary_fails_closed_on_non_utf8_and_reads_other_delimiters(
     assert any("response_text" in error for error in check_tracked_file(str(tabbed)))
 
 
+def test_release_boundary_rejects_prompt_response_json_keys(tmp_path: Path) -> None:
+    direct = tmp_path / "summary.json"
+    direct.write_text(
+        '{"prompts_sha256":"abc","nested":{"modelResponse":"redacted"}}',
+        encoding="utf-8",
+    )
+    errors = check_tracked_file(str(direct))
+    assert len(errors) == 1
+    assert "forbidden prompt/response JSON key" in errors[0]
+    assert "modelResponse" in errors[0]
+    assert "redacted" not in errors[0]
+
+    allowed = tmp_path / "allowed.json"
+    allowed.write_text(
+        '{"prompts_sha256":"abc","source_prompts_parquet_sha256":"def","rows":1}',
+        encoding="utf-8",
+    )
+    assert check_tracked_file(str(allowed)) == []
+
+    zip_path = tmp_path / "json.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        archive.writestr("inside.json", '{"safe":{"response_text":"redacted"}}')
+    assert any(
+        "forbidden prompt/response JSON key" in error
+        for error in check_tracked_file(str(zip_path))
+    )
+
+    tar_path = tmp_path / "json.tar.gz"
+    payload = b'{"safe":{"raw_output":"redacted"}}'
+    with tarfile.open(tar_path, "w:gz") as archive:
+        info = tarfile.TarInfo("inside.json")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    assert any(
+        "forbidden prompt/response JSON key" in error
+        for error in check_tracked_file(str(tar_path))
+    )
+
+
+def test_release_boundary_fails_closed_on_uninspectable_json(tmp_path: Path) -> None:
+    invalid = tmp_path / "invalid.json"
+    invalid.write_bytes(b'{"unclosed":')
+    assert check_tracked_file(str(invalid)) == [
+        f"{invalid}: JSON file is not valid inspectable UTF-8 JSON"
+    ]
+
+    array = tmp_path / "array.json"
+    array.write_text('["redacted"]', encoding="utf-8")
+    assert check_tracked_file(str(array)) == [
+        f"{array}: JSON top level is not an inspectable object"
+    ]
+
+    oversized = tmp_path / "oversized.json"
+    oversized.write_text('{"padding":"' + "x" * (1024 * 1024) + '"}', encoding="utf-8")
+    assert check_tracked_file(str(oversized)) == [
+        f"{oversized}: JSON file is too large to inspect"
+    ]
+
+
 def test_release_boundary_rejects_unstructured_text_files(tmp_path: Path) -> None:
     direct = tmp_path / "labels.txt"
     direct.write_text("item_id,label\n", encoding="utf-8")

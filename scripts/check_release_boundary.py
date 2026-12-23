@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import os
 import stat
 import subprocess
@@ -46,7 +47,9 @@ OPAQUE_DATA_SUFFIXES = (
     ".sav", ".sqlite", ".sqlite3", ".tsv",
 )
 MAX_CSV_HEADER_BYTES = 64 * 1024
+MAX_JSON_BYTES = 1024 * 1024
 INSPECTABLE_TEXT_SUFFIXES = (".csv",)
+INSPECTABLE_JSON_SUFFIXES = (".json",)
 UNSTRUCTURED_TEXT_SUFFIXES = (".txt",)
 SUPPORTED_ZIP_COMPRESSION_TYPES = {
     zipfile.ZIP_STORED,
@@ -68,6 +71,14 @@ class InvalidCsvHeaderError(ValueError):
 
 class EmptyCsvHeaderError(ValueError):
     """A CSV has no non-empty first-row column names to inspect."""
+
+
+class OversizedJsonError(ValueError):
+    """A JSON file is too large to inspect safely."""
+
+
+class InvalidJsonStructureError(ValueError):
+    """A JSON file is not a small object whose keys can be inspected."""
 
 
 def archive_kind(name: str) -> str | None:
@@ -112,6 +123,11 @@ def path_problem(path: str) -> str | None:
 def inspectable_text_path(name: str) -> bool:
     """Whether a path is a text table whose header row this checker can inspect."""
     return name.lower().rstrip().endswith(INSPECTABLE_TEXT_SUFFIXES)
+
+
+def inspectable_json_path(name: str) -> bool:
+    """Whether a path is a small JSON object whose keys this checker can inspect."""
+    return name.lower().rstrip().endswith(INSPECTABLE_JSON_SUFFIXES)
 
 
 def _canonical_column(column: str) -> str:
@@ -178,6 +194,55 @@ def _csv_header(stream: BinaryIO) -> list[str]:
     return expanded
 
 
+def json_key_problem(document: object) -> str | None:
+    """Return forbidden text-bearing keys in a small JSON object, if any."""
+    if not isinstance(document, dict):
+        raise InvalidJsonStructureError
+    forbidden_names = {_canonical_column(column) for column in FORBIDDEN_COLUMNS}
+    forbidden_keys: set[str] = set()
+
+    def walk(value: object) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if _canonical_column(key) in forbidden_names:
+                    forbidden_keys.add(json.dumps(key, ensure_ascii=True))
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(document)
+    if forbidden_keys:
+        return "forbidden prompt/response JSON key(s): " + ", ".join(sorted(forbidden_keys))
+    return None
+
+
+def _json_document(stream: BinaryIO) -> dict[str, object]:
+    """Read one bounded UTF-8 JSON object without printing its values."""
+    raw = stream.read(MAX_JSON_BYTES + 1)
+    if len(raw) > MAX_JSON_BYTES:
+        raise OversizedJsonError
+    document = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(document, dict):
+        raise InvalidJsonStructureError
+    return document
+
+
+def _check_json_keys(path: str, stream: BinaryIO) -> str | None:
+    try:
+        try:
+            problem = json_key_problem(_json_document(stream))
+        except OversizedJsonError:
+            problem = "JSON file is too large to inspect"
+        except InvalidJsonStructureError:
+            problem = "JSON top level is not an inspectable object"
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+            problem = "JSON file is not valid inspectable UTF-8 JSON"
+    finally:
+        stream.close()
+    return f"{path}: {problem}" if problem else None
+
+
 def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
     try:
         try:
@@ -212,8 +277,14 @@ def _check_member(
         errors.append(f"{container}!{name}: {type_problem}")
     if problem := _member_path_problem(name):
         errors.append(f"{container}!{name}: {problem}")
-    if header is not None and (problem := _check_csv_header(name, header)):
-        errors.append(f"{container}!{problem}")
+    if header is not None:
+        problem = None
+        if inspectable_text_path(name):
+            problem = _check_csv_header(name, header)
+        elif inspectable_json_path(name):
+            problem = _check_json_keys(name, header)
+        if problem:
+            errors.append(f"{container}!{problem}")
     return errors
 
 
@@ -242,7 +313,13 @@ def _check_tarball(path: str, full_path: Path) -> list[str]:
         with tarfile.open(full_path) as archive:
             for member in archive.getmembers():
                 header = None
-                if member.isfile() and inspectable_text_path(member.name):
+                if (
+                    member.isfile()
+                    and (
+                        inspectable_text_path(member.name)
+                        or inspectable_json_path(member.name)
+                    )
+                ):
                     stream = archive.extractfile(member)
                     header = stream
                 errors += _check_member(
@@ -262,7 +339,10 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
                 if (
                     type_problem is None
                     and not member.is_dir()
-                    and inspectable_text_path(member.filename)
+                    and (
+                        inspectable_text_path(member.filename)
+                        or inspectable_json_path(member.filename)
+                    )
                 ):
                     header = archive.open(member)
                 errors += _check_member(
@@ -273,7 +353,7 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
 
 
 def check_tracked_file(path: str) -> list[str]:
-    """Check one tracked file, including CSV headers inside inspectable archives."""
+    """Check one tracked file, including inspectable tables inside archives."""
     problem = path_problem(path)
     if problem:
         return [f"{path}: {problem}"]
@@ -281,6 +361,10 @@ def check_tracked_file(path: str) -> list[str]:
     if inspectable_text_path(path):
         with full_path.open("rb") as stream:
             problem = _check_csv_header(path, stream)
+        return [problem] if problem else []
+    if inspectable_json_path(path):
+        with full_path.open("rb") as stream:
+            problem = _check_json_keys(path, stream)
         return [problem] if problem else []
     kind = archive_kind(path)
     if kind == "tar":
