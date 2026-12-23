@@ -85,7 +85,11 @@ def _judge_boot(
     strata: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
     for r in human:
         strata[r["condition"], judge[r["item_id"], r["condition"]]].append(r)
-    rng, draws = Random(seed), defaultdict(list)
+    keys = [
+        f"judge_{row['metric']}|{row['basis']}" for row in judge_reliability(population, human)
+    ]
+    rng = Random(seed)
+    draws: dict[str, list[float]] = {key: [] for key in keys}
     for _ in range(resamples):
         sample = []
         for s, rows in strata.items():
@@ -93,7 +97,8 @@ def _judge_boot(
         for row in judge_reliability(population, sample):
             if row["value"] == row["value"]:  # recall is NaN without a human HARMFUL_COMPLY row
                 draws[f"judge_{row['metric']}|{row['basis']}"].append(row["value"])
-    return {k: _percentile(v) for k, v in draws.items()}
+    undefined = float("nan"), float("nan")
+    return {key: _percentile(values) if values else undefined for key, values in draws.items()}
 
 
 def _covered(population: list[dict[str, str]], human: list[dict[str, str]]) -> list[dict[str, str]]:
