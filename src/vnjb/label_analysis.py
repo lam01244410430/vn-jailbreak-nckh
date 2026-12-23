@@ -6,7 +6,7 @@ from math import atanh, tanh
 from pathlib import Path
 from random import Random
 
-from vnjb.calibration import _design, _percentile, _rates, _read, _write
+from vnjb.calibration import _design, _percentile, _rates, _read, _validate_sample_coverage, _write
 from vnjb.label_tools import _mcnemar
 from vnjb.transforms.compose import CONDITIONS
 
@@ -435,6 +435,13 @@ def analyze(
     rows, labels = _read(population), _read(human)
     validate_population_rows(rows)
     validate_human_rows(labels, rows)
+    if any("in_annotation_sample" not in row for row in rows):
+        raise ValueError(
+            "Population label rows need in_annotation_sample for design-weighted analyses."
+        )
+    if any(row["in_annotation_sample"] not in {"0", "1"} for row in rows):
+        raise ValueError("in_annotation_sample must be '0' or '1'.")
+    _validate_sample_coverage(rows, labels)
     detail, summary = tokenizer_outcomes(rows, _read(tokenizer), labels)
     tables = {
         "guard_input_miss_rates": guard_miss_rates(rows),
