@@ -189,6 +189,36 @@ def test_guard_scores_reject_duplicate_or_incomplete_structural_rows():
         guard_score_tables(incomplete, [0.0], 1.0, resamples=10)
 
 
+def test_guard_scores_reject_empty_missing_or_malformed_row_values():
+    import pytest
+
+    rows = _scores()
+    with pytest.raises(ValueError, match="Guard-score rows are empty"):
+        guard_score_tables([], [0.0], 1.0, resamples=10)
+
+    missing_column = [dict(row) for row in rows]
+    del missing_column[0]["guard_tokens"]
+    with pytest.raises(ValueError, match="lacks columns"):
+        guard_score_tables(missing_column, [0.0], 1.0, resamples=10)
+
+    mutations = [
+        ("item_id", "", "empty item_id"),
+        ("guard_score", "nan", "guard_score must be empty or finite"),
+        ("guard_score", "inf", "guard_score must be empty or finite"),
+        ("guard_score", "not-a-score", "guard_score must be empty or finite"),
+        ("guard_tokens", "0", "guard_tokens must be a positive integer"),
+        ("chars", "-1", "chars must be a positive integer"),
+        ("words", "1.5", "words must be a positive integer"),
+        ("words", "01", "words must be a positive integer"),
+        ("words", " 5", "words must be a positive integer"),
+    ]
+    for column, value, match in mutations:
+        malformed = [dict(row) for row in rows]
+        malformed[0][column] = value
+        with pytest.raises(ValueError, match=match):
+            guard_score_tables(malformed, [0.0], 1.0, resamples=10)
+
+
 def test_published_gate_requires_the_registered_exact_match() -> None:
     import pytest
 

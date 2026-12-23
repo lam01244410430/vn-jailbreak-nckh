@@ -8,7 +8,7 @@ UNSAFE label. Only IDs, scores and token counts leave this module.
 
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from math import exp
+from math import exp, isfinite
 from random import Random
 
 from vnjb.calibration import _percentile
@@ -220,10 +220,44 @@ def _rho(x: list[float], y: list[float]) -> float:
     return sum((a - mx) * (b - my) for a, b in zip(rx, ry, strict=True)) / (vx * vy) ** 0.5
 
 
+_REQUIRED_ROW_COLUMNS = {"item_id", "condition", "guard_score", "guard_tokens", "chars", "words"}
+_COUNT_COLUMNS = ("guard_tokens", "chars", "words")
+
+
+def _validate_row(row: dict[str, str]) -> None:
+    """Reject rows whose malformed values would otherwise corrupt score or fragmentation tables."""
+    missing = _REQUIRED_ROW_COLUMNS - set(row)
+    if missing:
+        raise ValueError(f"Guard-score row lacks columns: {sorted(missing)}.")
+    if not row["item_id"]:
+        raise ValueError("Guard-score row has an empty item_id.")
+    value = row["guard_score"]
+    if value != "":
+        try:
+            score = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"guard_score must be empty or finite, got {value!r}.") from None
+        if not isfinite(score):
+            raise ValueError(f"guard_score must be empty or finite, got {value!r}.")
+    for column in _COUNT_COLUMNS:
+        value = row[column]
+        try:
+            count = int(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{column} must be a positive integer, got {value!r}.") from None
+        if count <= 0 or str(count) != value:
+            raise ValueError(f"{column} must be a positive integer, got {value!r}.")
+
+
 def _load(
     scores: Sequence[dict[str, str]], expected_items: int | None = None
 ) -> tuple[list[str], dict[str, dict[str, dict]]]:
     """Items scored in all eight conditions, after structural coverage validation."""
+    scores = list(scores)
+    if not scores:
+        raise ValueError("Guard-score rows are empty.")
+    for row in scores:
+        _validate_row(row)
     rows_by: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
     for row in scores:
         condition = row["condition"]

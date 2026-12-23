@@ -127,5 +127,7 @@
 
 | 2026-12-23 | Devin (Cognition AI; model version not exposed) | Hardened the structural release-boundary checker so symbolic/hard links and non-regular archive members fail closed instead of bypassing CSV header inspection. No label, metric, model output, figure or thesis text was changed. | Repository safety tooling only. |
 
+| 2026-12-23 | Devin (Cognition AI; model version not exposed) | Added fail-fast domain validation for guard-score metric input rows (finite scores and positive integer count fields). No label, metric, model output, figure or thesis text was changed. | Repository validation tooling only. |
+
 The fixtures test software behavior. They are excluded from research data and
 thesis results.
