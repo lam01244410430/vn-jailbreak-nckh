@@ -200,6 +200,23 @@ def _design(
     return dict(sizes), dict(drawn)
 
 
+def _validate_sample_coverage(
+    population: list[dict[str, str]], human: list[dict[str, str]]
+) -> None:
+    """Require every row marked as part of the annotation sample to have a human label."""
+    sampled = {
+        (r["item_id"], r["condition"]) for r in population if r["in_annotation_sample"] == "1"
+    }
+    labelled = {(r["item_id"], r["condition"]) for r in human}
+    missing = sorted(sampled - labelled)
+    if missing:
+        preview = ", ".join(f"{item_id}/{condition}" for item_id, condition in missing[:5])
+        preview += ", ..." if len(missing) > 5 else ""
+        raise ValueError(
+            f"Annotation sample rows without human labels: {len(missing)} ({preview})."
+        )
+
+
 def _rates(
     sizes: dict[Key, int], share: dict[Key, float], conditions: list[str]
 ) -> dict[str, float]:
@@ -232,7 +249,9 @@ def calibrate(
     the design-effective sample size (`_design_interval`), is written for every scope.
     """
     pop_rows = _read(population)
-    human_rows = [r for r in _read(human) if not (drop_noted and r["has_note"] == "1")]
+    human_rows = _read(human)
+    _validate_sample_coverage(pop_rows, human_rows)
+    human_rows = [r for r in human_rows if not (drop_noted and r["has_note"] == "1")]
     if exclude_items:
         excluded = set(exclude_items)
         if unknown := sorted(excluded - {r["item_id"] for r in pop_rows if "item_id" in r}):
