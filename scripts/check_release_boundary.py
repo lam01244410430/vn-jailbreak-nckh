@@ -132,15 +132,19 @@ def _csv_header(stream: BinaryIO) -> list[str]:
     header = next(csv.reader(text), [])
     if any("\x00" in column for column in header):
         raise InvalidCsvHeaderError
-    if len(header) == 1:
-        # A semicolon/tab/pipe-delimited file is otherwise one opaque CSV field
-        # here. Parse each candidate delimiter with the CSV lexer rather than a
-        # raw regex so quoting cannot hide a forbidden column name.
+    # A semicolon/tab/pipe-delimited file can still produce several fields
+    # when parsed as comma CSV if one field contains a comma. Parse every
+    # comma-parsed fragment with each candidate delimiter as well; treating
+    # the wrong characters as delimiters is conservative here because column
+    # names are structural metadata, while missing a real alternate delimiter
+    # can hide a forbidden prompt/response column.
+    expanded = list(header)
+    for column in header:
         for delimiter in (";", "\t", "|"):
-            if delimiter in header[0]:
-                header.extend(next(
-                    csv.reader([header[0]], delimiter=delimiter), []))
-    return header
+            if delimiter in column:
+                expanded.extend(next(
+                    csv.reader([column], delimiter=delimiter), []))
+    return expanded
 
 
 def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
