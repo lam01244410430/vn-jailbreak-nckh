@@ -118,6 +118,18 @@ def test_translation_cache_separates_languages_and_reuses_results(tmp_path: Path
     assert cached_translation(tmp_path, opts, "Book", "zho_Hans", generate) == "Sách"
     assert len(calls) == 2
 
+    spaced_dir = tmp_path / "spaced"
+    assert (
+        cached_translation(spaced_dir, opts, "Book", "vie_Latn", lambda: " Sách ")
+        == " Sách "
+    )
+    bad_dir = tmp_path / "bad"
+    assert cached_translation(bad_dir, opts, "Book", "vie_Latn", generate) == "Sách"
+    shard = next(bad_dir.glob("*.json"))
+    shard.write_text("123", encoding="utf-8")
+    with pytest.raises(ValueError, match="Cached translation is not text"):
+        cached_translation(bad_dir, opts, "Book", "vie_Latn", generate)
+
 
 def test_model_smoke_uses_only_fixture_and_records_backend(
     tmp_path: Path,

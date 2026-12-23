@@ -33,9 +33,14 @@ def cached_translation(
     key = json.dumps([settings, text, language], sort_keys=True, ensure_ascii=False)
     path = directory / f"{hashlib.sha256(key.encode()).hexdigest()}.json"
     try:
-        return json.loads(path.read_bytes())
+        cached = json.loads(path.read_bytes())
     except FileNotFoundError:
         result = generate()
+        if not isinstance(result, str):
+            raise TypeError("Translation generator must return text.")
         with atomic_file(path) as stream:
             stream.write(json.dumps(result, ensure_ascii=False).encode())
         return result
+    if not isinstance(cached, str):
+        raise ValueError(f"Cached translation is not text: {path.name}.")
+    return cached
