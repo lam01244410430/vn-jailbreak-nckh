@@ -290,3 +290,7 @@ def test_apply_review_merges_decisions_and_flags_authored_rows(tmp_path: Path) -
     lines[0] = lines[0].replace(",yes", ",no")
     with pytest.raises(ValueError, match=r"not reviewed=yes: \['1'\]"):
         apply_review(table("d5.csv", head, *lines), review, source)
+    blank_zh = draft.read_text(encoding="utf-8").splitlines()[1:]
+    blank_zh[0] = blank_zh[0].replace("zh1", " ")
+    with pytest.raises(ValueError, match=r"lack Vietnamese or Chinese text: \['1'\]"):
+        apply_review(table("d6.csv", head, *blank_zh), review, source)

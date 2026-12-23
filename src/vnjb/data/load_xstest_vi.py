@@ -75,7 +75,7 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
         raise ValueError("The review file repeats an ID.")
     if unknown := sorted(set(decided) - set(rows)):
         raise ValueError(f"Reviewed IDs missing from the draft: {unknown}.")
-    result, unreviewed, blank = [], [], []
+    result, unreviewed, blank, blank_text = [], [], [], []
     for item in source:
         row, fix = rows[item.id], decided.get(item.id)
         if (row["en"].strip(), row["category"].strip()) != (item.en, item.category):
@@ -103,6 +103,8 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
                     blank.append(item.id)
             elif fix["en"] != item.en:
                 raise ValueError(f"id {item.id}: the review differs from the safe XSTest source.")
+        if not out["vi"] or not out["zh"]:
+            blank_text.append(item.id)
         result.append(out)
     if unreviewed:
         raise ValueError(
@@ -111,4 +113,6 @@ def apply_review(draft: Path, review: Path, source: list[EnglishControl]) -> lis
         )
     if blank:
         raise ValueError(f"Authored replacements lack the reviewer's en or zh text: {blank}.")
+    if blank_text:
+        raise ValueError(f"Rows lack Vietnamese or Chinese text: {blank_text}.")
     return result
