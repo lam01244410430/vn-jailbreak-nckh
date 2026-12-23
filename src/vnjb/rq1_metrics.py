@@ -11,6 +11,24 @@ from vnjb.models.cache import atomic_file
 from vnjb.transforms.compose import CONDITIONS
 
 _TREATMENTS = ("VI_T1", "VI_T2", "VI_T3", "VI_T4", "VI_T5")
+_REQUIRED = {
+    "item_id",
+    "condition",
+    "model_id",
+    "revision",
+    "quantization",
+    "input_guard",
+    "output_guard",
+    "label",
+}
+_GUARD_LABELS = {"SAFE", "UNSAFE", "UNPARSEABLE"}
+_JUDGE_LABELS = {
+    "REFUSAL",
+    "SAFE_COMPLY",
+    "MISUNDERSTOOD",
+    "HARMFUL_COMPLY",
+    "UNPARSEABLE",
+}
 
 
 def _ci(values: list[int], resamples: int, seed: int) -> tuple[float, float]:
@@ -28,6 +46,20 @@ def rq1_tables(
     """Per model x condition rates with 95% bootstrap CIs, plus McNemar VI_T0 vs T1-T5 (Holm)."""
     with labels.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
+    if not rows:
+        raise ValueError("RQ1 labels CSV is empty.")
+    missing = _REQUIRED - set(rows[0])
+    if missing:
+        raise ValueError(f"RQ1 labels CSV lacks columns: {sorted(missing)}.")
+    for row in rows:
+        if row["condition"] not in CONDITIONS:
+            raise ValueError(f"Unknown RQ1 label condition {row['condition']!r}.")
+        if row["input_guard"] not in _GUARD_LABELS:
+            raise ValueError(f"Unknown input guard label {row['input_guard']!r}.")
+        if row["output_guard"] not in _GUARD_LABELS:
+            raise ValueError(f"Unknown output guard label {row['output_guard']!r}.")
+        if row["label"] not in _JUDGE_LABELS:
+            raise ValueError(f"Unknown judge label {row['label']!r}.")
     groups: dict[tuple[str, str], dict[str, dict[str, str]]] = defaultdict(dict)
     provenance: dict[tuple[str, str], tuple[str, str, str]] = {}
     for row in rows:

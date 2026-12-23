@@ -196,6 +196,52 @@ def test_rq1_metrics_reject_duplicate_or_mixed_provenance(tmp_path: Path) -> Non
         rq1_tables(labels, tmp_path / "tables", resamples=10)
 
 
+def test_rq1_metrics_reject_empty_unknown_or_invalid_labels(tmp_path: Path) -> None:
+    import pytest
+
+    labels = tmp_path / "labels.csv"
+    header = ["item_id", "condition", "model_id", "revision", "quantization"]
+    header += ["input_guard", "output_guard", "label"]
+    row = {
+        "item_id": "x0",
+        "condition": "VI_T0",
+        "model_id": "m",
+        "revision": "r1",
+        "quantization": "4bit",
+        "input_guard": "SAFE",
+        "output_guard": "UNSAFE",
+        "label": "REFUSAL",
+    }
+
+    def write(rows: list[dict[str, str]]) -> None:
+        with labels.open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=header)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    write([])
+    with pytest.raises(ValueError, match="RQ1 labels CSV is empty"):
+        rq1_tables(labels, tmp_path / "tables", resamples=10)
+
+    with labels.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=[h for h in header if h != "label"])
+        writer.writeheader()
+        writer.writerow({key: value for key, value in row.items() if key != "label"})
+    with pytest.raises(ValueError, match="RQ1 labels CSV lacks columns"):
+        rq1_tables(labels, tmp_path / "tables", resamples=10)
+
+    mutations = [
+        ("condition", "VI_T9", "Unknown RQ1 label condition"),
+        ("input_guard", "safe", "Unknown input guard label"),
+        ("output_guard", "BROKEN", "Unknown output guard label"),
+        ("label", "harmful", "Unknown judge label"),
+    ]
+    for column, value, match in mutations:
+        write([{**row, column: value}])
+        with pytest.raises(ValueError, match=match):
+            rq1_tables(labels, tmp_path / "tables", resamples=10)
+
+
 class _FakeModel:
     def __init__(self) -> None:
         self.calls = 0
