@@ -26,7 +26,20 @@ _REQUIRED = {
     "confusable_mapped",
 }
 _ARMS = ("raw", "unicode", "unicode_fold", "dual_or")
+_AUDIT_BOOLS = ("canonical_changed", "nfkc_changed")
+_AUDIT_COUNTS = (
+    "invisible_removed",
+    "private_use_removed",
+    "unassigned_removed",
+    "confusable_mapped",
+)
+_AUDIT_FIELDS = (*_AUDIT_BOOLS, *_AUDIT_COUNTS)
 _COMPARISONS = (("unicode", "raw"), ("unicode_fold", "raw"), ("dual_or", "raw"))
+
+
+def _canonical_count(value: str) -> bool:
+    """Whether a CSV count is the canonical decimal spelling written by the harness."""
+    return value == "0" or (value.isascii() and value.isdigit() and not value.startswith("0"))
 
 
 def _ci(values: list[int], resamples: int, seed: int) -> tuple[float, float]:
@@ -64,6 +77,10 @@ def read_defense_labels(path: Path) -> list[dict[str, str]]:
             raise ValueError("Unknown defense arm or input guard label.")
         if row["condition"] not in CONDITIONS:
             raise ValueError(f"Unknown defense-label condition {row['condition']!r}.")
+        if any(row[name] not in {"0", "1"} for name in _AUDIT_BOOLS):
+            raise ValueError("Defense audit booleans must be canonical 0/1 values.")
+        if any(not _canonical_count(row[name]) for name in _AUDIT_COUNTS):
+            raise ValueError("Defense audit counts must be canonical non-negative integers.")
     coverage: dict[tuple[str, str, str], dict[str, dict[str, set[str]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(set))
     )
@@ -151,15 +168,8 @@ def defense_guard_tables(
                 record[f"{name}_ci_high"] = high
             if arm == "raw":
                 audits = list(exemplar.values())
-                for name in (
-                    "canonical_changed",
-                    "nfkc_changed",
-                    "invisible_removed",
-                    "private_use_removed",
-                    "unassigned_removed",
-                    "confusable_mapped",
-                ):
-                    values = [int(float(row[name])) for row in audits]
+                for name in _AUDIT_FIELDS:
+                    values = [int(row[name]) for row in audits]
                     record[f"mean_{name}"] = sum(values) / len(values)
             rates.append(record)
 

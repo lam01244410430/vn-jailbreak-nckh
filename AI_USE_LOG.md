@@ -136,5 +136,7 @@
 
 | 2026-12-23 | Devin (Cognition AI; model version not exposed) | Hardened the release-boundary checker so control, zero-width/format and invalid-surrogate path characters fail closed instead of visually hiding private/raw directory names or file suffixes. Added structural regression tests only; no label, number, result, figure or body text was changed. | Repository automation and safety-boundary infrastructure only; body text by Lam. |
 
+| 2026-12-23 | Devin (Cognition AI; model version not exposed) | Added fail-fast domain validation for input-guard defense audit fields: boolean canonicalization flags must be canonical 0/1 values and removal/mapping counts must be canonical non-negative integers rather than silently truncating fractional CSV values. Added structural regression tests only; no label, number, result, figure or body text was changed. | Repository validation tooling only. |
+
 The fixtures test software behavior. They are excluded from research data and
 thesis results.
