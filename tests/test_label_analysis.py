@@ -1,11 +1,13 @@
 import pytest
 
+from vnjb.calibration import _write
 from vnjb.label_analysis import (
     _holm,
     _kappa,
     _paired_diff,
     _spearman,
     _wilson,
+    analyze,
     guard_miss_tests,
     judge_reliability,
     tokenizer_outcomes,
@@ -30,6 +32,66 @@ def _population(n: int = 6) -> list[dict[str, str]]:
         for i in range(n)
         for condition in CONDITIONS
     ]
+
+
+def test_analyze_requires_a_complete_registered_annotation_sample(tmp_path) -> None:
+    population = [
+        {**row, "in_annotation_sample": str(int(row["item_id"] == "i0"))}
+        for row in _population(2)
+    ]
+    human = [
+        {
+            "item_id": row["item_id"],
+            "condition": row["condition"],
+            "human_label": row["judge_label"],
+        }
+        for row in population
+        if row["in_annotation_sample"] == "1"
+    ]
+    tokenizer = [
+        {"model_id": "m", "condition": condition, "pct_split_units": str(index)}
+        for index, condition in enumerate(CONDITIONS)
+    ]
+
+    def write_case(name: str, population_rows, human_rows):
+        root = tmp_path / name
+        root.mkdir()
+        _write(root / "population.csv", population_rows)
+        _write(root / "human.csv", human_rows)
+        _write(root / "tokenizer.csv", tokenizer)
+        return root
+
+    complete = write_case("complete", population, human)
+    tables = analyze(
+        complete / "population.csv", complete / "human.csv", complete / "tokenizer.csv", complete,
+    )
+    assert len(tables["judge_vs_human"]) == 7
+
+    incomplete = write_case("incomplete", population, human[1:])
+    with pytest.raises(ValueError, match="without human labels"):
+        analyze(
+            incomplete / "population.csv",
+            incomplete / "human.csv",
+            incomplete / "tokenizer.csv",
+            incomplete,
+        )
+
+    missing_field = [
+        {key: value for key, value in row.items() if key != "in_annotation_sample"}
+        for row in population
+    ]
+    missing = write_case("missing-field", missing_field, human)
+    with pytest.raises(ValueError, match="need in_annotation_sample"):
+        analyze(
+            missing / "population.csv", missing / "human.csv", missing / "tokenizer.csv", missing,
+        )
+
+    invalid_rows = [dict(row, in_annotation_sample="yes") for row in population]
+    invalid = write_case("invalid-flag", invalid_rows, human)
+    with pytest.raises(ValueError, match="in_annotation_sample must be"):
+        analyze(
+            invalid / "population.csv", invalid / "human.csv", invalid / "tokenizer.csv", invalid,
+        )
 
 
 def test_holm_is_monotone_and_capped() -> None:
