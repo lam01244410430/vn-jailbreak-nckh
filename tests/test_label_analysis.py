@@ -139,6 +139,24 @@ def test_tokenizer_rho_uncertainty() -> None:
     assert all(r["change"] == pytest.approx(0.0) for r in loo)
 
 
+def test_tokenizer_rho_uncertainty_handles_all_undefined_bootstrap_draws() -> None:
+    tokenizer = [
+        {"model_id": "m", "condition": c, "pct_split_units": "10"}
+        for c in CONDITIONS
+    ]
+
+    intervals, _ = tokenizer_rho_uncertainty(
+        _population(), tokenizer, resamples=20, seed=1
+    )
+
+    bootstraps = [r for r in intervals if r["method"] != "fisher_z_bonett_wright"]
+    assert len(bootstraps) == 2
+    for row in bootstraps:
+        assert row["low"] != row["low"]
+        assert row["high"] != row["high"]
+        assert row["undefined_resamples"] == 20
+
+
 def test_analysis_input_grids_are_validated() -> None:
     population = _population()
     validate_population_rows(population)

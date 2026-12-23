@@ -383,10 +383,12 @@ def tokenizer_rho_uncertainty(
             pick = rng.choices(range(k), k=k)
             draws.append(_rho(x, [sum(f[i] for i in pick) / k for f in flags]))
         defined = [d for d in draws if d == d]
+        low, high = _percentile(defined) if defined else (float("nan"), float("nan"))
         intervals.append(
             row(
                 "item_bootstrap",
-                *_percentile(defined),
+                low,
+                high,
                 len(draws) - len(defined),
                 resamples=resamples,
                 seed=seed,
@@ -398,10 +400,12 @@ def tokenizer_rho_uncertainty(
             pick = rng.choices(range(n), k=n)
             draws.append(_rho([x[i] for i in pick], [y[i] for i in pick]))
         defined = [d for d in draws if d == d]
+        low, high = _percentile(defined) if defined else (float("nan"), float("nan"))
         intervals.append(
             row(
                 "condition_bootstrap",
-                *_percentile(defined),
+                low,
+                high,
                 len(draws) - len(defined),
                 resamples=resamples,
                 seed=seed,
