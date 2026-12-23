@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import subprocess
 import tarfile
 import zipfile
@@ -56,7 +57,7 @@ class InvalidCsvHeaderError(ValueError):
 
 def archive_kind(name: str) -> str | None:
     """Classify an archive the checker can inspect, or one it must reject as opaque."""
-    lower = name.lower()
+    lower = name.lower().rstrip()
     if lower.endswith(TAR_SUFFIXES):
         return "tar"
     if lower.endswith(".zip"):
@@ -70,7 +71,7 @@ def path_problem(path: str) -> str | None:
     """Return why one tracked path violates the release boundary, if it does."""
     normalized = path.replace("\\", "/").lower()
     parts = normalized.split("/")
-    basename = parts[-1]
+    basename = parts[-1].rstrip()
     if "private_do_not_sync" in parts:
         return "private_do_not_sync must never be tracked"
     if "raw_outputs" in parts:
@@ -183,7 +184,7 @@ def _check_tarball(path: str, full_path: Path) -> list[str]:
         with tarfile.open(full_path) as archive:
             for member in archive.getmembers():
                 header = None
-                if member.isfile() and member.name.lower().endswith(".csv"):
+                if member.isfile() and member.name.lower().rstrip().endswith(".csv"):
                     stream = archive.extractfile(member)
                     header = stream
                 errors += _check_member(path, member.name, header)
@@ -198,7 +199,7 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
         with zipfile.ZipFile(full_path) as archive:
             for member in archive.infolist():
                 header = None
-                if not member.is_dir() and member.filename.lower().endswith(".csv"):
+                if not member.is_dir() and member.filename.lower().rstrip().endswith(".csv"):
                     header = archive.open(member)
                 errors += _check_member(path, member.filename, header)
     except zipfile.BadZipFile:
@@ -212,7 +213,7 @@ def check_tracked_file(path: str) -> list[str]:
     if problem:
         return [f"{path}: {problem}"]
     full_path = ROOT / path
-    lower_path = path.lower()
+    lower_path = path.lower().rstrip()
     if lower_path.endswith(".csv"):
         with full_path.open("rb") as stream:
             problem = _check_csv_header(path, stream)
@@ -225,8 +226,14 @@ def check_tracked_file(path: str) -> list[str]:
     return []
 
 
+def tracked_paths() -> list[str]:
+    """Tracked paths exactly as bytes; newline-bearing names must not be mangled."""
+    raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    return [os.fsdecode(part) for part in raw.split(b"\0") if part]
+
+
 def main() -> int:
-    paths = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines()
+    paths = tracked_paths()
     errors = [error for path in paths for error in check_tracked_file(path)]
     if errors:
         print("Release-boundary check failed:")

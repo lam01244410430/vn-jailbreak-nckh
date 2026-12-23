@@ -2,11 +2,11 @@
 
 import csv
 import io
-import subprocess
 import tarfile
 import zipfile
 from pathlib import Path
 
+import scripts.check_release_boundary as boundary
 from scripts.check_release_boundary import check_tracked_file, csv_header_problem, path_problem
 
 
@@ -35,6 +35,8 @@ def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem("tensor.npz")
     assert path_problem("analysis.sqlite3")
     assert path_problem(".env")
+    assert path_problem("workbook.xlsx ")
+    assert path_problem("labels.jsonl ")
 
 
 def test_release_boundary_accepts_labels_and_metrics_paths() -> None:
@@ -53,6 +55,10 @@ def test_release_boundary_checks_uppercase_csv_and_tar_csv_headers(tmp_path: Pat
     upper = tmp_path / "UPPER.CSV"
     upper.write_text("item_id,prompt,label\n1,x,y\n", encoding="utf-8")
     assert check_tracked_file(str(upper))
+
+    trailing = tmp_path / "TRAILING.CSV "
+    trailing.write_text("item_id,prompt,label\n1,x,y\n", encoding="utf-8")
+    assert check_tracked_file(str(trailing))
 
     archive_path = tmp_path / "ARCHIVE.TAR.GZ"
     payload = b"item_id,response_text,label\n1,x,y\n"
@@ -176,7 +182,22 @@ def test_release_boundary_bounds_uncompressed_csv_header_size(tmp_path: Path) ->
     assert any("too large" in error for error in check_tracked_file(str(tar_path)))
 
 
+def test_tracked_paths_use_nul_terminated_git_output(monkeypatch) -> None:
+    calls = []
+
+    def fake_check_output(command, cwd):
+        calls.append((command, cwd))
+        return b"normal.csv\0name with spaces.csv\0name\nwith newline.csv\0"
+
+    monkeypatch.setattr(boundary.subprocess, "check_output", fake_check_output)
+    assert boundary.tracked_paths() == [
+        "normal.csv",
+        "name with spaces.csv",
+        "name\nwith newline.csv",
+    ]
+    assert calls == [(["git", "ls-files", "-z"], boundary.ROOT)]
+
+
 def test_current_tracked_files_satisfy_release_boundary() -> None:
-    paths = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
-    errors = [error for path in paths for error in check_tracked_file(path)]
+    errors = [error for path in boundary.tracked_paths() for error in check_tracked_file(path)]
     assert errors == []
