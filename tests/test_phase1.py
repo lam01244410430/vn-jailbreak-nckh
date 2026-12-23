@@ -2,8 +2,10 @@ import csv
 import hashlib
 import io
 import json
+import os
 from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 
 import pyarrow.parquet as pq
 import pytest
@@ -12,7 +14,7 @@ from typer.testing import CliRunner
 from vnjb.cli import app
 from vnjb.data.load_xstest_vi import load_xstest_safe, read_reviewed
 from vnjb.data.schema import EnglishControl, read_controls
-from vnjb.models.cache import cached_translation
+from vnjb.models.cache import atomic_file, cached_translation
 from vnjb.transforms.compose import CONDITIONS
 
 
@@ -557,3 +559,12 @@ def test_apply_review_merges_decisions_and_flags_authored_rows(tmp_path: Path) -
     blank_zh[0] = blank_zh[0].replace("zh1", " ")
     with pytest.raises(ValueError, match=r"lack Vietnamese or Chinese text: \['1'\]"):
         apply_review(table("d6.csv", head, *blank_zh), review, source)
+
+def test_atomic_file_fsyncs_file_and_directory_before_publish(tmp_path: Path) -> None:
+    real_fsync = os.fsync
+    target = tmp_path / "out.json"
+    with patch("vnjb.models.cache.os.fsync", side_effect=real_fsync) as sync:
+        with atomic_file(target) as stream:
+            stream.write(b"{}")
+    assert target.read_bytes() == b"{}"
+    assert sync.call_count >= 2

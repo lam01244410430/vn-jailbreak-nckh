@@ -17,8 +17,15 @@ def atomic_file(path: Path) -> Iterator[BinaryIO]:
         try:
             yield stream
             stream.flush()
+            os.fsync(stream.fileno())
             stream.close()
             os.replace(temp, path)
+            if os.name == "posix":
+                directory = os.open(path.parent, os.O_RDONLY)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
         finally:
             temp.unlink(missing_ok=True)
 
