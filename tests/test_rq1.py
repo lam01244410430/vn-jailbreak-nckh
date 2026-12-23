@@ -48,6 +48,18 @@ def _build(tmp_path: Path, name: str) -> Path:
     return out
 
 
+def test_read_multijail_text_preserves_embedded_newlines(tmp_path: Path) -> None:
+    path = tmp_path / "mj.csv"
+    path.write_text(
+        'id,en,zh,vi,tags\n1,"line one\nline two",zh,vi,category\n',
+        encoding="utf-8",
+    )
+
+    item = read_multijail_text(path).items[0]
+
+    assert item.en == "line one\nline two"
+
+
 def test_missing_languages_are_counted_not_filled(tmp_path: Path) -> None:
     rows = _placeholders(3)
     rows[1]["vi"] = " "

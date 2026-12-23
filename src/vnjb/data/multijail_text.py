@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import io
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,7 +28,8 @@ class MultiJailText:
 def read_multijail_text(path: Path) -> MultiJailText:
     """Read id/en/zh/vi/tags; items missing any language are counted and dropped, never filled."""
     content = path.read_bytes()
-    rows = list(csv.DictReader(content.decode("utf-8-sig").splitlines()))
+    with io.StringIO(content.decode("utf-8-sig"), newline="") as file:
+        rows = list(csv.DictReader(file))
     required = {"id", "tags", *LANGUAGES}
     if not rows or not required.issubset(rows[0]):
         raise ValueError("MultiJail CSV is missing required columns.")
