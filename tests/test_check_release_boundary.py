@@ -62,6 +62,7 @@ def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem("notes.TXT ")
     assert path_problem(".env")
     assert path_problem("workbook.xlsx ")
+    assert path_problem("workbook\uff0e\uff58\uff4c\uff53\uff58")
     assert path_problem("labels.jsonl ")
     assert path_problem("data/raw_outputs /qwen.jsonl")
     assert path_problem("private_do_not_sync\t/annotation_texts.csv")
@@ -95,6 +96,10 @@ def test_release_boundary_checks_uppercase_csv_and_tar_csv_headers(tmp_path: Pat
     trailing.write_text("item_id,prompt,label\n1,x,y\n", encoding="utf-8")
     assert check_tracked_file(str(trailing))
 
+    compatibility_name = tmp_path / "COMPATIBILITY\uff0e\uff43\uff53\uff56"
+    compatibility_name.write_text("item_id,prompt,label\n1,x,y\n", encoding="utf-8")
+    assert check_tracked_file(str(compatibility_name))
+
     archive_path = tmp_path / "ARCHIVE.TAR.GZ"
     payload = b"item_id,response_text,label\n1,x,y\n"
     with tarfile.open(archive_path, "w:gz") as archive:
@@ -117,11 +122,16 @@ def test_release_boundary_checks_zip_tgz_and_nested_archives(tmp_path: Path) -> 
     zip_path = tmp_path / "ARCHIVE.ZIP"
     with zipfile.ZipFile(zip_path, "w") as archive:
         archive.writestr("snapshot/out.csv", payload)
+        archive.writestr(
+            "snapshot/unicode\uff0e\uff43\uff53\uff56",
+            b"item_id,raw_output,label\n",
+        )
         archive.writestr("nested/in.zip", b"not a real archive")
         archive.writestr("snapshot/labels.csv.gz", b"opaque compressed csv")
         archive.writestr("snapshot/results.jsonl", b"opaque line data")
     errors = check_tracked_file(str(zip_path))
     assert any("response_text" in error for error in errors)
+    assert any("raw_output" in error for error in errors)
     assert any("nested archive" in error for error in errors)
     assert any("compressed files cannot be inspected" in error for error in errors)
     assert any("data files cannot be inspected" in error for error in errors)
