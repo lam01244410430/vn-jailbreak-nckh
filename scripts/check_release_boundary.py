@@ -47,6 +47,14 @@ OPAQUE_DATA_SUFFIXES = (
 )
 MAX_CSV_HEADER_BYTES = 64 * 1024
 INSPECTABLE_TEXT_SUFFIXES = (".csv", ".txt")
+SUPPORTED_ZIP_COMPRESSION_TYPES = {
+    zipfile.ZIP_STORED,
+    zipfile.ZIP_DEFLATED,
+    zipfile.ZIP_BZIP2,
+    zipfile.ZIP_LZMA,
+}
+if hasattr(zipfile, "ZIP_ZSTANDARD"):
+    SUPPORTED_ZIP_COMPRESSION_TYPES.add(zipfile.ZIP_ZSTANDARD)
 
 
 class OversizedCsvHeaderError(ValueError):
@@ -209,6 +217,10 @@ def _tar_type_problem(member: tarfile.TarInfo) -> str | None:
 
 
 def _zip_type_problem(member: zipfile.ZipInfo) -> str | None:
+    if member.flag_bits & 0x1:
+        return "encrypted archive members cannot be inspected for private text"
+    if member.compress_type not in SUPPORTED_ZIP_COMPRESSION_TYPES:
+        return "unsupported archive compression cannot be inspected for private text"
     mode = (member.external_attr >> 16) & 0o170000
     if stat.S_ISLNK(mode):
         return "archive links cannot be inspected for private text"
@@ -237,10 +249,15 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
         with zipfile.ZipFile(full_path) as archive:
             for member in archive.infolist():
                 header = None
-                if not member.is_dir() and inspectable_text_path(member.filename):
+                type_problem = _zip_type_problem(member)
+                if (
+                    type_problem is None
+                    and not member.is_dir()
+                    and inspectable_text_path(member.filename)
+                ):
                     header = archive.open(member)
                 errors += _check_member(
-                    path, member.filename, header, _zip_type_problem(member))
+                    path, member.filename, header, type_problem)
     except zipfile.BadZipFile:
         return [f"{path}: unreadable zip archive cannot be inspected"]
     return errors
