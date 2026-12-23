@@ -82,9 +82,14 @@ class InvalidJsonStructureError(ValueError):
     """A JSON file is not a small object whose keys can be inspected."""
 
 
+def _normalized_path(path: str) -> str:
+    """Compatibility-normalized path spelling used for structural inspection."""
+    return unicodedata.normalize("NFKC", path).replace("\\", "/").casefold()
+
+
 def archive_kind(name: str) -> str | None:
     """Classify an archive the checker can inspect, or one it must reject as opaque."""
-    lower = name.lower().rstrip()
+    lower = _normalized_path(name).rstrip()
     if lower.endswith(TAR_SUFFIXES):
         return "tar"
     if lower.endswith(".zip"):
@@ -96,7 +101,7 @@ def archive_kind(name: str) -> str | None:
 
 def path_problem(path: str) -> str | None:
     """Return why one tracked path violates the release boundary, if it does."""
-    normalized = path.replace("\\", "/").lower()
+    normalized = _normalized_path(path)
     parts = [part.strip() for part in normalized.split("/")]
     basename = parts[-1]
     if "private_do_not_sync" in parts:
@@ -123,12 +128,12 @@ def path_problem(path: str) -> str | None:
 
 def inspectable_text_path(name: str) -> bool:
     """Whether a path is a text table whose header row this checker can inspect."""
-    return name.lower().rstrip().endswith(INSPECTABLE_TEXT_SUFFIXES)
+    return _normalized_path(name).rstrip().endswith(INSPECTABLE_TEXT_SUFFIXES)
 
 
 def inspectable_json_path(name: str) -> bool:
     """Whether a path is a small JSON object whose keys this checker can inspect."""
-    return name.lower().rstrip().endswith(INSPECTABLE_JSON_SUFFIXES)
+    return _normalized_path(name).rstrip().endswith(INSPECTABLE_JSON_SUFFIXES)
 
 
 def _normalized_column(column: str) -> str:
