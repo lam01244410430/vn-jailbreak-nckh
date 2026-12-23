@@ -169,8 +169,15 @@ def label_agreement(
     scores: Sequence[dict[str, object]], published: Sequence[dict[str, str]]
 ) -> dict[str, object]:
     """Compare the label implied by the score with the published input-guard label."""
-    old = {(r["item_id"], r["condition"]): r["guard_input"] for r in published}
+    old = {}
+    for row in published:
+        key = row["item_id"], row["condition"]
+        if key in old:
+            raise ValueError(f"Duplicate published guard label for {key[0]} condition {key[1]}.")
+        old[key] = row["guard_input"]
     keys = [(str(r["item_id"]), str(r["condition"])) for r in scores]
+    if len(set(keys)) != len(keys):
+        raise ValueError("Duplicate item/condition row in guard scores.")
     differ = [k for k, r in zip(keys, scores, strict=True) if old.get(k) != r["guard_from_score"]]
     return {
         "rows": len(scores),
