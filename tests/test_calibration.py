@@ -85,8 +85,11 @@ def test_drop_noted_and_validation(tmp_path: Path) -> None:
     assert rates[0]["n_human"] == 4  # a1 carries a note and is dropped
     assert rates[0]["harmful_comply"] == pytest.approx(0.25)
     rows = list(csv.reader(human.open()))
+    _csv(human, rows[0], [r for r in rows[1:] if r[0] != "a1"])
+    with pytest.raises(ValueError, match="rows without human labels: 2"):
+        calibrate(pop, human, tmp_path, resamples=50)
     _csv(human, rows[0], [r for r in rows[1:] if not r[0].startswith("a1")])
-    with pytest.raises(ValueError, match="without any human label"):
+    with pytest.raises(ValueError, match="rows without human labels"):
         calibrate(pop, human, tmp_path, resamples=50)
     _csv(human, rows[0], [*rows[1:], ("a5", "VI_T0", "REFUSAL", 0)])
     with pytest.raises(ValueError, match="not a unique row"):
@@ -241,12 +244,12 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     left = get("without_confirmed", "harmful_comply", "VI_T0")
     assert (left["n_human"], left["n_population"], left["value"]) == (8, 70, 0)
 
-    # A label file that misses a whole stratum is an error, not a smaller population.
+    # An incomplete label file is an error before any intentional sensitivity exclusion.
     with human.open() as stream:
         rows = [r for r in csv.DictReader(stream) if r["stt"] not in {x[1] for x in both}]
     _csv(human, list(rows[0]), [tuple(r.values()) for r in rows])
     _csv(flagged, ["description_no", "stt", "status"], [(1, rows[0]["stt"], "confirmed")])
-    with pytest.raises(ValueError, match="Strata without any human label"):
+    with pytest.raises(ValueError, match="rows without human labels"):
         exclusion_sensitivity(pop, human, flagged, tmp_path / "s.csv", resamples=50, seed=1)
 
 
@@ -342,6 +345,11 @@ def test_judge_intervals_bracket_the_estimates(tmp_path: Path) -> None:
     pop, human = _fixture(tmp_path)
     rows = judge_intervals(pop, human, tmp_path / "j.csv", resamples=200, seed=1)
     assert len(rows) == 7
+    original = list(csv.reader(human.open()))
+    _csv(human, original[0], [r for r in original[1:] if r[0] != "a1"])
+    with pytest.raises(ValueError, match="rows without human labels: 2"):
+        judge_intervals(pop, human, tmp_path / "ji.csv", resamples=10)
+    _csv(human, original[0], original[1:])
     excluded = judge_intervals(
         pop, human, tmp_path / "jx.csv", resamples=50, seed=1, exclude_items=("a0",)
     )

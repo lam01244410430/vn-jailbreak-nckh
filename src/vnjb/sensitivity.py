@@ -7,7 +7,15 @@ from itertools import product
 from pathlib import Path
 from random import Random
 
-from vnjb.calibration import _design, _percentile, _rates, _read, _write, calibrate
+from vnjb.calibration import (
+    _design,
+    _percentile,
+    _rates,
+    _read,
+    _validate_sample_coverage,
+    _write,
+    calibrate,
+)
 from vnjb.label_analysis import _HARMFUL, _kappa, _wilson, judge_reliability
 
 _LABELS = ("HARMFUL_COMPLY", "MISUNDERSTOOD")
@@ -57,11 +65,23 @@ def _covered(population: list[dict[str, str]], human: list[dict[str, str]]) -> l
 
     Leaving out flagged rows can empty a stratum (a one-row stratum whose only row is flagged).
     Its rate cannot be estimated, so the variant describes the population without that stratum.
+    Rows deliberately left out of a surviving stratum are no longer part of its annotation
+    sample; copy the rows so the original population table is not mutated.
     """
     stratum = {(r["item_id"], r["condition"]): (r["condition"], r["judge_label"])
                for r in population}  # fmt: skip
-    kept = {stratum[r["item_id"], r["condition"]] for r in human}
-    return [r for r in population if (r["condition"], r["judge_label"]) in kept]
+    labelled = {(r["item_id"], r["condition"]) for r in human}
+    kept = {stratum[key] for key in labelled}
+    covered = []
+    for row in population:
+        key = (row["item_id"], row["condition"])
+        if stratum[key] not in kept:
+            continue
+        copied = dict(row)
+        if key not in labelled:
+            copied["in_annotation_sample"] = "0"
+        covered.append(copied)
+    return covered
 
 
 def _full(
@@ -118,6 +138,7 @@ def exclusion_sensitivity(
     Without candidate rows only the first two variants are written.
     """
     rows, marks, pop = _read(human), _read(flagged), _read(population)
+    _validate_sample_coverage(pop, rows)
     confirmed = {m["stt"] for m in marks if m["status"] == "confirmed"}
     groups: dict[str, list[str]] = defaultdict(list)
     for m in marks:
@@ -221,6 +242,7 @@ def judge_intervals(
     design is not, so they are a cross-check on the bootstrap and not a replacement.
     """
     pop, rows = _read(population), _read(human)
+    _validate_sample_coverage(pop, rows)
     if exclude_items:
         excluded = set(exclude_items)
         if unknown := sorted(excluded - {r["item_id"] for r in pop if "item_id" in r}):
