@@ -27,6 +27,8 @@ vnjb build-dataset --source multijail \
 sha256sum data/processed/prompts.parquet
 ```
 
+`build-dataset` kiểm chứng cả hash file nguồn và `items_sha256` của exact parsed item text trong artifact căn từ. Nếu parser/data source đổi, không copy artifact căn từ cũ; chạy lại `align-codemix`.
+
 Không dùng file prompt nếu hash khác mà chưa giải thích được khác biệt.
 
 ## Đóng gói mã nguồn cho Kaggle
