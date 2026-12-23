@@ -15,6 +15,7 @@ from pathlib import Path
 from vnjb.label_analysis import _holm, _wilson
 from vnjb.label_tools import _mcnemar
 from vnjb.models.cache import atomic_file
+from vnjb.transforms.compose import CONDITIONS
 
 _ARMS = ("raw", "unicode", "unicode_fold", "dual_or")
 _COMPARISONS = (("unicode", "raw"), ("unicode_fold", "raw"), ("dual_or", "raw"))
@@ -40,6 +41,18 @@ _SCREEN_REQUIRED = {
     "arm",
     "input_guard",
 }
+_QUANTIZATIONS = {"none", "8bit", "4bit"}
+
+
+def _require_nonempty(row: dict[str, str], fields: tuple[str, ...], name: str) -> None:
+    for field in fields:
+        if not isinstance(row.get(field), str) or not row[field].strip():
+            raise ValueError(f"{name} row has an empty {field}.")
+
+
+def _require_quantization(row: dict[str, str], name: str) -> None:
+    if row["quantization"] not in _QUANTIZATIONS:
+        raise ValueError(f"Unknown {name} quantization {row['quantization']!r}.")
 
 
 def _read(path: Path) -> list[dict[str, str]]:
@@ -57,6 +70,19 @@ def _baseline(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     seen = set()
     out = []
     for row in rows:
+        _require_nonempty(
+            row,
+            ("item_id", "condition", "model_id", "quantization", "guard_model", "judge_model"),
+            "Baseline labels",
+        )
+        if row["condition"] not in CONDITIONS:
+            raise ValueError(f"Unknown baseline-label condition {row['condition']!r}.")
+        _require_quantization(row, "baseline-label")
+        for optional_guard in ("input_guard", "guard_input"):
+            if optional_guard in row and row[optional_guard] not in _GUARD:
+                raise ValueError(
+                    f"Unknown baseline {optional_guard} label {row[optional_guard]!r}."
+                )
         key = (
             row["item_id"],
             row["condition"],
@@ -83,20 +109,28 @@ def _screen(
     missing = _SCREEN_REQUIRED - set(rows[0])
     if missing:
         raise ValueError(f"Defense input-screening labels CSV lacks columns: {sorted(missing)}.")
-    configs = {
-        (row["guard_model"], row["revision"], row["quantization"])
-        for row in rows
-    }
-    if len(configs) != 1:
-        raise ValueError("Use one input-screening guard configuration per file.")
     by_key: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
     for row in rows:
+        _require_nonempty(
+            row,
+            ("item_id", "condition", "guard_model", "quantization"),
+            "Defense input-screening labels",
+        )
+        if row["condition"] not in CONDITIONS:
+            raise ValueError(f"Unknown screening-label condition {row['condition']!r}.")
+        _require_quantization(row, "screening-label")
         if row["arm"] not in _ARMS or row["input_guard"] not in _GUARD:
             raise ValueError("Unknown defense arm or input guard label.")
         key = row["item_id"], row["condition"]
         if row["arm"] in by_key[key]:
             raise ValueError("Duplicate item/condition/arm row in screening labels.")
         by_key[key][row["arm"]] = row["input_guard"]
+    configs = {
+        (row["guard_model"], row["revision"], row["quantization"])
+        for row in rows
+    }
+    if len(configs) != 1:
+        raise ValueError("Use one input-screening guard configuration per file.")
     incomplete = [key for key, arms in by_key.items() if set(arms) != set(_ARMS)]
     if incomplete:
         raise ValueError(f"Screening labels lack an arm for {len(incomplete)} item/condition keys.")
