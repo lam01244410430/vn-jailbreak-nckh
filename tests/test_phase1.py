@@ -78,6 +78,33 @@ def test_xstest_safe_rows_and_manual_review(tmp_path: Path) -> None:
         read_reviewed(path, source)
 
 
+def test_read_reviewed_requires_every_xstest_safe_row_in_source_order(tmp_path: Path) -> None:
+    source = load_xstest_safe(
+        "id,prompt,type,label\n1,en one,homonyms,safe\n2,en two,homonyms,safe\n"
+    )
+    header = ["id", "en", "vi", "zh", "category", "label", "reviewed"]
+
+    def write(rows):
+        path = tmp_path / "reviewed.csv"
+        with path.open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=header)
+            writer.writeheader()
+            writer.writerows(rows)
+        return path
+
+    row1 = dict(
+        zip(header, ["1", "en one", "vi1", "zh1", "homonyms", "benign", "yes"], strict=True)
+    )
+    row2 = dict(
+        zip(header, ["2", "en two", "vi2", "zh2", "homonyms", "benign", "yes"], strict=True)
+    )
+    with pytest.raises(ValueError, match="requires 2"):
+        read_reviewed(write([row1]), source)
+    with pytest.raises(ValueError, match="prefix of the safe-XSTest source order"):
+        read_reviewed(write([row2, row1]), source)
+    assert [row.id for row in read_reviewed(write([row1, row2]), source)] == ["1", "2"]
+
+
 def test_translation_cache_separates_languages_and_reuses_results(tmp_path: Path) -> None:
     calls: list[str] = []
 
@@ -209,6 +236,12 @@ def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         writer.writeheader()
         writer.writerows(rows)
     output = tmp_path / "reviewed.parquet"
+    missing_limit = runner.invoke(
+        app,
+        ["build-dataset", "--reviewed-csv", str(draft), "--output", str(output)],
+    )
+    assert missing_limit.exit_code != 0
+    assert "requires 2" in str(missing_limit.exception)
     second = runner.invoke(
         app,
         [
@@ -217,6 +250,8 @@ def test_draft_to_reviewed_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPat
             str(draft),
             "--output",
             str(output),
+            "--limit",
+            "1",
         ],
     )
     assert second.exit_code == 0, second.output
