@@ -162,6 +162,15 @@ def _full(
     return out
 
 
+def _defined_min_max(values: list[float]) -> tuple[float, float, int]:
+    """Min/max over defined point estimates and the number of undefined estimates."""
+    defined = [value for value in values if value == value]
+    undefined = len(values) - len(defined)
+    if not defined:
+        return float("nan"), float("nan"), undefined
+    return min(defined), max(defined), undefined
+
+
 def exclusion_sensitivity(
     population: Path,
     human: Path,
@@ -235,6 +244,7 @@ def exclusion_sensitivity(
             spread[key].append(value)
     for key, values in spread.items():
         metric, scope = key.split("|")
+        low, high, undefined_count = _defined_min_max(values)
         table.append(
             {
                 "variant": "without_confirmed_and_one_candidate_each",
@@ -243,9 +253,12 @@ def exclusion_sensitivity(
                 "metric": metric,
                 "scope": scope,
                 "value": "",
-                "low": min(values),
-                "high": max(values),
-                "interval": f"min-max of point estimates over {len(combos)} combinations",
+                "low": low,
+                "high": high,
+                "interval": (
+                    f"min-max of defined point estimates over {len(combos)} combinations"
+                    + (f"; {undefined_count} undefined" if undefined_count else "")
+                ),
             }
         )
     _write(out, table)
