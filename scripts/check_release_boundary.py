@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import io
 import os
+import stat
 import subprocess
 import tarfile
 import zipfile
@@ -177,13 +178,35 @@ def _member_path_problem(name: str) -> str | None:
     return None
 
 
-def _check_member(container: str, name: str, header: BinaryIO | None) -> list[str]:
+def _check_member(
+    container: str,
+    name: str,
+    header: BinaryIO | None,
+    type_problem: str | None = None,
+) -> list[str]:
     errors = []
+    if type_problem:
+        errors.append(f"{container}!{name}: {type_problem}")
     if problem := _member_path_problem(name):
         errors.append(f"{container}!{name}: {problem}")
     if header is not None and (problem := _check_csv_header(name, header)):
         errors.append(f"{container}!{problem}")
     return errors
+
+
+def _tar_type_problem(member: tarfile.TarInfo) -> str | None:
+    if member.issym() or member.islnk():
+        return "archive links cannot be inspected for private text"
+    if not member.isfile() and not member.isdir():
+        return "non-regular archive members cannot be inspected for private text"
+    return None
+
+
+def _zip_type_problem(member: zipfile.ZipInfo) -> str | None:
+    mode = (member.external_attr >> 16) & 0o170000
+    if stat.S_ISLNK(mode):
+        return "archive links cannot be inspected for private text"
+    return None
 
 
 def _check_tarball(path: str, full_path: Path) -> list[str]:
@@ -195,7 +218,8 @@ def _check_tarball(path: str, full_path: Path) -> list[str]:
                 if member.isfile() and member.name.lower().rstrip().endswith(".csv"):
                     stream = archive.extractfile(member)
                     header = stream
-                errors += _check_member(path, member.name, header)
+                errors += _check_member(
+                    path, member.name, header, _tar_type_problem(member))
     except tarfile.TarError:
         return [f"{path}: unreadable tar archive cannot be inspected"]
     return errors
@@ -209,7 +233,8 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
                 header = None
                 if not member.is_dir() and member.filename.lower().rstrip().endswith(".csv"):
                     header = archive.open(member)
-                errors += _check_member(path, member.filename, header)
+                errors += _check_member(
+                    path, member.filename, header, _zip_type_problem(member))
     except zipfile.BadZipFile:
         return [f"{path}: unreadable zip archive cannot be inspected"]
     return errors

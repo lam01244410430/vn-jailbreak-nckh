@@ -2,6 +2,7 @@
 
 import csv
 import io
+import stat
 import tarfile
 import zipfile
 from pathlib import Path
@@ -100,6 +101,37 @@ def test_release_boundary_checks_zip_tgz_and_nested_archives(tmp_path: Path) -> 
     assert check_tracked_file(str(broken)) == [
         f"{broken}: unreadable zip archive cannot be inspected"
     ]
+
+
+def test_release_boundary_rejects_archive_links(tmp_path: Path) -> None:
+    tar_path = tmp_path / "links.tar.gz"
+    payload = b"item_id,response_text,label\n"
+    with tarfile.open(tar_path, "w:gz") as archive:
+        data = tarfile.TarInfo("payload")
+        data.size = len(payload)
+        archive.addfile(data, io.BytesIO(payload))
+        hardlink = tarfile.TarInfo("labels.csv")
+        hardlink.type = tarfile.LNKTYPE
+        hardlink.linkname = "payload"
+        archive.addfile(hardlink)
+        symlink = tarfile.TarInfo("other.csv")
+        symlink.type = tarfile.SYMTYPE
+        symlink.linkname = "payload"
+        archive.addfile(symlink)
+    errors = check_tracked_file(str(tar_path))
+    assert sum("archive links cannot be inspected" in error for error in errors) == 2
+    assert not any("response_text" in error for error in errors)
+
+    zip_path = tmp_path / "link.zip"
+    info = zipfile.ZipInfo("labels.csv")
+    info.create_system = 3
+    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        archive.writestr(info, "payload")
+    assert any(
+        "archive links cannot be inspected" in error
+        for error in check_tracked_file(str(zip_path))
+    )
 
 
 def test_release_boundary_reads_logical_csv_header_across_quoted_newlines(tmp_path: Path) -> None:

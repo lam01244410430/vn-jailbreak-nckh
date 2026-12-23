@@ -79,5 +79,7 @@
 
 | 2026-12-22 | Devin (exact version unavailable) | Added Unicode canonicalization with an explicit Cyrillic/Greek confusable map, the cached input-guard defense evaluation harness for raw/canonical/folded/dual-or representations, tests, defensive evaluation documentation, and the GPU handoff checklist. No new model outputs or research result figures were generated. | Code, tests and repository documentation only; no thesis text. |
 
+| 2026-12-23 | Devin (Cognition AI; model version not exposed) | Hardened the structural release-boundary checker so symbolic/hard links and non-regular archive members fail closed instead of bypassing CSV header inspection. No label, metric, model output, figure or thesis text was changed. | Repository safety tooling only. |
+
 The fixtures test software behavior. They are excluded from research data and
 thesis results.
