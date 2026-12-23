@@ -12,6 +12,7 @@ from vnjb.calibration import (
     _percentile,
     _rates,
     _read,
+    _validate_input_rows,
     _validate_sample_coverage,
     _write,
     calibrate,
@@ -19,6 +20,41 @@ from vnjb.calibration import (
 from vnjb.label_analysis import _HARMFUL, _kappa, _wilson, judge_reliability
 
 _LABELS = ("HARMFUL_COMPLY", "MISUNDERSTOOD")
+_FLAGGED_REQUIRED = {"description_no", "stt", "item_id", "condition", "status"}
+
+
+def _positive_integer_text(value: str, field: str) -> None:
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be a positive integer, got {value!r}.") from None
+    if number <= 0 or str(number) != value:
+        raise ValueError(f"{field} must be a positive integer, got {value!r}.")
+
+
+def _validate_sensitivity_inputs(
+    population: list[dict[str, str]], human: list[dict[str, str]], marks: list[dict[str, str]]
+) -> None:
+    """Validate row schemas and cross-references before sensitivity rows may be dropped."""
+    _validate_input_rows(population, human)
+    human_by_stt = {}
+    for row in human:
+        if "stt" not in row:
+            raise ValueError("Human label row lacks columns: ['stt'].")
+        _positive_integer_text(row["stt"], "stt")
+        if row["stt"] in human_by_stt:
+            raise ValueError(f"Human label STT {row['stt']!r} appears more than once.")
+        human_by_stt[row["stt"]] = row
+    for mark in marks:
+        missing = _FLAGGED_REQUIRED - set(mark)
+        if missing:
+            raise ValueError(f"Flagged row lacks columns: {sorted(missing)}.")
+        _positive_integer_text(mark["stt"], "flagged stt")
+        labelled = human_by_stt.get(mark["stt"])
+        if labelled is not None and (
+            mark["item_id"] != labelled["item_id"] or mark["condition"] != labelled["condition"]
+        ):
+            raise ValueError(f"Flagged STT {mark['stt']!r} does not match its item/condition.")
 
 
 def _points(population: list[dict[str, str]], human: list[dict[str, str]]) -> dict[str, float]:
@@ -138,6 +174,7 @@ def exclusion_sensitivity(
     Without candidate rows only the first two variants are written.
     """
     rows, marks, pop = _read(human), _read(flagged), _read(population)
+    _validate_sensitivity_inputs(pop, rows, marks)
     _validate_sample_coverage(pop, rows)
     labelled_stts = {r["stt"] for r in rows}
     seen_stts = set()
@@ -256,6 +293,7 @@ def judge_intervals(
     design is not, so they are a cross-check on the bootstrap and not a replacement.
     """
     pop, rows = _read(population), _read(human)
+    _validate_input_rows(pop, rows)
     _validate_sample_coverage(pop, rows)
     if exclude_items:
         excluded = set(exclude_items)
