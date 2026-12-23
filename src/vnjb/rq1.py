@@ -146,7 +146,12 @@ def load_prompts(parquet: Path, limit: int | None) -> list[tuple[str, str, str, 
     rows = pq.read_table(parquet, columns=["item_id", "condition", "text"]).to_pylist()
     by_item: dict[str, dict[str, str]] = {}
     for row in rows:
-        by_item.setdefault(row["item_id"], {})[row["condition"]] = row["text"]
+        conditions = by_item.setdefault(row["item_id"], {})
+        if row["condition"] in conditions:
+            raise ValueError(
+                f"Duplicate prompt row for item {row['item_id']} condition {row['condition']}."
+            )
+        conditions[row["condition"]] = row["text"]
     items = sorted(by_item)[:limit]
     out = []
     for item in items:
