@@ -150,7 +150,7 @@ Thời gian mức A: `vnjb exclusion-sensitivity` và `vnjb judge-intervals` m�
 
 Các file `rq1_dryrun_*`, `rq1_qwen_*`, `rq1_final_*`, `judge_agreement.csv`, `labeller_agreement.csv`, `annotation_sample_summary.csv`, `guard_judge_crosscheck.csv`, `model_access_timeline.csv` và `poke_*` là mức C: chép từ báo cáo trong `reports/`. Không bảng nào trong chín bảng của bài dựa vào chúng, trừ Bảng 1.
 
-E1 chưa có số bảng trong `docs/paper_tables.md`. Bốn file `metrics/guard_score_*.csv` do `vnjb guard-score-metrics` ghi (khoảng 80 giây) từ file điểm theo từng prompt `data_labels/guard_scores.csv`. File đó riêng tư, không nằm trong repo (SHA-256 `d61f1b420ae37062…`), nên bốn bảng không chạy lại được chỉ từ repo; có file thì kết quả trùng từng byte với bản đã commit. Dựng lại file điểm là mức B: `notebooks/kaggle_guard_scores.ipynb`.
+E1 chưa có số bảng trong `docs/paper_tables.md`. Bốn file `metrics/guard_score_*.csv` do `vnjb guard-score-metrics` ghi (khoảng 80 giây) từ file điểm theo từng prompt `data_labels/guard_scores.csv`. File đó riêng tư, không nằm trong repo (SHA-256 đầy đủ `d61f1b420ae37062d1b987f3a63818546b7980ed7741e273c24f3877d98e870e`), nên bốn bảng không chạy lại được chỉ từ repo; có file thì kết quả trùng từng byte với bản đã commit. Khi chạy lại, `guard_scores.summary.json` phải nằm cạnh file điểm vì lệnh dùng summary đó làm gate 2.520/2.520 trước khi tính bảng. Dựng lại file điểm là mức B: `notebooks/kaggle_guard_scores.ipynb`.
 
 ## Lượt GPU (mức B)
 
