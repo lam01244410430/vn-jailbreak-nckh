@@ -46,7 +46,8 @@ OPAQUE_DATA_SUFFIXES = (
     ".sav", ".sqlite", ".sqlite3", ".tsv",
 )
 MAX_CSV_HEADER_BYTES = 64 * 1024
-INSPECTABLE_TEXT_SUFFIXES = (".csv", ".txt")
+INSPECTABLE_TEXT_SUFFIXES = (".csv",)
+UNSTRUCTURED_TEXT_SUFFIXES = (".txt",)
 
 
 class OversizedCsvHeaderError(ValueError):
@@ -90,6 +91,8 @@ def path_problem(path: str) -> str | None:
         return "opaque archive files cannot be inspected for private text"
     if archive_kind(basename) is None and basename.endswith(OPAQUE_COMPRESSED_SUFFIXES):
         return "compressed files cannot be inspected for private text"
+    if basename.endswith(UNSTRUCTURED_TEXT_SUFFIXES):
+        return "unstructured text files cannot be inspected for private text"
     if basename.endswith(OPAQUE_DATA_SUFFIXES):
         return "data files cannot be inspected for private text"
     for suffix in FORBIDDEN_SUFFIXES:
