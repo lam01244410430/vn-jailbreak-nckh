@@ -55,6 +55,10 @@ class InvalidCsvHeaderError(ValueError):
     """A CSV header is not valid inspectable UTF-8 text."""
 
 
+class EmptyCsvHeaderError(ValueError):
+    """A CSV has no non-empty first-row column names to inspect."""
+
+
 def archive_kind(name: str) -> str | None:
     """Classify an archive the checker can inspect, or one it must reject as opaque."""
     lower = name.lower().rstrip()
@@ -131,6 +135,8 @@ def _csv_header(stream: BinaryIO) -> list[str]:
         newline="",
     )
     header = next(csv.reader(text), [])
+    if not any(column.strip() for column in header):
+        raise EmptyCsvHeaderError
     if any("\x00" in column for column in header):
         raise InvalidCsvHeaderError
     # A semicolon/tab/pipe-delimited file can still produce several fields
@@ -154,6 +160,8 @@ def _check_csv_header(path: str, stream: BinaryIO) -> str | None:
             problem = csv_header_problem(_csv_header(stream))
         except OversizedCsvHeaderError:
             problem = "CSV header is too large to inspect"
+        except EmptyCsvHeaderError:
+            problem = "CSV header is empty or missing"
         except (UnicodeDecodeError, InvalidCsvHeaderError):
             problem = "CSV header is not valid inspectable UTF-8"
     finally:
