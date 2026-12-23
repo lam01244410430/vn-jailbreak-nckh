@@ -123,6 +123,52 @@ def test_calibrate_rejects_malformed_population_structure(tmp_path: Path) -> Non
         calibrate(pop, human, tmp_path, resamples=10)
 
 
+def test_calibrate_rejects_missing_columns_empty_ids_and_bad_note(tmp_path: Path) -> None:
+    pop, human = _fixture(tmp_path)
+    pop_rows = list(csv.reader(pop.open()))
+    human_rows = list(csv.reader(human.open()))
+
+    def rewrite(path: Path, rows: list[list[str]], drop: str | None = None) -> None:
+        header = rows[0]
+        if drop is not None:
+            index = header.index(drop)
+            rows = [[value for i, value in enumerate(row) if i != index] for row in rows]
+        _csv(path, rows[0], [tuple(row) for row in rows[1:]])
+
+    rewrite(pop, pop_rows, "judge_label")
+    with pytest.raises(ValueError, match="Population label row lacks columns"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+    rewrite(pop, pop_rows)
+    rewrite(human, human_rows, "human_label")
+    with pytest.raises(ValueError, match="Human label row lacks columns"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+    rewrite(human, human_rows)
+    empty_pop = [list(row) for row in pop_rows]
+    empty_pop[1][0] = ""
+    rewrite(pop, empty_pop)
+    with pytest.raises(ValueError, match="Population label row has an empty item_id"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+    rewrite(pop, pop_rows)
+    empty_human = [list(row) for row in human_rows]
+    empty_human[1][0] = ""
+    rewrite(human, empty_human)
+    with pytest.raises(ValueError, match="Human label row has an empty item_id"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+    bad_note = [list(row) for row in human_rows]
+    bad_note[1][3] = "yes"
+    rewrite(human, bad_note)
+    with pytest.raises(ValueError, match="has_note"):
+        calibrate(pop, human, tmp_path, resamples=10)
+
+    rewrite(human, human_rows, "has_note")
+    with pytest.raises(ValueError, match="Human label row lacks columns"):
+        calibrate(pop, human, tmp_path, resamples=10, drop_noted=True)
+
+
 def test_read_sheet_realigns_detached_ids(tmp_path: Path) -> None:
     openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
