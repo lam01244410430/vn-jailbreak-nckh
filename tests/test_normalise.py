@@ -63,6 +63,31 @@ def test_normalise_tables_apply_the_registered_criteria() -> None:
     assert change["VI_T2", "VI_T2 raw"]["mean_score_change"] == 0
 
 
+def test_normalise_tables_reject_empty_missing_or_malformed_rows() -> None:
+    complete = _rows(4)
+    with pytest.raises(ValueError, match="Normalise-guard rows are empty"):
+        normalise_tables([], resamples=20, seed=1)
+
+    missing_column = [dict(row) for row in complete]
+    del missing_column[0]["changed"]
+    with pytest.raises(ValueError, match="lacks columns"):
+        normalise_tables(missing_column, resamples=20, seed=1)
+
+    mutations = [
+        ("guard_raw", "safe", "Unknown raw guard label"),
+        ("guard_normalised", "BROKEN", "Unknown normalised guard label"),
+        ("changed", "2", "changed must be binary"),
+        ("equals_vi_t0", "yes", "equals_vi_t0 must be binary"),
+        ("score_raw", "nan", "score_raw must be empty or finite"),
+        ("score_normalised", "inf", "score_normalised must be empty or finite"),
+    ]
+    for column, value, match in mutations:
+        malformed = [dict(row) for row in complete]
+        malformed[0][column] = value
+        with pytest.raises(ValueError, match=match):
+            normalise_tables(malformed, resamples=20, seed=1)
+
+
 def test_normalise_tables_reject_incomplete_duplicate_or_unknown_coverage() -> None:
     complete = _rows(4)
     duplicate = [*complete, dict(complete[0])]
