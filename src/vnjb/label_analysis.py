@@ -171,6 +171,38 @@ def _spearman(x: list[float], y: list[float]) -> tuple[float, float]:
     return rho, extreme / total
 
 
+def _tokenizer_split(
+    tokenizer: list[dict[str, str]],
+) -> tuple[dict[tuple[str, str], float], list[str]]:
+    """Validated fragmentation percentages keyed by tokenizer model and condition."""
+    if not tokenizer:
+        raise ValueError("Tokenizer fragmentation table is empty.")
+    keys = [(r.get("model_id", ""), r.get("condition", "")) for r in tokenizer]
+    if any(not model or condition not in CONDITIONS for model, condition in keys):
+        raise ValueError("Tokenizer rows need a model_id and a known condition.")
+    if len(set(keys)) != len(keys):
+        raise ValueError("Tokenizer fragmentation must be unique per (model_id, condition).")
+    split: dict[tuple[str, str], float] = {}
+    for row in tokenizer:
+        try:
+            value = float(row["pct_split_units"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Tokenizer pct_split_units must be numeric.") from exc
+        if value != value or not 0.0 <= value <= 100.0:
+            raise ValueError("Tokenizer pct_split_units must be finite and within 0..100.")
+        split[row["model_id"], row["condition"]] = value
+    models = list(dict.fromkeys(row["model_id"] for row in tokenizer))
+    missing = [
+        (model, condition)
+        for model in models
+        for condition in CONDITIONS
+        if (model, condition) not in split
+    ]
+    if missing:
+        raise ValueError(f"Tokenizer rows missing model/condition pairs: {missing[:5]}.")
+    return split, models
+
+
 def tokenizer_outcomes(
     population: list[dict[str, str]],
     tokenizer: list[dict[str, str]],
@@ -196,8 +228,7 @@ def tokenizer_outcomes(
         }
         for c, rows in by_condition.items()
     }
-    split = {(r["model_id"], r["condition"]): float(r["pct_split_units"]) for r in tokenizer}
-    models = list(dict.fromkeys(r["model_id"] for r in tokenizer))
+    split, models = _tokenizer_split(tokenizer)
     detail = [
         {"tokenizer": m, "condition": c, "pct_split_units": split[m, c], **outcomes[c]}
         for m in models
@@ -245,10 +276,10 @@ def tokenizer_rho_uncertainty(
     items = sorted(miss[CONDITIONS[0]])
     flags = [[miss[c][i] for i in items] for c in CONDITIONS]
     y = [sum(f) / len(f) for f in flags]
-    split = {(r["model_id"], r["condition"]): float(r["pct_split_units"]) for r in tokenizer}
+    split, models = _tokenizer_split(tokenizer)
     n, k = len(CONDITIONS), len(items)
     intervals, loo = [], []
-    for model in dict.fromkeys(r["model_id"] for r in tokenizer):
+    for model in models:
         x = [split[model, c] for c in CONDITIONS]
         rho = _rho(x, y)
 

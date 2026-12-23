@@ -87,6 +87,20 @@ def test_spearman_and_tokenizer_join() -> None:
     assert human["spearman_rho"] == pytest.approx(1.0) and human["n_conditions"] == 8
 
 
+def test_tokenizer_fragmentation_grid_is_validated() -> None:
+    complete = [
+        {"model_id": "m", "condition": c, "pct_split_units": str(i)}
+        for i, c in enumerate(CONDITIONS)
+    ]
+    duplicate = [*complete, dict(complete[0])]
+    missing = complete[1:]
+    invalid = [dict(row, pct_split_units="101") for row in complete]
+    population = _population()
+    for rows in (duplicate, missing, invalid):
+        with pytest.raises(ValueError, match="Tokenizer"):
+            tokenizer_rho_uncertainty(population, rows, resamples=10, seed=1)
+
+
 def test_tokenizer_rho_uncertainty() -> None:
     tokenizer = [
         {"model_id": "m", "condition": c, "pct_split_units": str(i)}
