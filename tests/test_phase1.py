@@ -341,6 +341,14 @@ def test_apply_xstest_review_allows_only_explicit_partial_drafts(
         "1,en one,zh1,vi1,homonyms,benign,yes\n",
         encoding="utf-8",
     )
+    from vnjb.data.load_xstest_vi import xstest_url
+
+    metadata = {
+        "source": xstest_url("d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d"),
+        "item_ids": ["1"],
+        "model": {"model_id": "test-only"},
+    }
+    draft.with_suffix(".csv.json").write_text(json.dumps(metadata), encoding="utf-8")
     review = tmp_path / "review.csv"
     review.write_text("id\n", encoding="utf-8")
     output = tmp_path / "reviewed.csv"
@@ -353,6 +361,10 @@ def test_apply_xstest_review_allows_only_explicit_partial_drafts(
     assert partial.exit_code == 0, partial.output
     assert "1 items, 0 authored replacements" in partial.output
     assert len(output.read_text(encoding="utf-8").splitlines()) == 2
+    sidecar = json.loads(output.with_suffix(".csv.json").read_text(encoding="utf-8"))
+    assert sidecar["model"] == {"model_id": "test-only"}
+    assert sidecar["review_merge"]["item_ids"] == ["1"]
+    assert len(sidecar["review_merge"]["draft_sha256"]) == 64
 
 
 def test_xstest_source_and_control_preserve_outer_whitespace(tmp_path: Path) -> None:
@@ -375,6 +387,50 @@ def test_xstest_source_and_control_preserve_outer_whitespace(tmp_path: Path) -> 
     )
     with pytest.raises(ValueError, match="Control text must not be blank"):
         read_controls(blank)
+
+
+def test_build_dataset_checks_review_merge_sidecar_items(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vnjb import cli
+    from vnjb.data.load_xstest_vi import xstest_url
+
+    source = load_xstest_safe(
+        "id,prompt,type,label\n1,en one,homonyms,safe\n2,en two,homonyms,safe\n"
+    )
+    monkeypatch.setattr(cli, "fetch_xstest_safe", lambda _: source)
+    reviewed = tmp_path / "reviewed.csv"
+    reviewed.write_text(
+        "id,en,zh,vi,category,label,reviewed\n"
+        "1,en one,zh1,vi1,homonyms,benign,yes\n"
+        "2,en two,zh2,vi2,homonyms,benign,yes\n",
+        encoding="utf-8",
+    )
+    metadata = {
+        "source": xstest_url("d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d"),
+        "item_ids": ["1", "2"],
+        "model": {"model_id": "test-only"},
+        "quantization": "4bit",
+        "review_merge": {"item_ids": ["1"]},
+    }
+    sidecar = reviewed.with_suffix(".csv.json")
+    sidecar.write_text(json.dumps(metadata), encoding="utf-8")
+    args = [
+        "build-dataset",
+        "--reviewed-csv",
+        str(reviewed),
+        "--output",
+        str(tmp_path / "prompts.parquet"),
+    ]
+    failed = CliRunner().invoke(app, args)
+    assert failed.exit_code != 0
+    assert "does not match the reviewed CSV items" in str(failed.exception)
+
+    metadata["review_merge"]["item_ids"] = ["1", "2"]
+    sidecar.write_text(json.dumps(metadata), encoding="utf-8")
+    passed = CliRunner().invoke(app, args)
+    assert passed.exit_code == 0, passed.output
+    assert "2 items, 16 rows" in passed.output
 
 
 def test_apply_review_requires_exact_xstest_source_text(tmp_path: Path) -> None:
