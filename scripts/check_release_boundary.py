@@ -131,14 +131,27 @@ def inspectable_json_path(name: str) -> bool:
     return name.lower().rstrip().endswith(INSPECTABLE_JSON_SUFFIXES)
 
 
+def _normalized_column(column: str) -> str:
+    """Compatibility-normalized column spelling used before structural checks."""
+    return unicodedata.normalize("NFKC", column).strip().casefold()
+
+
 def _canonical_column(column: str) -> str:
     """Column spelling without separator punctuation or compatibility lookalikes."""
-    normalized = unicodedata.normalize("NFKC", column).strip().casefold()
+    normalized = _normalized_column(column)
     return "".join(char for char in normalized if char.isalnum())
 
 
 def csv_header_problem(header: list[str]) -> str | None:
     """Return the forbidden text-bearing column in a CSV header, if any."""
+    uninspectable = sorted(
+        column.strip()
+        for column in header
+        if not _normalized_column(column).isascii()
+    )
+    if uninspectable:
+        return "non-ASCII CSV column name(s) cannot be inspected: " + ", ".join(
+            uninspectable)
     forbidden_names = {_canonical_column(column) for column in FORBIDDEN_COLUMNS}
     columns = {_canonical_column(column): column.strip().lower() for column in header}
     forbidden = sorted(columns[name] for name in forbidden_names & columns.keys())
@@ -202,11 +215,14 @@ def json_key_problem(document: object) -> str | None:
         raise InvalidJsonStructureError
     forbidden_names = {_canonical_column(column) for column in FORBIDDEN_COLUMNS}
     forbidden_keys: set[str] = set()
+    uninspectable_keys: set[str] = set()
 
     def walk(value: object) -> None:
         if isinstance(value, dict):
             for key, item in value.items():
-                if _canonical_column(key) in forbidden_names:
+                if not _normalized_column(key).isascii():
+                    uninspectable_keys.add(json.dumps(key, ensure_ascii=True))
+                elif _canonical_column(key) in forbidden_names:
                     forbidden_keys.add(json.dumps(key, ensure_ascii=True))
                 walk(item)
         elif isinstance(value, list):
@@ -214,9 +230,16 @@ def json_key_problem(document: object) -> str | None:
                 walk(item)
 
     walk(document)
+    problems = []
     if forbidden_keys:
-        return "forbidden prompt/response JSON key(s): " + ", ".join(sorted(forbidden_keys))
-    return None
+        problems.append(
+            "forbidden prompt/response JSON key(s): "
+            + ", ".join(sorted(forbidden_keys)))
+    if uninspectable_keys:
+        problems.append(
+            "non-ASCII JSON key(s) cannot be inspected: "
+            + ", ".join(sorted(uninspectable_keys)))
+    return "; ".join(problems) if problems else None
 
 
 def _json_document(stream: BinaryIO) -> dict[str, object]:
