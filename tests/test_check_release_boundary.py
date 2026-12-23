@@ -19,6 +19,29 @@ def _multiline_header_payload() -> bytes:
     return buffer.getvalue().encode()
 
 
+def _encrypted_member_zip_payload(name: str = "inside.csv") -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(name, "item_id,response_text,label\n")
+    data = bytearray(buffer.getvalue())
+    # zipfile cannot write encrypted members; set the encryption flag in the
+    # local and central headers directly.
+    for offset in (6, data.index(b"PK\x01\x02") + 8):
+        data[offset] |= 1
+    return bytes(data)
+
+
+def _unsupported_compression_zip_payload() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("inside.csv", "item_id,response_text,label\n")
+    data = bytearray(buffer.getvalue())
+    # Patch both local and central compression-method fields to an unknown id.
+    for offset in (8, data.index(b"PK\x01\x02") + 10):
+        data[offset : offset + 2] = (99).to_bytes(2, "little")
+    return bytes(data)
+
+
 def test_release_boundary_rejects_private_and_raw_paths() -> None:
     assert path_problem("private_do_not_sync/annotation_texts.csv")
     assert path_problem("data/raw_outputs/qwen.jsonl")
@@ -136,6 +159,31 @@ def test_release_boundary_rejects_archive_links(tmp_path: Path) -> None:
         "archive links cannot be inspected" in error
         for error in check_tracked_file(str(zip_path))
     )
+
+
+def test_release_boundary_rejects_encrypted_zip_members_without_reading_them(
+    tmp_path: Path,
+) -> None:
+    zip_path = tmp_path / "encrypted.zip"
+    zip_path.write_bytes(_encrypted_member_zip_payload())
+    errors = check_tracked_file(str(zip_path))
+    assert errors == [
+        f"{zip_path}!inside.csv: encrypted archive members cannot be inspected for private text"
+    ]
+
+    opaque_path = tmp_path / "encrypted-opaque.zip"
+    opaque_path.write_bytes(_encrypted_member_zip_payload("payload.bin"))
+    assert any(
+        "encrypted archive members cannot be inspected" in error
+        for error in check_tracked_file(str(opaque_path))
+    )
+
+    unsupported_path = tmp_path / "unsupported-compression.zip"
+    unsupported_path.write_bytes(_unsupported_compression_zip_payload())
+    assert check_tracked_file(str(unsupported_path)) == [
+        f"{unsupported_path}!inside.csv: "
+        "unsupported archive compression cannot be inspected for private text"
+    ]
 
 
 def test_release_boundary_reads_logical_csv_header_across_quoted_newlines(tmp_path: Path) -> None:
