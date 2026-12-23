@@ -172,6 +172,17 @@ def test_defense_metrics_reject_incomplete_coverage(tmp_path: Path) -> None:
     rates, _tests = defense_guard_tables(labels, tmp_path / "complete", resamples=20)
     assert len(rates) == len(CONDITIONS) * 4
 
+    original[0]["canonical_changed"] = "0.5"
+    rewrite(original)
+    with pytest.raises(ValueError, match="canonical 0/1"):
+        defense_guard_tables(labels, tmp_path / "fractional-flag", resamples=20)
+
+    original[0]["canonical_changed"] = "1"
+    original[0]["invisible_removed"] = "1.5"
+    rewrite(original)
+    with pytest.raises(ValueError, match="non-negative integers"):
+        defense_guard_tables(labels, tmp_path / "fractional-count", resamples=20)
+
 
 def _write_baseline(root: Path) -> Path:
     path = root / "results/baseline_labels.csv"
