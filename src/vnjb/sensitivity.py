@@ -139,11 +139,25 @@ def exclusion_sensitivity(
     """
     rows, marks, pop = _read(human), _read(flagged), _read(population)
     _validate_sample_coverage(pop, rows)
+    labelled_stts = {r["stt"] for r in rows}
+    seen_stts = set()
+    for mark in marks:
+        if mark["status"] not in {"confirmed", "candidate"}:
+            raise ValueError(f"Unknown flagged-row status {mark['status']!r}.")
+        if not mark["description_no"].strip():
+            raise ValueError("Every flagged row needs a description_no.")
+        if mark["stt"] not in labelled_stts:
+            raise ValueError(f"Flagged STT {mark['stt']!r} is not in the human-label file.")
+        if mark["stt"] in seen_stts:
+            raise ValueError(f"Flagged STT {mark['stt']!r} appears more than once.")
+        seen_stts.add(mark["stt"])
     confirmed = {m["stt"] for m in marks if m["status"] == "confirmed"}
     groups: dict[str, list[str]] = defaultdict(list)
     for m in marks:
         if m["status"] == "candidate":
             groups[m["description_no"]].append(m["stt"])
+    if singletons := sorted((d, stts) for d, stts in groups.items() if len(stts) < 2):
+        raise ValueError(f"Candidate groups need at least two rows: {singletons[:5]}.")
     everything = confirmed | {s for g in groups.values() for s in g}
     table: list[dict[str, object]] = []
     for variant, dropped in (

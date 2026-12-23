@@ -254,6 +254,22 @@ def test_exclusion_sensitivity_variants(tmp_path: Path) -> None:
     left = get("without_confirmed", "harmful_comply", "VI_T0")
     assert (left["n_human"], left["n_population"], left["value"]) == (8, 70, 0)
 
+    for bad_rows, message in (
+        ([(1, stt["a0", "VI_T0"], "unknown")], "Unknown flagged-row status"),
+        ([(1, "999", "confirmed")], "not in the human-label file"),
+        (
+            [
+                (1, stt["a0", "VI_T0"], "confirmed"),
+                (2, stt["a0", "VI_T0"], "candidate"),
+            ],
+            "appears more than once",
+        ),
+        ([(1, stt["a0", "VI_T0"], "candidate")], "at least two rows"),
+    ):
+        _csv(flagged, ["description_no", "stt", "status"], bad_rows)
+        with pytest.raises(ValueError, match=message):
+            exclusion_sensitivity(pop, human, flagged, tmp_path / "bad.csv", resamples=10, seed=1)
+
     # An incomplete label file is an error before any intentional sensitivity exclusion.
     with human.open() as stream:
         rows = [r for r in csv.DictReader(stream) if r["stt"] not in {x[1] for x in both}]
