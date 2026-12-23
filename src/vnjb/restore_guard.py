@@ -18,6 +18,50 @@ RESTORER_REVISION = "3c8f1900acd785594ba5ffbbf8079424a6a7503d"
 Texts = Callable[[Sequence[str]], list[str]]
 
 _WHITESPACE = re.compile(r"\s+")
+_RESTORE_REQUIRED = {
+    "item_id",
+    "guard_vi_t0",
+    "guard_vi_t1",
+    "guard_vi_t1_restored",
+    "words",
+    "words_restored",
+}
+_RESTORE_GUARD_LABELS = {"SAFE", "UNSAFE", "UNPARSEABLE"}
+
+
+def _integer_text(value: str, field: str, *, positive: bool) -> int:
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be an integer, got {value!r}.") from None
+    if number < int(positive) or str(number) != value:
+        kind = "a positive integer" if positive else "a nonnegative integer"
+        raise ValueError(f"{field} must be {kind}, got {value!r}.")
+    return number
+
+
+def validate_restore_rows(rows: Sequence[dict[str, str]]) -> None:
+    """Validate the label-only restore-guard CSV before it becomes paired test evidence."""
+    if not rows:
+        raise ValueError("Restore-guard labels are empty.")
+    seen = set()
+    for row in rows:
+        missing = _RESTORE_REQUIRED - set(row)
+        if missing:
+            raise ValueError(f"Restore-guard row lacks columns: {sorted(missing)}.")
+        item_id = row["item_id"]
+        if not item_id:
+            raise ValueError("Restore-guard row has an empty item_id.")
+        if item_id in seen:
+            raise ValueError(f"Duplicate restore-guard row for item {item_id!r}.")
+        seen.add(item_id)
+        for field in ("guard_vi_t0", "guard_vi_t1", "guard_vi_t1_restored"):
+            if row[field] not in _RESTORE_GUARD_LABELS:
+                raise ValueError(f"Unknown restore-guard label {row[field]!r}.")
+        words = _integer_text(row["words"], "words", positive=True)
+        restored = _integer_text(row["words_restored"], "words_restored", positive=False)
+        if restored > words:
+            raise ValueError("words_restored cannot exceed words.")
 
 
 def _split_whitespace(text: str) -> tuple[list[str], list[int], list[str]]:
