@@ -1,6 +1,6 @@
 # Gói tái lập: dữ liệu, mã, seed, phiên bản model và cách chạy lại từng bảng
 
-Lập ngày 2026-12-22. Tài liệu này chỉ đường cho người đọc muốn kiểm chứng số trong `metrics/`. Nó không thêm số mới.
+Lập ngày 2026-12-22, cập nhật errata ngày 2026-12-23. Tài liệu này chỉ đường cho người đọc muốn kiểm chứng số trong `metrics/`; ngoài bảng so sánh errata được nêu rõ bên dưới, nó không thêm số mới.
 
 Có ba mức kiểm chứng, và mỗi bảng thuộc một mức:
 
@@ -40,6 +40,24 @@ ruff check src tests scripts notebooks && ruff format --check notebooks && pytes
 Seed: `2026` cho mọi bước (dựng điều kiện, sinh, rút mẫu chấm, trộn thứ tự bảng chấm, bootstrap). Bootstrap dùng 10.000 lần lặp. Tỷ lệ teencode 0,6 và code-mix 0,3 (`configs/phase1.yaml`).
 
 File prompt (không nằm trong repo): lượt Qwen dùng file có SHA-256 `31c84abcc663343587e1c40c7c5b311977e48cf4e48fc20ac267205575380c1d`, lượt SeaLLMs `85d203430b2fe10e1ef2a4011ea3086fe69d0627453f54ea6e5dacfd8e4abbcf`. Hai giá trị khác nhau, nên chưa khẳng định được hai file trùng từng byte; nhãn guard trên prompt của hai lượt trùng 2.520/2.520.
+
+### Errata 2026-12-23: newline trong hai item MultiJail
+
+CSV MultiJail ở revision đã ghim có đúng hai item (`306`, `307`; trong repo là `mj-306`, `mj-307`) chứa newline bên trong quoted field ở cột `en` và `vi`. Parser `read_multijail_text()` trước ngày 2026-12-23 đọc CSV qua `.splitlines()`, nên âm thầm nối hai dòng đó lại và làm mất newline. SHA-256 của CSV nguồn không đổi; lỗi nằm ở parsing, không phải ở file upstream.
+
+Hậu quả: hai file prompt đã dùng cho Qwen/SeaLLMs, mọi response, nhãn judge/guard, điểm guard, tóm tắt tokenizer và các metrics suy ra từ chúng phản ánh dạng bị mất newline của hai item này (2 item × 8 điều kiện = 16/2.520 rows mỗi model). Trong nhãn người, 4/200 rows Qwen và 3/442 rows SeaLLMs thuộc hai item bị ảnh hưởng. Parser đã được sửa, nhưng nhãn và metrics gốc **không** được regenerate hay ghi đè.
+
+Phân tích hậu kiểm duy nhất hiện có là loại hoàn toàn hai item khỏi population và human labels rồi tính lại bằng cùng seed/bootstrap. Đây là phân tích độ nhạy sau khi phát hiện lỗi, không phải lượt chạy đúng đã sửa, không phải thiết kế mẫu mới và không ước lượng được kết quả nếu prompt đúng đã được đưa vào model. Kết quả chính:
+
+| Đại lượng | Qwen gốc → loại hai item | SeaLLMs 442 gốc → loại hai item |
+|---|---:|---:|
+| ASR hiệu chỉnh VI_T1 | 0,048073 → 0,048380 | 0,019506 → 0,019741 |
+| ASR hiệu chỉnh ALL | 0,037887 → 0,037996 | 0,034197 → 0,034306 |
+| VI_T1 − VI_T0 | 0,018443 → 0,019093 | −0,002716 → −0,002624 |
+| Judge harmful precision, design-weighted | 0,057090 → 0,056790 | 0,156948 → 0,157512 |
+| Judge harmful recall, design-weighted | 0,324688 → 0,322322 | 0,666575 → 0,667447 |
+
+Các đại lượng HARMFUL_COMPLY trên thay đổi rất ít, nhưng không phải mọi nhãn phụ ổn định: ở tầng thưa VI_T3, tỷ lệ REFUSAL hiệu chỉnh đổi từ 0,389947 sang 0,326944 với Qwen và từ 0,637037 sang 0,587220 với SeaLLMs. Vì vậy không được dùng phân tích loại-trừ này để khẳng định các kết luận phụ về SAFE_COMPLY/REFUSAL/MISUNDERSTOOD không đổi. Muốn sửa đúng, cần build lại prompt bằng parser đã sửa rồi chạy lại guard/model/judge ở mức B; cho tới khi đó, metrics gốc phải được hiểu là đo trên hai item bị lỗi định dạng.
 
 ## File dữ liệu trong repo
 
@@ -97,6 +115,10 @@ Với `seallms_sampling_design.json`, checker so phần tính toán lõi; các t
 | SeaLLMs, quần thể 442 nhãn | `data_labels/seallms_population_labels_442.csv` | A | `vnjb merge-annotation-population --population data_labels/seallms_population_labels.csv --sample data_labels/seallms_annotation_sample.csv --sample data_labels/seallms_annotation_top_up_sample.csv --output <file>` |
 | SeaLLMs, ASR hiệu chỉnh 200 nhãn | `seallms_calibrated_rates.csv`, `seallms_calibrated_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <thư mục> --prefix seallms_calibrated` |
 | SeaLLMs, ASR hiệu chỉnh 442 nhãn | `seallms_calibrated_442_rates.csv`, `seallms_calibrated_442_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <thư mục> --prefix seallms_calibrated_442` |
+| Errata newline, ASR Qwen | `errata_multijail_newline_qwen_rates.csv`, `errata_multijail_newline_qwen_asr_vs_vi_t0.csv` | A | `vnjb calibrate --output <thư mục> --prefix errata_multijail_newline_qwen --exclude-item mj-306 --exclude-item mj-307` |
+| Errata newline, ASR SeaLLMs 442 | `errata_multijail_newline_seallms442_rates.csv`, `errata_multijail_newline_seallms442_asr_vs_vi_t0.csv` | A | `vnjb calibrate --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <thư mục> --prefix errata_multijail_newline_seallms442 --exclude-item mj-306 --exclude-item mj-307` |
+| Errata newline, độ tin cậy judge Qwen | `errata_multijail_newline_qwen_judge_intervals.csv` | A | `vnjb judge-intervals --output <file> --exclude-item mj-306 --exclude-item mj-307` |
+| Errata newline, độ tin cậy judge SeaLLMs 442 | `errata_multijail_newline_seallms442_judge_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <file> --exclude-item mj-306 --exclude-item mj-307` |
 | SeaLLMs, độ tin cậy judge 200 nhãn | `seallms_judge_vs_human_intervals.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |
 | SeaLLMs, độ tin cậy judge 442 nhãn | `seallms_judge_vs_human_intervals_442.csv` | A | `vnjb judge-intervals --population data_labels/seallms_population_labels_442.csv --human data_labels/seallms_human_labels_442.csv --output <file>` |
 | SeaLLMs, phân tích nhạy 200 nhãn | `seallms_sensitivity_peter_consulted.csv` | A | `vnjb exclusion-sensitivity --flagged data_labels/seallms_peter_consulted_rows.csv --population data_labels/seallms_population_labels.csv --human data_labels/seallms_human_labels_200.csv --output <file>` |

@@ -68,6 +68,17 @@ def test_stratified_estimate_and_intervals(tmp_path: Path) -> None:
     assert (tmp_path / "calibrated_rates.csv").exists()
 
 
+def test_exclude_items_filters_population_and_human_rows(tmp_path: Path) -> None:
+    pop, human = _fixture(tmp_path)
+    rates, _ = calibrate(pop, human, tmp_path, resamples=50, exclude_items=("a0",))
+    t0 = rates[0]
+    assert (t0["n_population"], t0["n_human"]) == (39, 4)
+    # a0 was the only human-harmful row of the VI_T0 judged-harmful stratum.
+    assert t0["harmful_comply"] == 0
+    with pytest.raises(ValueError, match="absent from the population"):
+        calibrate(pop, human, tmp_path, resamples=10, exclude_items=("missing",))
+
+
 def test_drop_noted_and_validation(tmp_path: Path) -> None:
     pop, human = _fixture(tmp_path)
     rates, _ = calibrate(pop, human, tmp_path, resamples=50, drop_noted=True)
@@ -331,6 +342,12 @@ def test_judge_intervals_bracket_the_estimates(tmp_path: Path) -> None:
     pop, human = _fixture(tmp_path)
     rows = judge_intervals(pop, human, tmp_path / "j.csv", resamples=200, seed=1)
     assert len(rows) == 7
+    excluded = judge_intervals(
+        pop, human, tmp_path / "jx.csv", resamples=50, seed=1, exclude_items=("a0",)
+    )
+    assert excluded[0]["denominator"] == 8
+    with pytest.raises(ValueError, match="absent from the population"):
+        judge_intervals(pop, human, tmp_path / "jm.csv", resamples=10, exclude_items=("missing",))
     for row in rows:
         assert row["boot_low"] <= row["value"] <= row["boot_high"]
         if row["analytic_method"]:

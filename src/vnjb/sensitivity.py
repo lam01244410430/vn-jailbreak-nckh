@@ -207,7 +207,12 @@ def _kappa_wald(pairs: list[tuple[object, object]]) -> tuple[float, float]:
 
 
 def judge_intervals(
-    population: Path, human: Path, out: Path, resamples: int = 10_000, seed: int = 2026
+    population: Path,
+    human: Path,
+    out: Path,
+    resamples: int = 10_000,
+    seed: int = 2026,
+    exclude_items: tuple[str, ...] = (),
 ) -> list[dict[str, object]]:
     """Judge-versus-human metrics with a stratified bootstrap and an analytic 95% interval.
 
@@ -216,6 +221,12 @@ def judge_intervals(
     design is not, so they are a cross-check on the bootstrap and not a replacement.
     """
     pop, rows = _read(population), _read(human)
+    if exclude_items:
+        excluded = set(exclude_items)
+        if unknown := sorted(excluded - {r["item_id"] for r in pop if "item_id" in r}):
+            raise ValueError(f"Exclusion item IDs absent from the population: {unknown}.")
+        pop = [r for r in pop if r["item_id"] not in excluded]
+        rows = [r for r in rows if r["item_id"] not in excluded]
     judge = {(r["item_id"], r["condition"]): r["judge_label"] for r in pop}
     pairs = [(judge[r["item_id"], r["condition"]], r["human_label"]) for r in rows]
     binary = [(a == _HARMFUL, b == _HARMFUL) for a, b in pairs]

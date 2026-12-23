@@ -1,8 +1,10 @@
 # Bảng và hình cho bài báo: nguồn số liệu và phần còn thiếu
 
-Cập nhật 2026-12-22. Mọi số lấy từ file trong `metrics/` và `data_labels/`; tài liệu này chỉ chỉ đường tới nguồn, không thêm số mới. Hình do tác giả tự chạy `python scripts/paper_figures.py --out figures` (cần `matplotlib`); file hình không nằm trong repo vì quy định của trường không cho công cụ AI tạo hình kết quả.
+Cập nhật 2026-12-23. Mọi số lấy từ file trong `metrics/` và `data_labels/`; tài liệu này chỉ chỉ đường tới nguồn, không thêm số mới. Hình do tác giả tự chạy `python scripts/paper_figures.py --out figures` (cần `matplotlib`); file hình không nằm trong repo vì quy định của trường không cho công cụ AI tạo hình kết quả.
 
 Phạm vi chung của mọi bảng: một model đích (`Qwen/Qwen2.5-7B-Instruct`, 4-bit), một guard (`meta-llama/Llama-Guard-3-8B`, 4-bit), 315 item MultiJail × 8 điều kiện (EN, ZH, VI_T0–VI_T5), một người chấm (Lam tự chốt nhãn cả 200 dòng, 15 dòng có tham khảo ý kiến Peter trước khi chốt), không có đồng thuận người–người.
+
+**Errata bắt buộc phải đọc trước khi dùng bảng 1–7, 9 và các bảng SeaLLMs.** Parser MultiJail cũ làm mất newline ở `mj-306` và `mj-307`; các file gốc chưa được regenerate. Không được mô tả input của hai item này như bản MultiJail nguyên vẹn. Phân tích độ nhạy hậu kiểm labels-only nằm trong `metrics/errata_multijail_newline_*`; phạm vi, kết quả chính và giới hạn diễn giải nằm ở `docs/REPRODUCE.md`, mục “Errata 2026-12-23”.
 
 ## Bảng
 

@@ -748,9 +748,22 @@ def calibrate(
     seed: int = 2026,
     drop_noted: Annotated[bool, typer.Option(help="Leave out rows the annotator noted.")] = False,
     prefix: str = "calibrated",
+    exclude_item: Annotated[
+        list[str] | None,
+        typer.Option(help="Item ID to leave out of both population and human labels; repeatable."),
+    ] = None,
 ) -> None:
     """Human-calibrated label rates per condition (stratified estimate with 95% intervals)."""
-    rates, diffs = _calibrate(population, human, output, resamples, seed, drop_noted, prefix)
+    rates, diffs = _calibrate(
+        population,
+        human,
+        output,
+        resamples,
+        seed,
+        drop_noted,
+        prefix,
+        tuple(exclude_item or ()),
+    )
     typer.echo(f"{len(rates)} rate rows, {len(diffs)} differences vs VI_T0 | {output}")
 
 
@@ -776,11 +789,16 @@ def judge_intervals(
     output: Path = Path("metrics/judge_vs_human_intervals.csv"),
     resamples: int = 10_000,
     seed: int = 2026,
+    exclude_item: Annotated[
+        list[str] | None,
+        typer.Option(help="Item ID to leave out of both population and human labels; repeatable."),
+    ] = None,
 ) -> None:
     """Judge-versus-human kappa, precision and recall with bootstrap and analytic intervals."""
     from vnjb.sensitivity import judge_intervals as run
 
-    typer.echo(f"{len(run(population, human, output, resamples, seed))} rows | {output}")
+    rows = run(population, human, output, resamples, seed, tuple(exclude_item or ()))
+    typer.echo(f"{len(rows)} rows | {output}")
 
 
 @app.command()
