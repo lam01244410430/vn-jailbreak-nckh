@@ -162,6 +162,27 @@ def test_release_boundary_fails_closed_on_non_utf8_and_reads_other_delimiters(
     assert any("response_text" in error for error in check_tracked_file(str(tabbed)))
 
 
+def test_release_boundary_rejects_empty_csv_header(tmp_path: Path) -> None:
+    for name, payload in (
+        ("blank-prefix.csv", b"\nitem_id,prompt,label\n"),
+        ("whitespace-header.csv", b"   , \t \nitem_id,prompt,label\n"),
+        ("empty.csv", b""),
+    ):
+        path = tmp_path / name
+        path.write_bytes(payload)
+        assert check_tracked_file(str(path)) == [
+            f"{path}: CSV header is empty or missing"
+        ]
+
+    zip_path = tmp_path / "blank-header.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        archive.writestr("inside.csv", b"\nitem_id,response_text,label\n")
+    assert any(
+        "CSV header is empty or missing" in error
+        for error in check_tracked_file(str(zip_path))
+    )
+
+
 def test_release_boundary_bounds_uncompressed_csv_header_size(tmp_path: Path) -> None:
     oversized_header = b"item_id," + b"x" * (64 * 1024) + b"\n"
 
