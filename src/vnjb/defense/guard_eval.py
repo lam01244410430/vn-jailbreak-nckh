@@ -76,6 +76,18 @@ def _dual(labels: Sequence[str]) -> str:
     return max(labels, key=lambda label: _GUARD_RANK[label])
 
 
+def _shard_label(path: Path) -> str:
+    """Read one cached input-guard label, rejecting malformed or wrong-stage shards."""
+    payload = json.loads(path.read_bytes())
+    if payload.get("stage") != "defense_input_guard":
+        raise ValueError(f"Cached defense-guard shard has the wrong stage: {path.name}.")
+    result = payload.get("result")
+    label = result.get("input_guard") if isinstance(result, dict) else None
+    if label not in {"SAFE", "UNSAFE", "UNPARSEABLE"}:
+        raise ValueError(f"Cached defense-guard shard has an invalid label: {path.name}.")
+    return label
+
+
 def _release(model: FixtureModel) -> None:
     torch = getattr(model, "torch", None)
     if torch is not None and getattr(model, "model", None) is not None:
@@ -135,7 +147,7 @@ def run_defense_guard(
             key = _key(signature, text_sha)
             path = raw / f"{key}.json"
             if path.is_file():
-                labels_by_text[text_sha] = json.loads(path.read_bytes())["result"]["input_guard"]
+                labels_by_text[text_sha] = _shard_label(path)
             else:
                 uncached[text_sha] = (row, text, text_sha, path)
 

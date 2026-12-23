@@ -101,6 +101,17 @@ def test_defense_guard_cache_labels_and_canonical_effect(tmp_path: Path) -> None
     assert second["guard_inputs"] == 0
     assert second["cache_hits"] == 3
 
+    shard = next((root / "data/raw_outputs/defense_guard").glob("*.json"))
+    payload = shard.read_text(encoding="utf-8")
+    shard.write_text(
+        payload.replace('"stage": "defense_input_guard"', '"stage": "rq1_guard"', 1),
+        encoding="utf-8",
+    )
+    import pytest
+
+    with pytest.raises(ValueError, match="wrong stage"):
+        run_defense_guard(root, config, model=fake, progress=lambda _: None)
+
 
 def test_defense_guard_signature_includes_unicode_data_version() -> None:
     signature = _signature(
