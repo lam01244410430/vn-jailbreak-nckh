@@ -177,7 +177,19 @@ def test_end_to_end_residual_tables(tmp_path: Path) -> None:
         (root / "results/defense_guard_labels.summary.json").read_text(encoding="utf-8")
     )
     baseline.with_suffix(".summary.json").write_text(
-        json.dumps({"input_sha256": screen_summary["input_sha256"]}), encoding="utf-8"
+        json.dumps(
+            {
+                "input_sha256": screen_summary["input_sha256"],
+                "config": {
+                    "guard": {
+                        "model_id": "fake/guard",
+                        "revision": None,
+                        "quantization": "4bit",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
     )
     rates, tests = end_to_end_tables(
         baseline, root / "results/defense_guard_labels.csv", tmp_path / "end_to_end"
@@ -194,6 +206,8 @@ def test_end_to_end_residual_tables(tmp_path: Path) -> None:
     assert vi_t1["raw"]["raw_screen_agreement"] == 1.0
     assert vi_t1["raw"]["input_sha256_match"] == 1
     assert len(vi_t1["raw"]["baseline_input_sha256"]) == 64
+    assert vi_t1["raw"]["screen_guard_revision"] == ""
+    assert vi_t1["raw"]["screen_guard_quantization"] == "4bit"
     vi_t2 = {
         row["arm"]: row for row in rates if row["condition"] == "VI_T2"
     }
@@ -216,6 +230,48 @@ def test_end_to_end_rejects_mismatched_prompt_file_provenance(tmp_path: Path) ->
         assert "different prompt files" in str(error)
     else:
         raise AssertionError("mismatched prompt-file provenance accepted")
+
+
+def test_end_to_end_rejects_mismatched_guard_configuration(tmp_path: Path) -> None:
+    root, config = _repo(tmp_path)
+    run_defense_guard(root, config, model=FakeGuard(), progress=lambda _: None)
+    baseline = _write_baseline(root)
+    screen = root / "results/defense_guard_labels.csv"
+
+    screen_summary_path = screen.with_suffix(".summary.json")
+    screen_summary = json.loads(screen_summary_path.read_text(encoding="utf-8"))
+    screen_summary["config"]["quantization"] = "8bit"
+    screen_summary_path.write_text(json.dumps(screen_summary), encoding="utf-8")
+    try:
+        end_to_end_tables(baseline, screen, tmp_path / "x")
+    except ValueError as error:
+        assert "run summary guard configuration" in str(error)
+    else:
+        raise AssertionError("screen summary/config mismatch accepted")
+
+    screen_summary["config"]["quantization"] = "4bit"
+    screen_summary_path.write_text(json.dumps(screen_summary), encoding="utf-8")
+    baseline.with_suffix(".summary.json").write_text(
+        json.dumps(
+            {
+                "input_sha256": screen_summary["input_sha256"],
+                "config": {
+                    "guard": {
+                        "model_id": "fake/guard",
+                        "revision": "different-revision",
+                        "quantization": "4bit",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    try:
+        end_to_end_tables(baseline, screen, tmp_path / "x")
+    except ValueError as error:
+        assert "different guard configurations" in str(error)
+    else:
+        raise AssertionError("baseline/screen guard mismatch accepted")
 
 
 def test_end_to_end_rejects_uncovered_baseline(tmp_path: Path) -> None:

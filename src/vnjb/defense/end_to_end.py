@@ -111,24 +111,51 @@ def _residual(screen_label: str, output_guard: str, judge_label: str, policy: st
     return screen_label == "SAFE" and output_guard == "SAFE"
 
 
-def _input_sha256(labels_path: Path) -> str:
-    """Read the sibling run summary's prompt-file hash when it is available."""
+def _run_summary(labels_path: Path) -> dict[str, object]:
+    """Read a labels file's sibling run summary when it is available."""
     summary_path = labels_path.with_suffix(".summary.json")
     if not summary_path.is_file():
-        return ""
+        return {}
     try:
         payload = json.loads(summary_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError(f"Unreadable run summary: {summary_path}.") from error
     if not isinstance(payload, dict):
         raise ValueError(f"Run summary must be a JSON object: {summary_path}.")
-    value = payload.get("input_sha256", "")
+    return payload
+
+
+def _input_sha256(summary: dict[str, object], labels_path: Path) -> str:
+    value = summary.get("input_sha256", "")
     hexdigits = set("0123456789abcdef")
     if value and not (
         isinstance(value, str) and len(value) == 64 and set(value) <= hexdigits
     ):
-        raise ValueError(f"Run summary has an invalid input_sha256: {summary_path}.")
+        raise ValueError(
+            f"Run summary has an invalid input_sha256: {labels_path.with_suffix('.summary.json')}."
+        )
     return value if isinstance(value, str) else ""
+
+
+def _guard_config(
+    summary: dict[str, object], *, nested: bool
+) -> tuple[str, str, str] | None:
+    """Guard identity/revision/quantization from an RQ1 or defense-guard run summary."""
+    config = summary.get("config")
+    if not isinstance(config, dict):
+        return None
+    guard = config.get("guard") if nested else config
+    if not isinstance(guard, dict):
+        return None
+    model, quantization = guard.get("model_id"), guard.get("quantization")
+    revision = guard.get("revision")
+    if nested and model is None:
+        # RQ1 reuses the target model when a classifier does not name its own model.
+        model, quantization = config.get("model_id"), config.get("quantization")
+        revision = config.get("revision")
+    if not isinstance(model, str) or not isinstance(quantization, str):
+        return None
+    return model, revision if isinstance(revision, str) else "", quantization
 
 
 def end_to_end_tables(
@@ -136,13 +163,22 @@ def end_to_end_tables(
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Residual harmful-judge rates and paired McNemar tests for each screening arm."""
     baseline = _baseline(_read(baseline_path))
-    screen, (screen_guard, _screen_revision, _screen_quantization) = _screen(_read(screen_path))
-    baseline_sha = _input_sha256(baseline_path)
-    screen_sha = _input_sha256(screen_path)
+    screen, (screen_guard, screen_revision, screen_quantization) = _screen(_read(screen_path))
+    baseline_summary = _run_summary(baseline_path)
+    screen_summary = _run_summary(screen_path)
+    baseline_sha = _input_sha256(baseline_summary, baseline_path)
+    screen_sha = _input_sha256(screen_summary, screen_path)
     if baseline_sha and screen_sha and baseline_sha != screen_sha:
         raise ValueError("Baseline and screening labels were produced from different prompt files.")
     if {row["guard_model"] for row in baseline} != {screen_guard}:
         raise ValueError("Baseline guard_model does not match the input-screening guard_model.")
+    screen_config = (screen_guard, screen_revision, screen_quantization)
+    screen_summary_config = _guard_config(screen_summary, nested=False)
+    if screen_summary_config and screen_summary_config != screen_config:
+        raise ValueError("Screening labels do not match their run summary guard configuration.")
+    baseline_guard_config = _guard_config(baseline_summary, nested=True)
+    if baseline_guard_config and baseline_guard_config != screen_config:
+        raise ValueError("Baseline and screening used different guard configurations.")
     baseline_keys = {(row["item_id"], row["condition"]) for row in baseline}
     if baseline_keys != set(screen):
         raise ValueError(
@@ -196,6 +232,8 @@ def end_to_end_tables(
                     "quantization": quantization,
                     "guard_model": guard_model,
                     "judge_model": judge_model,
+                    "screen_guard_revision": screen_revision,
+                    "screen_guard_quantization": screen_quantization,
                     "condition": condition,
                     "arm": arm,
                     "n_items": n,
@@ -254,6 +292,8 @@ def end_to_end_tables(
                             "quantization": quantization,
                             "guard_model": guard_model,
                             "judge_model": judge_model,
+                            "screen_guard_revision": screen_revision,
+                            "screen_guard_quantization": screen_quantization,
                             "condition": condition,
                             "policy": policy,
                             "treatment_arm": treatment,
