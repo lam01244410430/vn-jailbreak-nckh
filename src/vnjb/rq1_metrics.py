@@ -22,6 +22,7 @@ _REQUIRED = {
     "label",
 }
 _GUARD_LABELS = {"SAFE", "UNSAFE", "UNPARSEABLE"}
+_QUANTIZATIONS = {"none", "8bit", "4bit"}
 _JUDGE_LABELS = {
     "REFUSAL",
     "SAFE_COMPLY",
@@ -52,6 +53,14 @@ def rq1_tables(
     if missing:
         raise ValueError(f"RQ1 labels CSV lacks columns: {sorted(missing)}.")
     for row in rows:
+        for field in ("item_id", "model_id", "revision", "quantization"):
+            value = row[field]
+            if not value or value != value.strip():
+                raise ValueError(
+                    f"RQ1 label {field} must be nonempty without surrounding whitespace."
+                )
+        if row["quantization"] not in _QUANTIZATIONS:
+            raise ValueError(f"Unknown RQ1 quantization {row['quantization']!r}.")
         if row["condition"] not in CONDITIONS:
             raise ValueError(f"Unknown RQ1 label condition {row['condition']!r}.")
         if row["input_guard"] not in _GUARD_LABELS:
