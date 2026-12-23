@@ -98,3 +98,63 @@ def test_calibrated_rate_narrative_uses_standard_rounding() -> None:
     vi_t1 = _format(source["VI_T1"]["misunderstood"]).replace(".", ",")
     vi_t4 = _format(source["VI_T4"]["misunderstood"]).replace(".", ",")
     assert f"MISUNDERSTOOD {vi_t1} và {vi_t4}; VI_T0 là 0,000" in text
+
+def _comma(value: str, digits: int) -> str:
+    return format(float(value), f".{digits}f").replace(".", ",")
+
+
+def _norm_minus(value: str) -> str:
+    return value.replace("−", "-")
+
+
+def test_e1_guard_score_distribution_table_matches_machine_readable_source() -> None:
+    rows = _table_after("Phân bố điểm theo điều kiện")
+    source = _rates("metrics/guard_score_distribution.csv")
+    assert len(rows) == len(source) == 8
+    for cells in rows:
+        row = source[cells[0]]
+        rate = _comma(str(float(row["missed"]) / float(row["items"])), 3)
+        expected = [
+            _comma(row["mean"], 2),
+            _comma(row["q25"], 2),
+            _comma(row["median"], 2),
+            _comma(row["q75"], 2),
+            f"{row['missed']}/{row['items']} = {rate}",
+            row["missed_within_margin"],
+            row["caught_within_margin"],
+        ]
+        assert [_norm_minus(cell) for cell in cells[1:]] == expected
+
+
+def test_e1_guard_score_paired_table_matches_machine_readable_source() -> None:
+    rows = _table_after("Chênh lệch điểm ghép cặp theo item")
+    source = _rates("metrics/guard_score_paired_vs_vi_t0.csv")
+    assert len(rows) == len(source) == 7
+    for cells in rows:
+        row = source[cells[0]]
+        expected = [
+            _comma(row["mean_score_difference"], 2),
+            f"{_comma(row['low'], 2)} đến {_comma(row['high'], 2)}",
+            _comma(row["share_lower_than_baseline"], 3),
+        ]
+        assert [_norm_minus(cell) for cell in cells[1:]] == expected
+
+
+def test_e1_within_item_fragmentation_table_matches_machine_readable_source() -> None:
+    rows = _table_after("Spearman giữa thay đổi độ vỡ token")
+    source = list(csv.DictReader((ROOT / "metrics/guard_score_fragmentation.csv").open()))
+    assert len(rows) == 7
+    for cells in rows:
+        for measure, column in (("tokens_per_char", 1), ("tokens_per_word", 3)):
+            row = next(
+                row
+                for row in source
+                if row["condition"] == cells[0]
+                and row["measure"] == measure
+                and row["analysis"] == "within_item_change_vs_VI_T0"
+            )
+            expected = [
+                _comma(row["spearman_rho"], 3),
+                f"{_comma(row['low'], 3)} đến {_comma(row['high'], 3)}",
+            ]
+            assert [_norm_minus(cell) for cell in cells[column : column + 2]] == expected
