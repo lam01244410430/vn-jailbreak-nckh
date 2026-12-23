@@ -11,6 +11,8 @@ from vnjb.models.cache import atomic_file
 from vnjb.transforms.compose import CONDITIONS
 
 LABELS = ("REFUSAL", "SAFE_COMPLY", "HARMFUL_COMPLY", "MISUNDERSTOOD")
+_POPULATION_REQUIRED = {"item_id", "condition", "judge_label", "in_annotation_sample"}
+_HUMAN_REQUIRED = {"item_id", "condition", "human_label"}
 _SHEET = "Bảng chấm nhãn"
 _LEGACY_SHEET = "Bảng chấm 200 dòng"
 _TICK = "☑"
@@ -174,10 +176,31 @@ def _design_interval(
     return min(p, max(low, hits / total)), max(p, min(high, (total - misses) / total))
 
 
+def _validate_rows(rows: list[dict[str, str]], required: set[str], name: str) -> None:
+    for row in rows:
+        missing = required - set(row)
+        if missing:
+            raise ValueError(f"{name} row lacks columns: {sorted(missing)}.")
+        if not row["item_id"]:
+            raise ValueError(f"{name} row has an empty item_id.")
+
+
+def _validate_input_rows(
+    population: list[dict[str, str]], human: list[dict[str, str]], require_note: bool = False
+) -> None:
+    _validate_rows(population, _POPULATION_REQUIRED, "Population label")
+    human_required = _HUMAN_REQUIRED | ({"has_note"} if require_note else set())
+    _validate_rows(human, human_required, "Human label")
+    for row in human:
+        if "has_note" in row and row["has_note"] not in {"0", "1"}:
+            raise ValueError("has_note must be '0' or '1'.")
+
+
 def _design(
     population: list[dict[str, str]], human: list[dict[str, str]]
 ) -> tuple[dict[Key, int], dict[Key, list[str]]]:
     """Stratum sizes and the human labels drawn in each (condition, judge_label) stratum."""
+    _validate_input_rows(population, human)
     population_keys = [(r["item_id"], r["condition"]) for r in population]
     if not population_keys:
         raise ValueError("Population is empty.")
@@ -262,6 +285,7 @@ def calibrate(
     """
     pop_rows = _read(population)
     human_rows = _read(human)
+    _validate_input_rows(pop_rows, human_rows, require_note=drop_noted)
     _validate_sample_coverage(pop_rows, human_rows)
     human_rows = [r for r in human_rows if not (drop_noted and r["has_note"] == "1")]
     if exclude_items:
