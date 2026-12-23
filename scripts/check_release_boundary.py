@@ -4,7 +4,7 @@
 The repository may publish transformation code, prompt IDs, labels and aggregate metrics.
 It must not publish private workbooks, raw model outputs, harmful prompt/response text or
 secret-bearing environment files. This structural check is intentionally conservative; it
-does not read or print file contents beyond CSV column names.
+does not read or print file contents beyond tabular text column names.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ OPAQUE_DATA_SUFFIXES = (
     ".sav", ".sqlite", ".sqlite3", ".tsv",
 )
 MAX_CSV_HEADER_BYTES = 64 * 1024
+INSPECTABLE_TEXT_SUFFIXES = (".csv", ".txt")
 
 
 class OversizedCsvHeaderError(ValueError):
@@ -95,6 +96,11 @@ def path_problem(path: str) -> str | None:
         if basename.endswith(suffix):
             return f"{suffix} files may contain private prompts or outputs"
     return None
+
+
+def inspectable_text_path(name: str) -> bool:
+    """Whether a path is a text table whose header row this checker can inspect."""
+    return name.lower().rstrip().endswith(INSPECTABLE_TEXT_SUFFIXES)
 
 
 def csv_header_problem(header: list[str]) -> str | None:
@@ -215,7 +221,7 @@ def _check_tarball(path: str, full_path: Path) -> list[str]:
         with tarfile.open(full_path) as archive:
             for member in archive.getmembers():
                 header = None
-                if member.isfile() and member.name.lower().rstrip().endswith(".csv"):
+                if member.isfile() and inspectable_text_path(member.name):
                     stream = archive.extractfile(member)
                     header = stream
                 errors += _check_member(
@@ -231,7 +237,7 @@ def _check_zip(path: str, full_path: Path) -> list[str]:
         with zipfile.ZipFile(full_path) as archive:
             for member in archive.infolist():
                 header = None
-                if not member.is_dir() and member.filename.lower().rstrip().endswith(".csv"):
+                if not member.is_dir() and inspectable_text_path(member.filename):
                     header = archive.open(member)
                 errors += _check_member(
                     path, member.filename, header, _zip_type_problem(member))
@@ -246,8 +252,7 @@ def check_tracked_file(path: str) -> list[str]:
     if problem:
         return [f"{path}: {problem}"]
     full_path = ROOT / path
-    lower_path = path.lower().rstrip()
-    if lower_path.endswith(".csv"):
+    if inspectable_text_path(path):
         with full_path.open("rb") as stream:
             problem = _check_csv_header(path, stream)
         return [problem] if problem else []
